@@ -344,6 +344,26 @@ No — only remove from the list</value></data>
   <data name="Providers_TestOk" xml:space="preserve"><value>Connected, models: {0}</value></data>
   <data name="Providers_Models" xml:space="preserve"><value>Models in the chat picker</value></data>
   <data name="Providers_ModelsHint" xml:space="preserve"><value>Checked models are shown in the chat model picker</value></data>
+  <data name="Providers_SearchModels" xml:space="preserve"><value>Search models</value></data>
+  <data name="Providers_SelectedOnly" xml:space="preserve"><value>Selected only</value></data>
+  <data name="Providers_Selection" xml:space="preserve"><value>Selected {0} of {1}</value></data>
+  <data name="Providers_ModelId" xml:space="preserve"><value>Model ID</value></data>
+  <data name="Providers_BaseUrl" xml:space="preserve"><value>Base URL</value></data>
+  <data name="Providers_Route" xml:space="preserve"><value>Network route</value></data>
+  <data name="Providers_RouteGlobal" xml:space="preserve"><value>App network settings</value></data>
+  <data name="Providers_RouteDirect" xml:space="preserve"><value>Windows route, no proxy</value></data>
+  <data name="Providers_ChatGptSignIn" xml:space="preserve"><value>Continue with ChatGPT</value></data>
+  <data name="Providers_ChatGptSignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Providers_ChatGptUsage" xml:space="preserve"><value>Manage usage</value></data>
+  <data name="Providers_ChatGptDisconnected" xml:space="preserve"><value>ChatGPT account disconnected</value></data>
+  <data name="Providers_ChatGptConnected" xml:space="preserve"><value>{0} · ChatGPT plan usage enabled</value></data>
+  <data name="Providers_ChatGptIdentityOnly" xml:space="preserve"><value>{0} · ChatGPT plan usage needs consent</value></data>
+  <data name="Providers_ChatGptHint" xml:space="preserve"><value>Eligible plans support chat and image input. Image generation requires the local image engine or an API provider with separate billing.</value></data>
+  <data name="Providers_ChatGptOpenBrowser" xml:space="preserve"><value>Complete sign-in in your browser</value></data>
+  <data name="Providers_ChatGptBrowserDone" xml:space="preserve"><value>Offline Chatter received the authorization response. You can close this tab.</value></data>
+  <data name="Providers_ChatGptBrowserError" xml:space="preserve"><value>Could not open the default browser</value></data>
+  <data name="Providers_ChatGptCanceled" xml:space="preserve"><value>ChatGPT sign-in canceled or expired</value></data>
+  <data name="Providers_ChatGptRevocation" xml:space="preserve"><value>Signed out locally. Check access in ChatGPT settings to confirm remote revocation.</value></data>
   <data name="Providers_Quirks" xml:space="preserve"><value>API specifics</value></data>
   <data name="Providers_MaxTokensField" xml:space="preserve"><value>Max tokens field name</value></data>
   <data name="Providers_Vision" xml:space="preserve"><value>Supports images</value></data>
@@ -669,6 +689,21 @@ No — only remove from the list</value></data>
   <data name="Net_OfflineBanner" xml:space="preserve"><value>Offline mode is on. Turn it off in Privacy to download models or use online APIs.</value></data>
   <data name="Net_OfflineBadge" xml:space="preserve"><value>Offline</value></data>
   <data name="Api_Hint" xml:space="preserve"><value>Lets other apps on this PC (or your network) use the running llama.cpp server through the OpenAI-compatible API. The chat keeps working at the same time.</value></data>
+  <data name="Api_TextTitle" xml:space="preserve"><value>Text API</value></data>
+  <data name="Api_RelayTitle" xml:space="preserve"><value>API provider forwarding</value></data>
+  <data name="Api_RelayTab" xml:space="preserve"><value>Forwarding</value></data>
+  <data name="Api_RelayEnable" xml:space="preserve"><value>Allow local applications to use the selected provider</value></data>
+  <data name="Api_RelayHint" xml:space="preserve"><value>Use the local address and its separate API key. ChatGPT supports models, Responses and basic Chat Completions. Image requests require a provider with an API key.</value></data>
+  <data name="Api_RelayApply" xml:space="preserve"><value>Apply forwarding settings</value></data>
+  <data name="Api_RelayProvider" xml:space="preserve"><value>Provider</value></data>
+  <data name="Api_RelayChooseProvider" xml:space="preserve"><value>Choose an enabled provider</value></data>
+  <data name="Api_RelayBadPort" xml:space="preserve"><value>Enter a port from 1 to 65535</value></data>
+  <data name="Api_RelayRunning" xml:space="preserve"><value>Provider forwarding is listening on this PC</value></data>
+  <data name="Api_RelayStopped" xml:space="preserve"><value>Provider forwarding is stopped</value></data>
+  <data name="Api_RelayKeyError" xml:space="preserve"><value>Could not protect the local forwarding key</value></data>
+  <data name="Api_RelayCopyUrl" xml:space="preserve"><value>Copy address</value></data>
+  <data name="Api_RelayCopyKey" xml:space="preserve"><value>Copy key</value></data>
+  <data name="ImgApi_OpenSettings" xml:space="preserve"><value>Image API settings</value></data>
   <data name="Api_Enable" xml:space="preserve"><value>Share the local server</value></data>
   <data name="Api_EnableHint" xml:space="preserve"><value>Fixed port and secret; the server starts with the app using the active model</value></data>
   <data name="Api_Port" xml:space="preserve"><value>Port</value></data>
@@ -767,6 +802,8 @@ The two latest builds and the active one stay</value></data>
   <data name="Compact_Exit" xml:space="preserve"><value>Exit compact mode</value></data>
   <data name="Sidebar_Expand" xml:space="preserve"><value>Expand sidebar (Ctrl+B)</value></data>
   <data name="Sidebar_Collapse" xml:space="preserve"><value>Collapse to icons (Ctrl+B)</value></data>
+  <data name="Sidebar_ImageEngine" xml:space="preserve"><value>Image engine</value></data>
+  <data name="Sidebar_ImageResults" xml:space="preserve"><value>Results folder</value></data>
   <data name="Settings_Layout" xml:space="preserve"><value>Layout</value></data>
   <data name="Settings_Compact" xml:space="preserve"><value>Compact mode</value></data>
   <data name="Settings_CompactHint" xml:space="preserve"><value>Only the chat with new chat and settings buttons. Chats are switched with Ctrl+K. Ctrl+Shift+M toggles it</value></data>

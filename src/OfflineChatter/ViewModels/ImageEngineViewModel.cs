@@ -631,6 +631,9 @@ public sealed partial class ImageEngineViewModel : ObservableObject
 
     // =============== Публичный API ===============
 
+    [RelayCommand]
+    private void OpenApiSettings() => _main.GetPage<SettingsViewModel>()?.ShowImageApi();
+
     [ObservableProperty] private bool _exposeApi;
     [ObservableProperty] private string _port;
     [ObservableProperty] private ListenOption _listen;

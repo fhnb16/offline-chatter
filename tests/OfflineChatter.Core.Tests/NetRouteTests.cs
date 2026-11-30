@@ -49,6 +49,21 @@ public class NetRouteTests
     [Fact]
     public void Lists_Adapters() => Assert.All(NetworkRoute.ListAdapters(), a => Assert.False(string.IsNullOrEmpty(a.Id)));
 
+    [Fact]
+    public async Task Provider_Routes_Override_The_Proxy_But_Keep_Offline_Mode()
+    {
+        var settings = new NetworkSettings { ProxyMode = ProxyMode.Manual, ProxyAddress = "socks5h://127.0.0.1:1050" };
+        using var http = new HttpService(settings, new TrustedRoots(), "t");
+        Assert.True(http.WithRoute(null).ForcesManagedStack);
+        Assert.False(http.WithRoute(string.Empty).ForcesManagedStack);
+        var missingAdapter = http.WithRoute(Guid.NewGuid().ToString());
+        Assert.True(missingAdapter.ForcesManagedStack);
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => missingAdapter.GetStringAsync("https://127.0.0.1/", CancellationToken.None));
+        Assert.Contains("network interface is unavailable", ex.Message);
+        settings.OfflineMode = true;
+        await Assert.ThrowsAsync<OfflineModeException>(() => http.WithRoute(string.Empty).GetStringAsync("https://127.0.0.1/", CancellationToken.None));
+    }
+
     /// <summary>SOCKS5 с логином: проверяем рукопожатие, имя хоста (socks5h) и HTTP поверх туннеля.</summary>
     [Fact]
     public async Task Socks5h_With_Auth_Tunnels_Http()

@@ -79,6 +79,8 @@ public sealed class ChatClient
     private readonly string? _apiKey;
     private readonly ProviderQuirks _quirks;
     private readonly string _providerName;
+    private Func<CancellationToken, Task<string>>? _chatGptToken;
+    public Dictionary<string, string> ModelNames { get; } = new(StringComparer.Ordinal);
 
     /// <param name="send">Отправка запроса: для облаков — через HttpService (прокси, TLS-уровни), для локального сервера — прямой HttpClient.</param>
     public ChatClient(Func<Func<HttpRequestMessage>, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> send,
@@ -97,8 +99,12 @@ public sealed class ChatClient
     public static ChatClient ForLocal(HttpClient client, string baseUrl, string? apiKey, string name) =>
         new((make, opt, ct) => client.SendAsync(make(), opt, ct), baseUrl, apiKey, ProviderPresets.LocalLlama, name);
 
+    public static ChatClient ForChatGpt(HttpService http, Func<CancellationToken, Task<string>> token, string name) =>
+        new(http.SendAsync, ChatGptAuth.Api, null, ProviderPresets.Get("chatgpt").Quirks, name) { _chatGptToken = token };
+
     public JObject BuildBody(ChatRequest r, bool stream)
     {
+        if (_chatGptToken != null) return BuildResponsesBody(r);
         var body = new JObject { ["stream"] = stream };
         if (!string.IsNullOrEmpty(r.Model)) body["model"] = r.Model;
         // Рассуждения возвращаем модели только внутри текущего цикла инструментов (после последнего вопроса):
@@ -123,6 +129,30 @@ public sealed class ChatClient
         }
         AppliedReasoningStyle = Reasoning.Apply(body, r.ReasoningStyle, r.Reasoning, r.Model, r.ChatTemplate, _quirks.IsLlamaCpp, _baseUrl);
         return body;
+    }
+
+    internal static JObject BuildResponsesBody(ChatRequest request)
+    {
+        var input = new JArray();
+        foreach (var message in request.Messages.Where(m => m.Role != ChatRole.Tool))
+        {
+            var role = message.Role == ChatRole.System ? "developer" : message.Role.ToString().ToLowerInvariant();
+            var text = message.Content;
+            foreach (var file in message.Attachments.Where(a => a.Kind == AttachmentKind.Text))
+                text += $"\n\n--- {file.Name} ---\n{file.Data}";
+            JToken content = new JValue(text);
+            if (message.Role == ChatRole.User && message.Attachments.Any(a => a.Kind == AttachmentKind.Image))
+            {
+                var parts = new JArray();
+                if (text.Length > 0) parts.Add(new JObject { ["type"] = "input_text", ["text"] = text });
+                foreach (var image in message.Attachments.Where(a => a.Kind == AttachmentKind.Image))
+                    parts.Add(new JObject { ["type"] = "input_image", ["image_url"] = image.DataUri, ["detail"] = "auto" });
+                content = parts;
+            }
+            if (text.Length > 0 || content is JArray)
+                input.Add(new JObject { ["role"] = role, ["content"] = content });
+        }
+        return new JObject { ["model"] = request.Model, ["input"] = input, ["store"] = false, ["stream"] = true };
     }
 
     /// <summary>Какой стиль размышлений применился в последнем запросе (для подсказки в интерфейсе).</summary>
@@ -178,7 +208,8 @@ public sealed class ChatClient
         var timing = new StreamTiming();
         try
         {
-            await StreamCoreAsync(body, onDelta, result, timing, ct).ConfigureAwait(false);
+            if (_chatGptToken == null) await StreamCoreAsync(body, onDelta, result, timing, ct).ConfigureAwait(false);
+            else await StreamResponsesAsync(body, onDelta, result, timing, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -186,6 +217,59 @@ public sealed class ChatClient
             FinishStats(request, result, timing);
         }
         return result;
+    }
+
+    private async Task StreamResponsesAsync(string body, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, CancellationToken ct)
+    {
+        var token = await _chatGptToken!(ct).ConfigureAwait(false);
+        using var response = await _send(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/responses")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token), Accept = { new MediaTypeWithQualityHeaderValue("text/event-stream") } },
+        }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            throw new HttpStatusException(response.StatusCode, _baseUrl + "/responses", error);
+        }
+        using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var registration = ct.Register(() => { try { stream.Dispose(); } catch (IOException) { } });
+        try
+        {
+            var reader = new SseReader(stream);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false) is { } next)
+            {
+                if (TryParseObject(next.Data) is not { } evt) continue;
+                switch ((string?)evt["type"])
+                {
+                    case "response.output_text.delta":
+                    case "response.refusal.delta":
+                        var text = (string?)evt["delta"];
+                        if (string.IsNullOrEmpty(text)) break;
+                        timing.FirstToken ??= timing.Clock.Elapsed.TotalMilliseconds;
+                        result.Content += text;
+                        onDelta(new ChatDelta { Content = text });
+                        break;
+                    case "response.completed":
+                        var usage = evt["response"]?["usage"];
+                        result.Stats.PromptTokens = Int(usage?["input_tokens"]) ?? 0;
+                        result.Stats.CompletionTokens = Int(usage?["output_tokens"]) ?? 0;
+                        result.Stats.CachedTokens = Int(usage?["input_tokens_details"]?["cached_tokens"]);
+                        result.Stats.FinishReason = "stop";
+                        return;
+                    case "error":
+                    case "response.failed":
+                    case "response.incomplete":
+                        var reason = evt["response"]?["error"]?["message"] ?? evt["response"]?["error"]?["code"]
+                            ?? evt["response"]?["incomplete_details"]?["reason"] ?? evt["message"] ?? evt["type"];
+                        throw new HttpRequestException("ChatGPT: " + reason);
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            throw new EndOfStreamException("ChatGPT stream ended without response.completed");
+        }
+        catch (Exception ex) when (ct.IsCancellationRequested && ex is IOException or ObjectDisposedException or HttpRequestException)
+        { throw new OperationCanceledException(ct); }
     }
 
     private sealed class StreamTiming
@@ -468,10 +552,11 @@ public sealed class ChatClient
         var sw = Stopwatch.StartNew();
         try
         {
+            var key = _chatGptToken == null ? _apiKey : await _chatGptToken(ct).ConfigureAwait(false);
             using var response = await _send(() =>
             {
                 var m = new HttpRequestMessage(HttpMethod.Get, _baseUrl + "/models");
-                if (!string.IsNullOrEmpty(_apiKey)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+                if (!string.IsNullOrEmpty(key)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
                 return m;
             }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             var code = (int)response.StatusCode;
@@ -522,16 +607,27 @@ public sealed class ChatClient
     /// <summary>Список моделей провайдера (/models).</summary>
     public async Task<List<string>> ListModelsAsync(CancellationToken ct)
     {
+        var key = _chatGptToken == null ? _apiKey : await _chatGptToken(ct).ConfigureAwait(false);
         using var response = await _send(() =>
         {
             var m = new HttpRequestMessage(HttpMethod.Get, _baseUrl + "/models");
-            if (!string.IsNullOrEmpty(_apiKey)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+            if (!string.IsNullOrEmpty(key)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             return m;
         }, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw new HttpStatusException(response.StatusCode, _baseUrl + "/models", ExtractError(text));
+        if (!response.IsSuccessStatusCode) throw new HttpStatusException(response.StatusCode, _baseUrl + "/models", _chatGptToken == null ? ExtractError(text) : text);
         var o = JToken.Parse(text);
         var arr = o is JArray a ? a : o["data"] as JArray ?? o["models"] as JArray ?? new JArray();
+        if (_chatGptToken != null)
+        {
+            ModelNames.Clear();
+            foreach (var model in arr.OfType<JObject>().Where(m => (string?)m["visibility"] == "list"))
+            {
+                var slug = (string?)model["slug"];
+                if (!string.IsNullOrWhiteSpace(slug)) ModelNames[slug!] = (string?)model["display_name"] ?? slug!;
+            }
+            return ModelNames.Keys.ToList();
+        }
         return arr.Select(x => (string?)x["id"] ?? (string?)x["name"] ?? (string?)x).Where(x => !string.IsNullOrEmpty(x))
                   .Select(x => x!.StartsWith("models/", StringComparison.Ordinal) ? x.Substring(7) : x)
                   .Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();

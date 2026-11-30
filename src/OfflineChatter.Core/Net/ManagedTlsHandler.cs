@@ -31,15 +31,17 @@ public sealed class ManagedTlsHandler : HttpMessageHandler
     private readonly Func<Uri, ProxyEndpoint?> _proxyResolver;
     private readonly Func<IPAddress?> _localAddress;
     private readonly TimeSpan _connectTimeout;
+    private readonly bool _allowRedirects;
 
     /// <param name="proxyResolver">Прокси (HTTP, SOCKS5, SOCKS5h) для URL или null — напрямую.</param>
     /// <param name="localAddress">Локальный адрес выбранного сетевого интерфейса или null — маршрут Windows по умолчанию.</param>
-    public ManagedTlsHandler(TrustedRoots roots, Func<Uri, ProxyEndpoint?> proxyResolver, Func<IPAddress?> localAddress, TimeSpan connectTimeout)
+    public ManagedTlsHandler(TrustedRoots roots, Func<Uri, ProxyEndpoint?> proxyResolver, Func<IPAddress?> localAddress, TimeSpan connectTimeout, bool allowRedirects = true)
     {
         _roots = roots;
         _proxyResolver = proxyResolver;
         _localAddress = localAddress;
         _connectTimeout = connectTimeout;
+        _allowRedirects = allowRedirects;
     }
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -51,7 +53,7 @@ public sealed class ManagedTlsHandler : HttpMessageHandler
         {
             var response = await Task.Run(() => SendOnce(request, method, uri, body, ct), ct).ConfigureAwait(false);
             var code = (int)response.StatusCode;
-            if (code is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location == null || hop >= MaxRedirects)
+            if (!_allowRedirects || code is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location == null || hop >= MaxRedirects)
                 return response;
 
             var next = response.Headers.Location.IsAbsoluteUri ? response.Headers.Location : new Uri(uri, response.Headers.Location);

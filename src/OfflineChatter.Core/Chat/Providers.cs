@@ -40,6 +40,8 @@ public static class ProviderPresets
     {
         new ProviderPreset("openai", "OpenAI", "https://api.openai.com/v1", true,
             new ProviderQuirks { MaxTokensField = "max_completion_tokens" }, "https://platform.openai.com/api-keys"),
+        new ProviderPreset("chatgpt", "ChatGPT", ChatGptAuth.Api, false,
+            new ProviderQuirks { SupportsTemperature = false, SupportsTools = false }),
         new ProviderPreset("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", true,
             new ProviderQuirks(), "https://aistudio.google.com/apikey"),
         new ProviderPreset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true,
@@ -77,10 +79,18 @@ public sealed class ProviderConfig
     public string Name { get; set; } = string.Empty;
     public string BaseUrl { get; set; } = string.Empty;
     public string ApiKeyProtected { get; set; } = string.Empty;
+    public string? ChatGptSessionProtected { get; set; }
+    [Newtonsoft.Json.JsonIgnore]
+    public bool IsChatGpt => PresetId == "chatgpt";
     public bool Enabled { get; set; } = true;
+    public string? NetworkRoute { get; set; }
     public List<string> Models { get; set; } = new();
     /// <summary>Модели, отмеченные пользователем как избранные (показываются в выборе модели чата).</summary>
     public List<string> PinnedModels { get; set; } = new();
+    public bool HasModelSelection { get; set; }
+    public Dictionary<string, string> ModelNames { get; set; } = new();
+    public string ModelName(string id) => ModelNames.TryGetValue(id, out var name) ? name : id;
+    public IEnumerable<string> GetChatModels() => HasModelSelection || PinnedModels.Count > 0 ? PinnedModels : Models.Take(40);
     /// <summary>Переопределения особенностей (null — из пресета).</summary>
     public ProviderQuirks? Quirks { get; set; }
 

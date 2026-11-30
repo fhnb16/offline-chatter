@@ -399,8 +399,8 @@ public sealed partial class ChatPageViewModel : PageViewModel
             ModelOptions.Add(new ModelOption("local:" + m.Id, m.DisplayName, L.Get("Chat_LocalModels"), m.HasVision));
         foreach (var p in _s.Providers.Items.Where(p => p.Enabled))
         {
-            var models = p.PinnedModels.Count > 0 ? p.PinnedModels : p.Models.Take(40).ToList();
-            foreach (var m in models) ModelOptions.Add(new ModelOption($"provider:{p.Id}:{m}", m, p.Name));
+            var models = p.GetChatModels();
+            foreach (var m in models) ModelOptions.Add(new ModelOption($"provider:{p.Id}:{m}", p.ModelName(m), p.Name));
         }
         SelectedModel = ModelOptions.FirstOrDefault(o => o.Ref == current)
                         ?? ModelOptions.FirstOrDefault(o => o.Ref == "local:" + _s.ActiveModel?.Id)

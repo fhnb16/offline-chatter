@@ -89,6 +89,7 @@ public sealed class SettingsStore
         s.Window ??= new WindowPlacementSettings();
         s.Logging ??= new LoggingSettings();
         s.Network ??= new NetworkSettings();
+        s.ProviderRelay ??= new Net.ProviderRelaySettings();
         s.Security ??= new SecuritySettings();
         s.Tools ??= new Tools.ToolsSettings();
         s.Tools.Consent ??= new System.Collections.Generic.Dictionary<string, Tools.ConsentMode>();

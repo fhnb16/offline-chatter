@@ -42,7 +42,8 @@ public sealed partial class MainViewModel : ObservableObject
         Register(new McpViewModel(services));
         Register(new WelcomeViewModel(services, this));
         Register(new CompareViewModel(services, this));
-        Register(new ImagesViewModel(services, this));
+        Images = new ImagesViewModel(services, this);
+        Register(Images);
 
         services.UpdateFound += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => OnPropertyChanged(nameof(UpdateBadge))));
         services.EngineUpdateChanged += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => OnPropertyChanged(nameof(EngineUpdateBadge))));
@@ -65,6 +66,8 @@ public sealed partial class MainViewModel : ObservableObject
     public DownloadsViewModel Downloads { get; }
 
     public ChatPageViewModel Chat { get; }
+
+    public ImagesViewModel Images { get; }
 
     /// <summary>Состояние llama-server, активная сборка и модель (боковая панель, чат, раздел «Движок»).</summary>
     public ServerInsightViewModel Server { get; }
@@ -134,6 +137,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarCollapsed = !IsSidebarCollapsed;
+
+    private bool _isImageFocus;
+
+    public bool IsImageFocus
+    {
+        get => _isImageFocus;
+        private set => SetProperty(ref _isImageFocus, value);
+    }
 
     // ---------- Компактный режим ----------
 
@@ -240,6 +251,7 @@ public sealed partial class MainViewModel : ObservableObject
             _syncingSelection = false;
         }
 
+        if (kind is PageKind.Chat or PageKind.Images) IsImageFocus = kind == PageKind.Images;
         CurrentPage = page;
         // Связь с API-провайдером проверяется по таймеру, только пока открыт чат
         Chat.Endpoint.Active = kind == PageKind.Chat;

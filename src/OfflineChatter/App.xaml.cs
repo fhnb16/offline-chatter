@@ -139,6 +139,14 @@ public partial class App : Application
                 if (error != null) Log.Warn("App", "Image API not started: " + error);
             });
         }
+        if (Settings.Current.ProviderRelay.Enabled)
+        {
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                var error = Services.ApplyProviderRelay();
+                if (error != null) Log.Warn("App", "Provider relay not started: " + error);
+            });
+        }
         _mainVm = new MainViewModel(Services);
 
         // Первый запуск: мастер (если ещё нет ни движка, ни моделей)

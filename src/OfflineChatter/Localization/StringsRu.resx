@@ -344,6 +344,26 @@
   <data name="Providers_TestOk" xml:space="preserve"><value>Подключено, моделей: {0}</value></data>
   <data name="Providers_Models" xml:space="preserve"><value>Модели в меню чата</value></data>
   <data name="Providers_ModelsHint" xml:space="preserve"><value>Отмеченные модели показываются в меню выбора модели в чате</value></data>
+  <data name="Providers_SearchModels" xml:space="preserve"><value>Поиск моделей</value></data>
+  <data name="Providers_SelectedOnly" xml:space="preserve"><value>Только выбранные</value></data>
+  <data name="Providers_Selection" xml:space="preserve"><value>Выбрано {0} из {1}</value></data>
+  <data name="Providers_ModelId" xml:space="preserve"><value>Идентификатор модели</value></data>
+  <data name="Providers_BaseUrl" xml:space="preserve"><value>Адрес API</value></data>
+  <data name="Providers_Route" xml:space="preserve"><value>Маршрут запросов</value></data>
+  <data name="Providers_RouteGlobal" xml:space="preserve"><value>Настройки сети приложения</value></data>
+  <data name="Providers_RouteDirect" xml:space="preserve"><value>Маршрут Windows, без прокси</value></data>
+  <data name="Providers_ChatGptSignIn" xml:space="preserve"><value>Продолжить с ChatGPT</value></data>
+  <data name="Providers_ChatGptSignOut" xml:space="preserve"><value>Выйти</value></data>
+  <data name="Providers_ChatGptUsage" xml:space="preserve"><value>Лимиты ChatGPT</value></data>
+  <data name="Providers_ChatGptDisconnected" xml:space="preserve"><value>Аккаунт ChatGPT не подключён</value></data>
+  <data name="Providers_ChatGptConnected" xml:space="preserve"><value>{0} · использование плана ChatGPT разрешено</value></data>
+  <data name="Providers_ChatGptIdentityOnly" xml:space="preserve"><value>{0} · нужно разрешить использование плана ChatGPT</value></data>
+  <data name="Providers_ChatGptHint" xml:space="preserve"><value>Подходящие планы поддерживают чат и анализ изображений. Для генерации картинок нужен локальный движок или API-провайдер с отдельной оплатой.</value></data>
+  <data name="Providers_ChatGptOpenBrowser" xml:space="preserve"><value>Завершите вход в браузере</value></data>
+  <data name="Providers_ChatGptBrowserDone" xml:space="preserve"><value>Offline Chatter получил ответ авторизации. Можно закрыть вкладку.</value></data>
+  <data name="Providers_ChatGptBrowserError" xml:space="preserve"><value>Не удалось открыть браузер по умолчанию</value></data>
+  <data name="Providers_ChatGptCanceled" xml:space="preserve"><value>Вход в ChatGPT отменён или время ожидания истекло</value></data>
+  <data name="Providers_ChatGptRevocation" xml:space="preserve"><value>Локальный выход выполнен. Для подтверждения отзыва доступа проверьте подключения в настройках ChatGPT.</value></data>
   <data name="Providers_Quirks" xml:space="preserve"><value>Особенности API</value></data>
   <data name="Providers_MaxTokensField" xml:space="preserve"><value>Имя поля лимита токенов</value></data>
   <data name="Providers_Vision" xml:space="preserve"><value>Поддерживает изображения</value></data>
@@ -669,6 +689,21 @@
   <data name="Net_OfflineBanner" xml:space="preserve"><value>Включён офлайн-режим. Чтобы скачивать модели или пользоваться онлайн-API, выключите его на вкладке «Приватность».</value></data>
   <data name="Net_OfflineBadge" xml:space="preserve"><value>Офлайн</value></data>
   <data name="Api_Hint" xml:space="preserve"><value>Позволяет другим программам на этом ПК (или в вашей сети) пользоваться запущенным сервером llama.cpp через OpenAI-совместимый API. Чат при этом работает как обычно.</value></data>
+  <data name="Api_TextTitle" xml:space="preserve"><value>API текста</value></data>
+  <data name="Api_RelayTitle" xml:space="preserve"><value>Переадресация к API-провайдеру</value></data>
+  <data name="Api_RelayTab" xml:space="preserve"><value>Переадресация</value></data>
+  <data name="Api_RelayEnable" xml:space="preserve"><value>Разрешить местным программам использовать выбранного провайдера</value></data>
+  <data name="Api_RelayHint" xml:space="preserve"><value>Используйте локальный адрес и отдельный ключ. Для ChatGPT доступны список моделей, Responses и обычные запросы Chat Completions. Для генерации картинок нужен провайдер с ключом API.</value></data>
+  <data name="Api_RelayApply" xml:space="preserve"><value>Применить настройки переадресации</value></data>
+  <data name="Api_RelayProvider" xml:space="preserve"><value>Провайдер</value></data>
+  <data name="Api_RelayChooseProvider" xml:space="preserve"><value>Выберите включённого провайдера</value></data>
+  <data name="Api_RelayBadPort" xml:space="preserve"><value>Укажите порт от 1 до 65535</value></data>
+  <data name="Api_RelayRunning" xml:space="preserve"><value>Переадресация доступна на этом ПК</value></data>
+  <data name="Api_RelayStopped" xml:space="preserve"><value>Переадресация остановлена</value></data>
+  <data name="Api_RelayKeyError" xml:space="preserve"><value>Не удалось зашифровать локальный ключ переадресации</value></data>
+  <data name="Api_RelayCopyUrl" xml:space="preserve"><value>Копировать адрес</value></data>
+  <data name="Api_RelayCopyKey" xml:space="preserve"><value>Копировать ключ</value></data>
+  <data name="ImgApi_OpenSettings" xml:space="preserve"><value>Настройки API изображений</value></data>
   <data name="Api_Enable" xml:space="preserve"><value>Открыть доступ к локальному серверу</value></data>
   <data name="Api_EnableHint" xml:space="preserve"><value>Постоянный порт и секрет; сервер запускается вместе с программой на активной модели</value></data>
   <data name="Api_Port" xml:space="preserve"><value>Порт</value></data>
@@ -767,6 +802,8 @@
   <data name="Compact_Exit" xml:space="preserve"><value>Выйти из компактного режима</value></data>
   <data name="Sidebar_Expand" xml:space="preserve"><value>Развернуть панель (Ctrl+B)</value></data>
   <data name="Sidebar_Collapse" xml:space="preserve"><value>Свернуть до иконок (Ctrl+B)</value></data>
+  <data name="Sidebar_ImageEngine" xml:space="preserve"><value>Движок изображений</value></data>
+  <data name="Sidebar_ImageResults" xml:space="preserve"><value>Папка результатов</value></data>
   <data name="Settings_Layout" xml:space="preserve"><value>Компоновка</value></data>
   <data name="Settings_Compact" xml:space="preserve"><value>Компактный режим</value></data>
   <data name="Settings_CompactHint" xml:space="preserve"><value>Только чат с кнопками «Новый чат» и «Настройки». Чаты переключаются через Ctrl+K. Ctrl+Shift+M — включить или выключить</value></data>

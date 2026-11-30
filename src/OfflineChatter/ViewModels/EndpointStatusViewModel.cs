@@ -151,7 +151,7 @@ public sealed partial class EndpointStatusViewModel : ObservableObject
         Refresh();
         try
         {
-            var client = ChatClient.ForHttpService(_s.Http, provider.BaseUrl, Secrets.UnprotectOrEmpty(provider.ApiKeyProtected), provider.EffectiveQuirks, provider.Name);
+            var client = _s.CreateProviderClient(provider);
             var status = await client.ProbeAsync(cts.Token);
             // Unknown — проверку прервали: сменой модели (результат не нужен) или своим тайм-аутом (это «нет связи»)
             if (status.State != EndpointState.Unknown) _known[provider.Id] = status;

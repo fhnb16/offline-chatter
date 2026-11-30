@@ -35,12 +35,20 @@ public sealed class HttpService : IDisposable
     private readonly ConcurrentDictionary<string, TlsLevel> _hostLevels = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
     private readonly Dictionary<TlsLevel, HttpClient> _clients = new();
+    private readonly Dictionary<(string?, bool), HttpService> _routes = new();
+    private readonly string? _route;
+    private readonly bool _allowRedirects;
 
     public HttpService(NetworkSettings settings, TrustedRoots roots, string appVersion)
+        : this(settings, roots, "OfflineChatter/" + appVersion, null, true) { }
+
+    private HttpService(NetworkSettings settings, TrustedRoots roots, string userAgent, string? route, bool allowRedirects)
     {
         _settings = settings;
         _roots = roots;
-        UserAgent = "OfflineChatter/" + appVersion;
+        UserAgent = userAgent;
+        _route = route;
+        _allowRedirects = allowRedirects;
     }
 
     public string UserAgent { get; }
@@ -48,6 +56,28 @@ public sealed class HttpService : IDisposable
     public NetworkSettings Settings => _settings;
 
     public TrustedRoots Roots => _roots;
+
+    public HttpService WithRoute(string? route, bool allowRedirects = true)
+    {
+        if (route == _route && allowRedirects == _allowRedirects) return this;
+        lock (_gate)
+        {
+            var key = (route, allowRedirects);
+            if (!_routes.TryGetValue(key, out var service))
+                _routes[key] = service = new HttpService(_settings, _roots, UserAgent, route, allowRedirects);
+            return service;
+        }
+    }
+
+    private ProxyMode EffectiveProxyMode => _route == null ? _settings.ProxyMode : ProxyMode.None;
+    private string? EffectiveInterface => _route ?? _settings.NetworkInterface;
+
+    private IPAddress? ResolveInterface()
+    {
+        var id = EffectiveInterface;
+        return string.IsNullOrWhiteSpace(id) ? null : NetworkRoute.LocalAddressFor(id)
+            ?? throw new HttpRequestException("The selected network interface is unavailable");
+    }
 
     /// <summary>
     /// TLS для SChannel. На Win10+ оставляем системные версии (включая TLS 1.3),
@@ -68,6 +98,7 @@ public sealed class HttpService : IDisposable
         {
             foreach (var c in _clients.Values) c.Dispose();
             _clients.Clear();
+            foreach (var route in _routes.Values) route.Reconfigure();
         }
         _hostLevels.Clear();
     }
@@ -90,15 +121,15 @@ public sealed class HttpService : IDisposable
     {
         var creds = ProxyCredentials();
         if (level == TlsLevel.Managed)
-            return new ManagedTlsHandler(_roots, ResolveProxy, () => NetworkRoute.LocalAddressFor(_settings.NetworkInterface), TimeSpan.FromSeconds(_settings.TimeoutSeconds));
+            return new ManagedTlsHandler(_roots, ResolveProxy, ResolveInterface, TimeSpan.FromSeconds(_settings.TimeoutSeconds), _allowRedirects);
 
         var handler = new HttpClientHandler
         {
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-            AllowAutoRedirect = true,
+            AllowAutoRedirect = _allowRedirects,
             MaxAutomaticRedirections = 10,
         };
-        switch (_settings.ProxyMode)
+        switch (EffectiveProxyMode)
         {
             case ProxyMode.None:
                 handler.UseProxy = false;
@@ -127,7 +158,7 @@ public sealed class HttpService : IDisposable
 
     private ProxyEndpoint? ResolveProxy(Uri target)
     {
-        switch (_settings.ProxyMode)
+        switch (EffectiveProxyMode)
         {
             case ProxyMode.None:
                 return null;
@@ -151,8 +182,8 @@ public sealed class HttpService : IDisposable
     /// поэтому весь трафик идёт через собственный (уровень 3).
     /// </summary>
     public bool ForcesManagedStack =>
-        !string.IsNullOrWhiteSpace(_settings.NetworkInterface) ||
-        (_settings.ProxyMode == ProxyMode.Manual && ProxyEndpoint.Parse(_settings.ProxyAddress) is { Kind: ProxyKind.Socks5 or ProxyKind.Socks5h });
+        !string.IsNullOrWhiteSpace(EffectiveInterface) ||
+        (EffectiveProxyMode == ProxyMode.Manual && ProxyEndpoint.Parse(_settings.ProxyAddress) is { Kind: ProxyKind.Socks5 or ProxyKind.Socks5h });
     private IEnumerable<TlsLevel> LevelsFor(string host)
     {
         if (ForcesManagedStack)
@@ -284,6 +315,8 @@ public sealed class HttpService : IDisposable
         {
             foreach (var c in _clients.Values) c.Dispose();
             _clients.Clear();
+            foreach (var route in _routes.Values) route.Dispose();
+            _routes.Clear();
         }
     }
 }

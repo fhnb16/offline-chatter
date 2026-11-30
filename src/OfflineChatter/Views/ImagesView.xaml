@@ -609,7 +609,22 @@
                                 <DataTemplate DataType="{x:Type vm:GalleryItem}">
                                     <Viewbox Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}"
                                              MaxHeight="92" StretchDirection="DownOnly">
-                                        <Image Source="{Binding Thumb}" Width="88" Height="88" Margin="2" Stretch="UniformToFill" ToolTip="{Binding Tooltip}" />
+                                        <Image Source="{Binding Thumb}" Width="88" Height="88" Margin="2" Stretch="UniformToFill" ToolTip="{Binding Tooltip}"
+                                               Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                            <Image.ContextMenu>
+                                                <ContextMenu DataContext="{Binding PlacementTarget, RelativeSource={RelativeSource Self}}">
+                                                    <MenuItem Header="{l:Loc Img_Open}" Command="{Binding Tag.OpenImageCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <MenuItem Header="{l:Loc Img_Copy}" Command="{Binding Tag.CopyImageCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <MenuItem Header="{l:Loc Img_SaveAs}" Command="{Binding Tag.SaveImageAsCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <MenuItem Header="{l:Loc Img_ShowInFolder}" Command="{Binding Tag.ShowInFolderCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <Separator />
+                                                    <MenuItem Header="{l:Loc Img_UseAsRef}" Command="{Binding Tag.UseAsRefCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <MenuItem Header="{l:Loc Img_Reuse}" Command="{Binding Tag.ReuseParamsCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <Separator />
+                                                    <MenuItem Header="{l:Loc Common_Remove}" Command="{Binding Tag.DeleteImageCommand}" CommandParameter="{Binding DataContext}" />
+                                                </ContextMenu>
+                                            </Image.ContextMenu>
+                                        </Image>
                                     </Viewbox>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

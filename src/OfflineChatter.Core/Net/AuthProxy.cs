@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -25,6 +27,7 @@ public sealed class AuthProxy : IDisposable
     private readonly int _port;
     private readonly int _upstreamPort;
     private readonly Func<string> _key;
+    private readonly Func<RequestHead, byte[], CancellationToken, Task<HttpResponseMessage>>? _relay;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<TcpListener> _listeners = new();
 
@@ -35,6 +38,9 @@ public sealed class AuthProxy : IDisposable
         _upstreamPort = upstreamPort;
         _key = key;
     }
+
+    internal AuthProxy(int port, Func<string> key, Func<RequestHead, byte[], CancellationToken, Task<HttpResponseMessage>> relay)
+        : this("127.0.0.1", port, 0, key) => _relay = relay;
 
     public int Port => _port;
     public int UpstreamPort => _upstreamPort;
@@ -113,6 +119,12 @@ public sealed class AuthProxy : IDisposable
                     return;
                 }
 
+                if (_relay != null)
+                {
+                    await HandleRelayAsync(cs, req, rest).ConfigureAwait(false);
+                    return;
+                }
+
                 using var upstream = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
                 await upstream.ConnectAsync(IPAddress.Loopback, _upstreamPort).ConfigureAwait(false);
                 var us = upstream.GetStream();
@@ -134,6 +146,62 @@ public sealed class AuthProxy : IDisposable
                 // клиент отключился или сервер перезапускается
             }
         }
+    }
+
+    private async Task HandleRelayAsync(Stream client, RequestHead request, byte[] rest)
+    {
+        const int maxBody = 32 * 1024 * 1024;
+        var lengths = request.Headers.Where(h => h.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var length = 0;
+        if (lengths.Length > 1 || (lengths.Length == 1 && !int.TryParse(lengths[0].Value, NumberStyles.None, CultureInfo.InvariantCulture, out length)) ||
+            length < 0 || length > maxBody || rest.Length > length ||
+            request.Headers.Any(h => h.Key.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)))
+        {
+            await WriteSimpleAsync(client, 400, "Bad Request", "{\"error\":{\"message\":\"Invalid or unsupported request length\"}}").ConfigureAwait(false);
+            return;
+        }
+        var body = new byte[length];
+        rest.CopyTo(body, 0);
+        using (var upload = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token))
+        {
+            upload.CancelAfter(TimeSpan.FromSeconds(30));
+            for (var offset = rest.Length; offset < length;)
+            {
+                var read = await client.ReadAsync(body, offset, length - offset, upload.Token).ConfigureAwait(false);
+                if (read == 0) return;
+                offset += read;
+            }
+        }
+        using var response = await _relay!(request, body, _cts.Token).ConfigureAwait(false);
+        var mime = response.Content?.Headers.ContentType?.ToString() ?? "application/json";
+        var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+        var contentLength = response.Content == null ? 0 : response.Content.Headers.ContentLength;
+        var chunked = contentLength == null && request.Version == "HTTP/1.1";
+        var framing = contentLength is { } size ? $"Content-Length: {size}\r\n"
+            : chunked ? "Transfer-Encoding: chunked\r\n" : string.Empty;
+        var header = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + " Response\r\nContent-Type: " + mime +
+            "\r\n" + framing + CorsHeaders + "Connection: close\r\n\r\n");
+        await client.WriteAsync(header, 0, header.Length, _cts.Token).ConfigureAwait(false);
+        if (response.Content == null) return;
+        using var content = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var close = _cts.Token.Register(() => { try { content.Dispose(); } catch (IOException) { } });
+        if (!chunked)
+        {
+            await CopyAsync(content, client).ConfigureAwait(false);
+            return;
+        }
+        var buffer = new byte[32 * 1024];
+        var crlf = Encoding.ASCII.GetBytes("\r\n");
+        int count;
+        while ((count = await content.ReadAsync(buffer, 0, buffer.Length, _cts.Token).ConfigureAwait(false)) > 0)
+        {
+            var chunk = Encoding.ASCII.GetBytes(count.ToString("x", CultureInfo.InvariantCulture) + "\r\n");
+            await client.WriteAsync(chunk, 0, chunk.Length, _cts.Token).ConfigureAwait(false);
+            await client.WriteAsync(buffer, 0, count, _cts.Token).ConfigureAwait(false);
+            await client.WriteAsync(crlf, 0, crlf.Length, _cts.Token).ConfigureAwait(false);
+        }
+        var end = Encoding.ASCII.GetBytes("0\r\n\r\n");
+        await client.WriteAsync(end, 0, end.Length, _cts.Token).ConfigureAwait(false);
     }
 
     /// <summary>Ответ сервера: в заголовки добавляется CORS, остальное — как есть.</summary>

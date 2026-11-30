@@ -87,7 +87,8 @@ public static class NetworkRoute
         try
         {
             var ni = NetworkInterface.GetAllNetworkInterfaces()
-                .FirstOrDefault(n => string.Equals(n.Id, interfaceId, StringComparison.OrdinalIgnoreCase) || string.Equals(n.Name, interfaceId, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(n => n.OperationalStatus == OperationalStatus.Up &&
+                    (string.Equals(n.Id, interfaceId, StringComparison.OrdinalIgnoreCase) || string.Equals(n.Name, interfaceId, StringComparison.OrdinalIgnoreCase)));
             return ni == null ? null : FirstIPv4(ni);
         }
         catch (NetworkInformationException)

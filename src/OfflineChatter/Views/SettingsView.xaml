@@ -556,147 +556,264 @@
                 </StackPanel>
 
                 <!-- ================= Локальный API ================= -->
-                <StackPanel DataContext="{Binding Api}"
-                            Visibility="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsToVisibility}, ConverterParameter=LocalApi}">
-                    <TextBlock Text="{l:Loc Api_Hint}" Style="{StaticResource CaptionText}" Margin="0,8,0,8" />
-                    <Border Style="{StaticResource SettingCard}">
-                        <CheckBox IsChecked="{Binding ExposeApi}">
-                            <StackPanel>
-                                <TextBlock Text="{l:Loc Api_Enable}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Api_EnableHint}" Style="{StaticResource CaptionText}" />
-                            </StackPanel>
-                        </CheckBox>
-                    </Border>
-
-                    <StackPanel IsEnabled="{Binding ExposeApi}">
+                <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource EqualsToVisibility}, ConverterParameter=LocalApi}">
+                    <TabControl Style="{DynamicResource TabStrip}" SelectedIndex="{Binding LocalApiIndex}" ContentTemplate="{StaticResource EmptyTemplate}" Margin="0,8,0,4">
+                        <TabItem Header="{l:Loc Api_TextTitle}" Style="{DynamicResource TabStripItem}" />
+                        <TabItem Header="{l:Loc Nav_Images}" Style="{DynamicResource TabStripItem}" />
+                        <TabItem Header="{l:Loc Api_RelayTab}" Style="{DynamicResource TabStripItem}" />
+                    </TabControl>
+                    <StackPanel DataContext="{Binding Api}"
+                                Visibility="{Binding DataContext.LocalApiIndex, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}">
+                        <TextBlock Text="{l:Loc Api_Hint}" Style="{StaticResource CaptionText}" Margin="0,8,0,8" />
                         <Border Style="{StaticResource SettingCard}">
-                            <c:AdaptiveRow Style="{StaticResource Row}">
-                                <TextBlock Text="{l:Loc Api_Port}" Style="{StaticResource SettingLabel}" />
-                                <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}" />
-                            </c:AdaptiveRow>
+                            <CheckBox IsChecked="{Binding ExposeApi}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Loc Api_Enable}" Style="{StaticResource SettingLabel}" />
+                                    <TextBlock Text="{l:Loc Api_EnableHint}" Style="{StaticResource CaptionText}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+                        <StackPanel IsEnabled="{Binding ExposeApi}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <c:AdaptiveRow Style="{StaticResource Row}">
+                                    <TextBlock Text="{l:Loc Api_Port}" Style="{StaticResource SettingLabel}" />
+                                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                </c:AdaptiveRow>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Loc Api_Key}" Style="{StaticResource SettingLabel}" />
+                                    <TextBlock Text="{l:Loc Api_KeyHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <TextBox Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}"
+                                                 Visibility="{Binding IsKeyVisible, Converter={StaticResource BoolToVisibility}}" />
+                                        <Border Style="{StaticResource Card}" Padding="8,6" MinHeight="32"
+                                                Visibility="{Binding IsKeyVisible, Converter={StaticResource InverseBoolToVisibility}}">
+                                            <TextBlock Text="{Binding DisplayKey}" FontFamily="{DynamicResource MonoFontFamily}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                    </Grid>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <ToggleButton IsChecked="{Binding IsKeyVisible}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconEye}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Show}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Button Command="{Binding CopyKeyCommand}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Copy}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding RegenerateKeyCommand}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconKey}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Regenerate}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <StackPanel>
+                                    <c:AdaptiveRow Style="{StaticResource Row}">
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Loc Api_Listen}" Style="{StaticResource SettingLabel}" />
+                                            <TextBlock Text="{l:Loc Api_ListenHint}" Style="{StaticResource CaptionText}" />
+                                        </StackPanel>
+                                        <ComboBox ItemsSource="{Binding ListenOptions}" SelectedItem="{Binding Listen}" DisplayMemberPath="Title" />
+                                    </c:AdaptiveRow>
+                                    <TextBlock Text="{l:Loc Api_LanHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}" Margin="0,8,0,0"
+                                               Visibility="{Binding IsLanExposed, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Border Style="{StaticResource SettingCard}" Margin="0,8,0,8">
+                            <StackPanel>
+                                <TextBlock Text="{l:Loc Api_Url}" Style="{StaticResource SettingLabel}" />
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}">
+                                        <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                    </Button>
+                                    <StackPanel>
+                                        <TextBox Text="{Binding LocalUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
+                                        <TextBox Text="{Binding LocalhostUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" Margin="0,6,0,0"
+                                                 Visibility="{Binding IsLanExposed, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        <TextBox Text="{Binding LanUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" Margin="0,6,0,0"
+                                                 Visibility="{Binding LanUrl, Converter={StaticResource NullToCollapsed}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="{l:Loc Api_ModelId}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelIdCommand}" ToolTip="{l:Loc Api_Copy}">
+                                        <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                    </Button>
+                                    <TextBox Text="{Binding ModelId, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
+                                </DockPanel>
+                                <TextBlock Text="{l:Loc Api_ModelIdHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
+                                <TextBlock Text="{l:Loc Api_ModelsExample}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelsExampleCommand}" ToolTip="{l:Loc Api_Copy}"
+                                            VerticalAlignment="Top">
+                                        <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                    </Button>
+                                    <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,8">
+                                        <TextBlock Text="{Binding ModelsExample}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Border>
+                                </DockPanel>
+                                <TextBlock Text="{l:Loc Api_Example}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}"
+                                            VerticalAlignment="Top">
+                                        <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                    </Button>
+                                    <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,8">
+                                        <TextBlock Text="{Binding Example}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Border>
+                                </DockPanel>
+                            </StackPanel>
                         </Border>
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
-                                <TextBlock Text="{l:Loc Api_Key}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Api_KeyHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
-                                <Grid>
-                                    <TextBox Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}"
-                                             Visibility="{Binding IsKeyVisible, Converter={StaticResource BoolToVisibility}}" />
-                                    <Border Style="{StaticResource Card}" Padding="8,6" MinHeight="32"
-                                            Visibility="{Binding IsKeyVisible, Converter={StaticResource InverseBoolToVisibility}}">
-                                        <TextBlock Text="{Binding DisplayKey}" FontFamily="{DynamicResource MonoFontFamily}" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    </Border>
-                                </Grid>
-                                <WrapPanel Margin="0,8,0,0">
-                                    <ToggleButton IsChecked="{Binding IsKeyVisible}" Margin="0,0,8,4">
+                                <TextBlock Text="{Binding ServerStatus}" Style="{StaticResource BodyText}" />
+                                <TextBlock Text="{Binding ModelHint}" Style="{StaticResource CaptionText}" Margin="0,2,0,10" />
+                                <WrapPanel>
+                                    <Button Command="{Binding ApplyCommand}" Margin="0,0,8,4">
                                         <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconEye}" Style="{StaticResource IconPath}" />
-                                            <TextBlock Text="{l:Loc Api_Show}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <Button Command="{Binding CopyKeyCommand}" Margin="0,0,8,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
-                                            <TextBlock Text="{l:Loc Api_Copy}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
+                                            <TextBlock Text="{l:Loc Api_Apply}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Command="{Binding RegenerateKeyCommand}" Margin="0,0,8,4">
+                                    <Button Command="{Binding StopServerCommand}" Margin="0,0,8,4">
                                         <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconKey}" Style="{StaticResource IconPath}" />
-                                            <TextBlock Text="{l:Loc Api_Regenerate}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
+                                            <TextBlock Text="{l:Loc Api_Stop}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
                                 </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource SettingCard}">
-                            <StackPanel>
-                                <c:AdaptiveRow Style="{StaticResource Row}">
-                                    <StackPanel>
-                                        <TextBlock Text="{l:Loc Api_Listen}" Style="{StaticResource SettingLabel}" />
-                                        <TextBlock Text="{l:Loc Api_ListenHint}" Style="{StaticResource CaptionText}" />
-                                    </StackPanel>
-                                    <ComboBox ItemsSource="{Binding ListenOptions}" SelectedItem="{Binding Listen}" DisplayMemberPath="Title" />
-                                </c:AdaptiveRow>
-                                <TextBlock Text="{l:Loc Api_LanHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}" Margin="0,8,0,0"
-                                           Visibility="{Binding IsLanExposed, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Message}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding Message, Converter={StaticResource NullToCollapsed}}" />
+                                <ProgressBar Style="{DynamicResource ProgressBarStyle}" IsIndeterminate="True" Margin="0,4,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
+                                             AutomationProperties.Name="{Binding Message}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
-
-                    <Border Style="{StaticResource SettingCard}" Margin="0,8,0,8">
-                        <StackPanel>
-                            <TextBlock Text="{l:Loc Api_Url}" Style="{StaticResource SettingLabel}" />
-                            <DockPanel Margin="0,6,0,0">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}">
-                                    <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
-                                </Button>
-                                <StackPanel>
-                                    <TextBox Text="{Binding LocalUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
-                                    <TextBox Text="{Binding LocalhostUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" Margin="0,6,0,0"
-                                             Visibility="{Binding IsLanExposed, Converter={StaticResource InverseBoolToVisibility}}" />
-                                    <TextBox Text="{Binding LanUrl, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" Margin="0,6,0,0"
-                                             Visibility="{Binding LanUrl, Converter={StaticResource NullToCollapsed}}" />
+                    <StackPanel DataContext="{Binding ImageApi}"
+                                Visibility="{Binding DataContext.LocalApiIndex, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsToVisibility}, ConverterParameter=1}">
+                        <TextBlock Text="{l:Loc ImgApi_Title}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <CheckBox IsChecked="{Binding ExposeApi}">
+                                    <StackPanel>
+                                        <TextBlock Text="{l:Loc ImgApi_Expose}" Style="{StaticResource BodyText}" />
+                                        <TextBlock Text="{l:Loc ImgApi_ExposeHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </CheckBox>
+                                <StackPanel Visibility="{Binding ExposeApi, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
+                                    <c:AdaptiveRow ControlMinWidth="240" Margin="0,4,0,0">
+                                        <TextBlock Text="{l:Loc Api_Port}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                        <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, Delay=800}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                    </c:AdaptiveRow>
+                                    <c:AdaptiveRow ControlMinWidth="240" Margin="0,8,0,0">
+                                        <TextBlock Text="{l:Loc Api_Listen}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                        <ComboBox ItemsSource="{Binding ListenOptions}" SelectedItem="{Binding Listen}" DisplayMemberPath="Title" />
+                                    </c:AdaptiveRow>
+                                    <TextBlock Text="{l:Loc Api_LanHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Visibility="{Binding IsLanExposed, Converter={StaticResource BoolToVisibility}}" />
+                                    <c:AdaptiveRow ControlMinWidth="240" Margin="0,8,0,0">
+                                        <TextBlock Text="{l:Loc Api_Key}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                        <Grid>
+                                            <TextBox Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}"
+                                                     Visibility="{Binding IsKeyVisible, Converter={StaticResource BoolToVisibility}}" />
+                                            <Border Style="{StaticResource Card}" Padding="8,6" MinHeight="32"
+                                                    Visibility="{Binding IsKeyVisible, Converter={StaticResource InverseBoolToVisibility}}">
+                                                <TextBlock Text="{Binding DisplayKey}" FontFamily="{DynamicResource MonoFontFamily}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                        </Grid>
+                                    </c:AdaptiveRow>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <ToggleButton IsChecked="{Binding IsKeyVisible}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconEye}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Show}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Button Command="{Binding CopyKeyCommand}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Copy}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding RegenerateKeyCommand}" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconKey}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Api_Regenerate}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding ApiStatus}" Style="{StaticResource CaptionText}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                                    <DockPanel Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}">
+                                            <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                        </Button>
+                                        <TextBlock Style="{StaticResource StatText}" FontSize="{DynamicResource CaptionFontSize}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center">
+                                            <Run Text="{Binding LocalUrl, Mode=OneWay}" /><Run Text="{Binding LanUrl, Mode=OneWay, StringFormat=' · {0}'}" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <TextBlock Text="{l:Loc ImgApi_Endpoints}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                    <TextBlock Text="{l:Loc ImgApi_ExampleTitle}" Style="{StaticResource SettingLabel}" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}" VerticalAlignment="Top">
+                                            <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                        </Button>
+                                        <TextBox Text="{Binding Example, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,6,0,0">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyEditExampleCommand}" ToolTip="{l:Loc Api_Copy}" VerticalAlignment="Top">
+                                            <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
+                                        </Button>
+                                        <TextBox Text="{Binding EditExample, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" />
+                                    </DockPanel>
                                 </StackPanel>
-                            </DockPanel>
-                            <TextBlock Text="{l:Loc Api_ModelId}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelIdCommand}" ToolTip="{l:Loc Api_Copy}">
-                                    <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
-                                </Button>
-                                <TextBox Text="{Binding ModelId, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
-                            </DockPanel>
-                            <TextBlock Text="{l:Loc Api_ModelIdHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
-                            <TextBlock Text="{l:Loc Api_ModelsExample}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelsExampleCommand}" ToolTip="{l:Loc Api_Copy}"
-                                        VerticalAlignment="Top">
-                                    <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
-                                </Button>
-                                <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,8">
-                                    <TextBlock Text="{Binding ModelsExample}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                            </DockPanel>
-                            <TextBlock Text="{l:Loc Api_Example}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}"
-                                        VerticalAlignment="Top">
-                                    <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
-                                </Button>
-                                <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,8">
-                                    <TextBlock Text="{Binding Example}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Border>
-                            </DockPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource SettingCard}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding ServerStatus}" Style="{StaticResource BodyText}" />
-                            <TextBlock Text="{Binding ModelHint}" Style="{StaticResource CaptionText}" Margin="0,2,0,10" />
-                            <WrapPanel>
-                                <Button Command="{Binding ApplyCommand}" Margin="0,0,8,4">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
-                                        <TextBlock Text="{l:Loc Api_Apply}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Command="{Binding StopServerCommand}" Margin="0,0,8,4">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
-                                        <TextBlock Text="{l:Loc Api_Stop}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </WrapPanel>
-                            <TextBlock Text="{Binding Message}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Visibility="{Binding Message, Converter={StaticResource NullToCollapsed}}" />
-                            <ProgressBar Style="{DynamicResource ProgressBarStyle}" IsIndeterminate="True" Margin="0,4,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
-                                         AutomationProperties.Name="{Binding Message}" />
-                        </StackPanel>
-                    </Border>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Command="{Binding ApplyApiCommand}" Content="{l:Loc ImgApi_Apply}" Margin="0,0,8,4" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ApiMessage}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding ApiMessage, Converter={StaticResource NullToCollapsed}}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel DataContext="{Binding Relay}"
+                                Visibility="{Binding DataContext.LocalApiIndex, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsToVisibility}, ConverterParameter=2}">
+                        <TextBlock Text="{l:Loc Api_RelayTitle}" Style="{StaticResource GroupTitle}" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <CheckBox IsChecked="{Binding Enabled}" Content="{l:Loc Api_RelayEnable}" />
+                                <TextBlock Text="{l:Loc Api_RelayHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <StackPanel IsEnabled="{Binding Enabled}" Margin="0,8,0,0">
+                                    <c:AdaptiveRow Style="{StaticResource Row}">
+                                        <TextBlock Text="{l:Loc Api_RelayProvider}" Style="{StaticResource SettingLabel}" />
+                                        <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider}" DisplayMemberPath="Name" />
+                                    </c:AdaptiveRow>
+                                    <c:AdaptiveRow Style="{StaticResource Row}" Margin="0,8,0,0">
+                                        <TextBlock Text="{l:Loc Api_Port}" Style="{StaticResource SettingLabel}" />
+                                        <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                    </c:AdaptiveRow>
+                                    <TextBox Text="{Binding Url, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" Margin="0,8,0,0" />
+                                </StackPanel>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="{l:Loc Api_RelayApply}" Command="{Binding ApplyCommand}" Margin="0,0,8,4" />
+                                    <Button Content="{l:Loc Api_RelayCopyUrl}" Command="{Binding CopyUrlCommand}" Margin="0,0,8,4" />
+                                    <Button Content="{l:Loc Api_RelayCopyKey}" Command="{Binding CopyKeyCommand}" Margin="0,0,8,4" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- ================= Приватность ================= -->

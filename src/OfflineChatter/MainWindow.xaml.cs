@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         else if (e.Key == System.Windows.Input.Key.F)
         {
             if (_vm.IsCompact) return;
+            if (_vm.IsImageFocus) _vm.BackToChatCommand.Execute(null);
             if (_vm.IsSidebarCollapsed)
             {
                 OnRailSearch(this, new RoutedEventArgs());

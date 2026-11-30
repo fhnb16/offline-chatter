@@ -36,6 +36,7 @@ public sealed class AppServices : IDisposable
         Profiles = new ProfileStore(paths.Profiles);
         Chats = new ChatStore(paths.Chats);
         Providers = new ProviderStore(paths.ProvidersFile);
+        ChatGpt = new ChatGptAuth(Http, SaveChatGptSessionAsync);
         Tools = new Core.Tools.ToolRegistry(settings.Current.Tools, Http);
         Mcp = new Core.Mcp.McpConfigStore(paths.McpFile);
         if (Mcp.SeedBuiltin(settings.Current.Tools)) settings.Save();
@@ -72,6 +73,29 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Сборки или модели изображений добавлены, удалены или сменилась активная.</summary>
     public event EventHandler? ImageSetupChanged;
+
+    public ChatGptAuth ChatGpt { get; }
+
+    public ChatClient CreateProviderClient(ProviderConfig provider) => provider.IsChatGpt
+        ? ChatClient.ForChatGpt(Http.WithRoute(provider.NetworkRoute, allowRedirects: false),
+            ct => ChatGpt.GetAccessTokenAsync(provider, ct), provider.Name)
+        : ChatClient.ForHttpService(Http.WithRoute(provider.NetworkRoute), provider.BaseUrl,
+            Secrets.UnprotectOrEmpty(provider.ApiKeyProtected), provider.EffectiveQuirks, provider.Name);
+
+    private async Task SaveChatGptSessionAsync(ProviderConfig provider, ChatGptSession session)
+    {
+        var protectedValue = ChatGptAuth.Protect(session);
+        void Save()
+        {
+            var old = provider.ChatGptSessionProtected;
+            provider.ChatGptSessionProtected = protectedValue;
+            try { Providers.Save(); }
+            catch { provider.ChatGptSessionProtected = old; throw; }
+        }
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            await dispatcher.InvokeAsync(Save).Task.ConfigureAwait(false);
+        else Save();
+    }
 
     public void NotifyImageSetupChanged()
     {
@@ -291,6 +315,32 @@ public sealed class AppServices : IDisposable
     }
 
     private AuthProxy? _imageProxy;
+    private ProviderRelay? _providerRelay;
+    private readonly object _relayLock = new();
+
+    public string? ApplyProviderRelay()
+    {
+        lock (_relayLock)
+        {
+            _providerRelay?.Dispose();
+            _providerRelay = null;
+            var settings = Settings.Current.ProviderRelay;
+            if (!settings.Enabled) return null;
+            var provider = Providers.Find(settings.ProviderId);
+            if (provider == null || !provider.Enabled) return Localization.L.Get("Api_RelayChooseProvider");
+            if (settings.Port is < 1 or > 65535) return Localization.L.Get("Api_RelayBadPort");
+            if (string.IsNullOrEmpty(Secrets.UnprotectOrEmpty(settings.KeyProtected)))
+            {
+                settings.KeyProtected = Secrets.Protect(EngineProcess.NewKey());
+                Settings.Save();
+            }
+            var relay = new ProviderRelay(settings.Port, () => Secrets.UnprotectOrEmpty(Settings.Current.ProviderRelay.KeyProtected), Http, ChatGpt, provider);
+            var error = relay.Start();
+            if (error == null) _providerRelay = relay;
+            else relay.Dispose();
+            return error;
+        }
+    }
 
     /// <summary>Почему публичный API изображений не слушает порт (занят и т. п.).</summary>
     public string? ImageProxyError { get; private set; }
@@ -517,8 +567,7 @@ public sealed class AppServices : IDisposable
             var parts = modelRef.Split(new[] { ':' }, 3);
             var p = Providers.Find(parts.Length > 1 ? parts[1] : null);
             if (p == null) return (null, null, Localization.L.Get("Chat_ProviderMissing"));
-            var key = Secrets.UnprotectOrEmpty(p.ApiKeyProtected);
-            return (ChatClient.ForHttpService(Http, p.BaseUrl, key, p.EffectiveQuirks, p.Name), parts.Length > 2 ? parts[2] : null, null);
+            return (CreateProviderClient(p), parts.Length > 2 ? parts[2] : null, null);
         }
 
         var id = modelRef != null && modelRef.StartsWith("local:", StringComparison.Ordinal) ? modelRef.Substring(6) : null;
@@ -608,7 +657,12 @@ public sealed class AppServices : IDisposable
         s.Models.HfTokenProtected = Secrets.Reprotect(s.Models.HfTokenProtected);
         s.Engine.ApiKeyProtected = Secrets.Reprotect(s.Engine.ApiKeyProtected);
         s.Images.ApiKeyProtected = Secrets.Reprotect(s.Images.ApiKeyProtected);
-        foreach (var p in Providers.Items) p.ApiKeyProtected = Secrets.Reprotect(p.ApiKeyProtected);
+        s.ProviderRelay.KeyProtected = Secrets.Reprotect(s.ProviderRelay.KeyProtected);
+        foreach (var p in Providers.Items)
+        {
+            p.ApiKeyProtected = Secrets.Reprotect(p.ApiKeyProtected);
+            if (p.IsChatGpt) p.ChatGptSessionProtected = Secrets.Reprotect(p.ChatGptSessionProtected);
+        }
         Providers.Save();
         Settings.Save();
     }
@@ -673,6 +727,7 @@ public sealed class AppServices : IDisposable
         _imageProxy?.Dispose();
         CancelImageStartup();
         ImageServer.Dispose();
+        lock (_relayLock) _providerRelay?.Dispose();
         Tools.Dispose();
         Engine.Dispose();
         Http.Dispose();

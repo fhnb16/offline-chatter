@@ -30,6 +30,8 @@ public sealed class AppSettings
 
     /// <summary>Генерация изображений: stable-diffusion.cpp, модели, публичный API.</summary>
     public Images.ImageSettings Images { get; set; } = new();
+    public string? ChatGptHostId { get; set; }
+    public Net.ProviderRelaySettings ProviderRelay { get; set; } = new();
 
     public Tools.ToolsSettings Tools { get; set; } = new();
 

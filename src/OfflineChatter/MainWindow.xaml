@@ -81,6 +81,20 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="TextFocusOnly" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsImageFocus}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ExpandedTextFocusOnly" TargetType="FrameworkElement" BasedOn="{StaticResource TextFocusOnly}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <!-- Прогресс загрузок на кнопке в панели задач (Win7+) -->
@@ -136,7 +150,7 @@
                 Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVisibility}}">
             <DockPanel Margin="10,8,8,10">
                 <StackPanel DockPanel.Dock="Top">
-                    <!-- Свёрнутая панель: «развернуть» над «новым чатом» -->
+                    <!-- Свёрнутая панель: «развернуть» над первым действием -->
                     <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,6"
                             Command="{Binding ToggleSidebarCommand}" ToolTip="{l:Loc Sidebar_Expand}" ToolTipService.Placement="Right"
                             Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVisibility}}">
@@ -148,37 +162,94 @@
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}">
                             <Path Data="{StaticResource IconChevronLeft}" Style="{StaticResource IconPath}" />
                         </Button>
-                        <Button Command="{Binding NewChatCommand}" HorizontalContentAlignment="Left" Padding="10,6" ToolTip="Ctrl+N">
-                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Chat_New}">
-                                <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
-                                <TextBlock Text="{l:Loc Chat_New}" Style="{StaticResource SidebarLabel}" Margin="8,0,0,0" />
-                            </StackPanel>
-                        </Button>
+                        <Grid>
+                            <Grid Style="{StaticResource TextFocusOnly}">
+                                <Button Command="{Binding NewChatCommand}" HorizontalContentAlignment="Left" Padding="10,6" ToolTip="Ctrl+N">
+                                    <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Chat_New}">
+                                        <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
+                                        <TextBlock Text="{l:Loc Chat_New}" Style="{StaticResource SidebarLabel}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <Button x:Name="ReturnToChatButton" Command="{Binding BackToChatCommand}" HorizontalContentAlignment="Left" Padding="10,6"
+                                    AutomationProperties.Name="{l:Loc Compact_BackToChat}"
+                                    Visibility="{Binding IsImageFocus, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Compact_BackToChat}">
+                                    <Path Data="{StaticResource IconChat}" Style="{StaticResource IconPath}" />
+                                    <TextBlock Text="{l:Loc Compact_BackToChat}" Style="{StaticResource SidebarLabel}" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </DockPanel>
-                    <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,6,0,0"
-                            Click="OnRailSearch" ToolTip="{l:Loc Chat_Search}" ToolTipService.Placement="Right"
-                            Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVisibility}}">
-                        <Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" />
-                    </Button>
+                    <Grid Style="{StaticResource TextFocusOnly}">
+                        <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,6,0,0"
+                                Click="OnRailSearch" ToolTip="{l:Loc Chat_Search}" ToolTipService.Placement="Right"
+                                Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVisibility}}">
+                            <Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" />
+                        </Button>
+                    </Grid>
 
-                    <Grid Margin="0,10,0,6" Style="{StaticResource ExpandedOnly}">
+                    <Grid Margin="0,10,0,6" Style="{StaticResource ExpandedTextFocusOnly}">
                         <TextBox x:Name="SearchBox" Style="{DynamicResource SearchBox}" Tag="{l:Loc Chat_Search}"
                                  Text="{Binding Chat.SearchText, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
+
+                    <StackPanel x:Name="ImageFocusNavigation" Margin="0,12,0,0"
+                                Visibility="{Binding IsImageFocus, Converter={StaticResource BoolToVisibility}}">
+                        <Button Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:PageKind.Images}"
+                                Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Left" Padding="10,6"
+                                AutomationProperties.Name="{l:Loc Nav_Images}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Nav_Images}">
+                                <Path Data="{StaticResource IconImage}" Style="{StaticResource IconPath}" />
+                                <TextBlock Text="{l:Loc Nav_Images}" Style="{StaticResource SidebarLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding Images.OpenModelsCommand}" Style="{DynamicResource SubtleButtonStyle}"
+                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Models_ImageMine}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Models_ImageMine}">
+                                <Path Data="{StaticResource IconCube}" Style="{StaticResource IconPath}" />
+                                <TextBlock Text="{l:Loc Models_ImageMine}" Style="{StaticResource SidebarLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding Images.OpenEngineCommand}" Style="{DynamicResource SubtleButtonStyle}"
+                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Sidebar_ImageEngine}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Sidebar_ImageEngine}">
+                                <Path Data="{StaticResource IconChip}" Style="{StaticResource IconPath}" />
+                                <TextBlock Text="{l:Loc Sidebar_ImageEngine}" Style="{StaticResource SidebarLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding Images.OpenFolderCommand}" Style="{DynamicResource SubtleButtonStyle}"
+                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Sidebar_ImageResults}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Sidebar_ImageResults}">
+                                <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
+                                <TextBlock Text="{l:Loc Sidebar_ImageResults}" Style="{StaticResource SidebarLabel}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Навигация по разделам -->
-                <ListBox DockPanel.Dock="Bottom" Margin="0,8,0,0" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
-                         Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:NavItem}">
-                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding Title}">
-                                <Path Style="{StaticResource IconPath}" Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometry}}" />
-                                <TextBlock Text="{Binding Title}" Style="{StaticResource SidebarLabel}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid DockPanel.Dock="Bottom" Style="{StaticResource TextFocusOnly}">
+                    <ListBox Margin="0,8,0,0" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:NavItem}">
+                                <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding Title}">
+                                    <Path Style="{StaticResource IconPath}" Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometry}}" />
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource SidebarLabel}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+                <Button DockPanel.Dock="Bottom" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenSettingsCommand}"
+                        HorizontalAlignment="Left" Padding="10,6" Margin="0,8,0,0" AutomationProperties.Name="{l:Loc Nav_Settings}"
+                        Visibility="{Binding IsImageFocus, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Nav_Settings}">
+                        <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}" />
+                        <TextBlock Text="{l:Loc Nav_Settings}" Style="{StaticResource SidebarLabel}" />
+                    </StackPanel>
+                </Button>
                 <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource DividerBrush}" Margin="4,8,4,0" />
 
                 <!-- Состояние: офлайн-режим и доступное обновление (тихие строки, без цветных плашек) -->
@@ -187,7 +258,8 @@
                     <!-- Локальная модель: модель и сборка llama.cpp с точкой состояния сервера; щелчок — раздел «Движок».
                          Модель API-провайдера: провайдер и состояние подключения; щелчок — «API-провайдеры» -->
                     <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                            Command="{Binding OpenEndpointCommand}" ToolTip="{Binding Chat.Endpoint.Summary}" ToolTipService.Placement="Right">
+                            Command="{Binding OpenEndpointCommand}" ToolTip="{Binding Chat.Endpoint.Summary}" ToolTipService.Placement="Right"
+                            Visibility="{Binding IsImageFocus, Converter={StaticResource InverseBoolToVisibility}}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="16" />
@@ -229,41 +301,45 @@
                             <TextBlock Text="{Binding UpdateBadge}" Style="{StaticResource SidebarLabel}" Foreground="{DynamicResource AccentTextBrush}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Command="{Binding OpenEngineUpdateCommand}" Visibility="{Binding EngineUpdateBadge, Converter={StaticResource NullToCollapsed}}">
-                        <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding EngineUpdateBadge}">
-                            <Path Data="{StaticResource IconChip}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock Text="{Binding EngineUpdateBadge}" Style="{StaticResource SidebarLabel}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        </StackPanel>
-                    </Button>
+                    <Grid Style="{StaticResource TextFocusOnly}">
+                        <Button Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                Command="{Binding OpenEngineUpdateCommand}" Visibility="{Binding EngineUpdateBadge, Converter={StaticResource NullToCollapsed}}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding EngineUpdateBadge}">
+                                <Path Data="{StaticResource IconChip}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding EngineUpdateBadge}" Style="{StaticResource SidebarLabel}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
 
                 <!-- IsSynchronizedWithCurrentItem=False: иначе «текущий элемент» общего представления при уходе со страницы чата
                      уезжал на первый чат, и при возврате открывался не тот чат, где шла генерация -->
-                <ListBox ItemsSource="{Binding Chat.FilteredChats}" SelectedItem="{Binding Chat.SelectedChat}" IsSynchronizedWithCurrentItem="False" Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}"
-                         Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         VirtualizingPanel.IsVirtualizing="True">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:ChatListItem}">
-                            <DockPanel Background="Transparent">
-                                <DockPanel.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="{l:Loc Chat_Pin}" Command="{Binding PlacementTarget.Tag.TogglePinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                        <MenuItem Header="{l:Loc Common_Remove}" Command="{Binding PlacementTarget.Tag.DeleteChatCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                    </ContextMenu>
-                                </DockPanel.ContextMenu>
-                                <DockPanel.Tag>
-                                    <Binding Path="DataContext.Chat" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                </DockPanel.Tag>
-                                <Path DockPanel.Dock="Right" Data="{StaticResource IconPin}" Style="{StaticResource IconPath}" Width="14" Height="14"
-                                      TextElement.Foreground="{DynamicResource TextTertiaryBrush}"
-                                      Visibility="{Binding Pinned, Converter={StaticResource BoolToVisibility}}" />
-                                <Path Data="{StaticResource IconChat}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding Title}" Margin="10,0,4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            </DockPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid x:Name="ChatHistoryPanel" Style="{StaticResource ExpandedTextFocusOnly}">
+                    <ListBox ItemsSource="{Binding Chat.FilteredChats}" SelectedItem="{Binding Chat.SelectedChat}" IsSynchronizedWithCurrentItem="False"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChatListItem}">
+                                <DockPanel Background="Transparent">
+                                    <DockPanel.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{l:Loc Chat_Pin}" Command="{Binding PlacementTarget.Tag.TogglePinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="{l:Loc Common_Remove}" Command="{Binding PlacementTarget.Tag.DeleteChatCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        </ContextMenu>
+                                    </DockPanel.ContextMenu>
+                                    <DockPanel.Tag>
+                                        <Binding Path="DataContext.Chat" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                    </DockPanel.Tag>
+                                    <Path DockPanel.Dock="Right" Data="{StaticResource IconPin}" Style="{StaticResource IconPath}" Width="14" Height="14"
+                                          TextElement.Foreground="{DynamicResource TextTertiaryBrush}"
+                                          Visibility="{Binding Pinned, Converter={StaticResource BoolToVisibility}}" />
+                                    <Path Data="{StaticResource IconChat}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding Title}" Margin="10,0,4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
             </DockPanel>
         </Border>
 

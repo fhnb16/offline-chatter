@@ -354,6 +354,26 @@ Providers_Testing	Connecting…	Подключение…
 Providers_TestOk	Connected, models: {0}	Подключено, моделей: {0}
 Providers_Models	Models in the chat picker	Модели в меню чата
 Providers_ModelsHint	Checked models are shown in the chat model picker	Отмеченные модели показываются в меню выбора модели в чате
+Providers_SearchModels	Search models	Поиск моделей
+Providers_SelectedOnly	Selected only	Только выбранные
+Providers_Selection	Selected {0} of {1}	Выбрано {0} из {1}
+Providers_ModelId	Model ID	Идентификатор модели
+Providers_BaseUrl	Base URL	Адрес API
+Providers_Route	Network route	Маршрут запросов
+Providers_RouteGlobal	App network settings	Настройки сети приложения
+Providers_RouteDirect	Windows route, no proxy	Маршрут Windows, без прокси
+Providers_ChatGptSignIn	Continue with ChatGPT	Продолжить с ChatGPT
+Providers_ChatGptSignOut	Sign out	Выйти
+Providers_ChatGptUsage	Manage usage	Лимиты ChatGPT
+Providers_ChatGptDisconnected	ChatGPT account disconnected	Аккаунт ChatGPT не подключён
+Providers_ChatGptConnected	{0} · ChatGPT plan usage enabled	{0} · использование плана ChatGPT разрешено
+Providers_ChatGptIdentityOnly	{0} · ChatGPT plan usage needs consent	{0} · нужно разрешить использование плана ChatGPT
+Providers_ChatGptHint	Eligible plans support chat and image input. Image generation requires the local image engine or an API provider with separate billing.	Подходящие планы поддерживают чат и анализ изображений. Для генерации картинок нужен локальный движок или API-провайдер с отдельной оплатой.
+Providers_ChatGptOpenBrowser	Complete sign-in in your browser	Завершите вход в браузере
+Providers_ChatGptBrowserDone	Offline Chatter received the authorization response. You can close this tab.	Offline Chatter получил ответ авторизации. Можно закрыть вкладку.
+Providers_ChatGptBrowserError	Could not open the default browser	Не удалось открыть браузер по умолчанию
+Providers_ChatGptCanceled	ChatGPT sign-in canceled or expired	Вход в ChatGPT отменён или время ожидания истекло
+Providers_ChatGptRevocation	Signed out locally. Check access in ChatGPT settings to confirm remote revocation.	Локальный выход выполнен. Для подтверждения отзыва доступа проверьте подключения в настройках ChatGPT.
 Providers_Quirks	API specifics	Особенности API
 Providers_MaxTokensField	Max tokens field name	Имя поля лимита токенов
 Providers_Vision	Supports images	Поддерживает изображения
@@ -687,6 +707,21 @@ Net_OfflineHint	The app makes no network requests: no downloads, update checks, 
 Net_OfflineBanner	Offline mode is on. Turn it off in Privacy to download models or use online APIs.	Включён офлайн-режим. Чтобы скачивать модели или пользоваться онлайн-API, выключите его на вкладке «Приватность».
 Net_OfflineBadge	Offline	Офлайн
 Api_Hint	Lets other apps on this PC (or your network) use the running llama.cpp server through the OpenAI-compatible API. The chat keeps working at the same time.	Позволяет другим программам на этом ПК (или в вашей сети) пользоваться запущенным сервером llama.cpp через OpenAI-совместимый API. Чат при этом работает как обычно.
+Api_TextTitle	Text API	API текста
+Api_RelayTitle	API provider forwarding	Переадресация к API-провайдеру
+Api_RelayTab	Forwarding	Переадресация
+Api_RelayEnable	Allow local applications to use the selected provider	Разрешить местным программам использовать выбранного провайдера
+Api_RelayHint	Use the local address and its separate API key. ChatGPT supports models, Responses and basic Chat Completions. Image requests require a provider with an API key.	Используйте локальный адрес и отдельный ключ. Для ChatGPT доступны список моделей, Responses и обычные запросы Chat Completions. Для генерации картинок нужен провайдер с ключом API.
+Api_RelayApply	Apply forwarding settings	Применить настройки переадресации
+Api_RelayProvider	Provider	Провайдер
+Api_RelayChooseProvider	Choose an enabled provider	Выберите включённого провайдера
+Api_RelayBadPort	Enter a port from 1 to 65535	Укажите порт от 1 до 65535
+Api_RelayRunning	Provider forwarding is listening on this PC	Переадресация доступна на этом ПК
+Api_RelayStopped	Provider forwarding is stopped	Переадресация остановлена
+Api_RelayKeyError	Could not protect the local forwarding key	Не удалось зашифровать локальный ключ переадресации
+Api_RelayCopyUrl	Copy address	Копировать адрес
+Api_RelayCopyKey	Copy key	Копировать ключ
+ImgApi_OpenSettings	Image API settings	Настройки API изображений
 Api_Enable	Share the local server	Открыть доступ к локальному серверу
 Api_EnableHint	Fixed port and secret; the server starts with the app using the active model	Постоянный порт и секрет; сервер запускается вместе с программой на активной модели
 Api_Port	Port	Порт
@@ -776,6 +811,8 @@ Compact_BackToChat	Back to chat	К чату
 Compact_Exit	Exit compact mode	Выйти из компактного режима
 Sidebar_Expand	Expand sidebar (Ctrl+B)	Развернуть панель (Ctrl+B)
 Sidebar_Collapse	Collapse to icons (Ctrl+B)	Свернуть до иконок (Ctrl+B)
+Sidebar_ImageEngine	Image engine	Движок изображений
+Sidebar_ImageResults	Results folder	Папка результатов
 Settings_Layout	Layout	Компоновка
 Settings_Compact	Compact mode	Компактный режим
 Settings_CompactHint	Only the chat with new chat and settings buttons. Chats are switched with Ctrl+K. Ctrl+Shift+M toggles it	Только чат с кнопками «Новый чат» и «Настройки». Чаты переключаются через Ctrl+K. Ctrl+Shift+M — включить или выключить

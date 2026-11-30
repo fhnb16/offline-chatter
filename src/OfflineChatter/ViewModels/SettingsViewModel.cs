@@ -77,6 +77,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             services.Tools.NotifyChanged();
         };
         Api = new LocalApiViewModel(services);
+        Relay = new ProviderRelayViewModel(services);
         Prompts = new PromptPresetsViewModel(services);
         Data = new DataViewModel(services, () => main.Chat);
         _initialLanguage = services.Settings.Current.Language;
@@ -128,6 +129,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     public AppearanceViewModel Appearance { get; }
     public NetworkSettingsViewModel Network { get; }
     public LocalApiViewModel Api { get; }
+    [ObservableProperty] private int _localApiIndex;
+    internal void ShowImageApi()
+    {
+        LocalApiIndex = 1;
+        Show(SettingsSection.LocalApi);
+    }
+    public ProviderRelayViewModel Relay { get; }
+    public ImageEngineViewModel? ImageApi => _main.GetPage<EngineViewModel>()?.ImageEngine;
     public PromptPresetsViewModel Prompts { get; }
     public DataViewModel Data { get; }
 
