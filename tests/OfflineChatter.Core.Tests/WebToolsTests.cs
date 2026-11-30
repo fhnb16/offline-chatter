@@ -313,7 +313,7 @@ public class SearchParsingTests
 public class WebToolsTests
 {
     /// <summary>Мини-сайт на TcpListener: отдаёт заданные страницы и запоминает заголовки запросов.</summary>
-    private sealed class Site : IDisposable
+    internal sealed class Site : IDisposable
     {
         private readonly TcpListener _l;
         public readonly Dictionary<string, (string Type, byte[] Body)> Pages = new();

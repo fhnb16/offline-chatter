@@ -978,7 +978,8 @@ public sealed partial class ChatPageViewModel : PageViewModel
 
             // Ответ мог целиком уйти в рассуждения (шаблон сам открыл <think>, а модель после инструмента ответила сразу)
             // или вызов инструмента остался текстом — приводим к виду «текст + рассуждения + вызовы»
-            var toolNames = request.Tools?.Select(t => (string?)t["function"]?["name"]).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).ToList();
+            var toolNames = client.UsesResponsesApi ? null : request.Tools?.Select(t => (string?)t["function"]?["name"])
+                .Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).ToList();
             var fixedUp = AnswerRecovery.Finish(result.Reasoning, result.Content, result.ToolCalls, result.Stats.FinishReason, toolNames);
             answer.Content = fixedUp.Content;
             answer.Reasoning = fixedUp.Reasoning.Length > 0 ? fixedUp.Reasoning : null;

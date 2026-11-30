@@ -41,7 +41,7 @@ public static class ProviderPresets
         new ProviderPreset("openai", "OpenAI", "https://api.openai.com/v1", true,
             new ProviderQuirks { MaxTokensField = "max_completion_tokens" }, "https://platform.openai.com/api-keys"),
         new ProviderPreset("chatgpt", "ChatGPT", ChatGptAuth.Api, false,
-            new ProviderQuirks { SupportsTemperature = false, SupportsTools = false }),
+            new ProviderQuirks { SupportsTemperature = false }),
         new ProviderPreset("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", true,
             new ProviderQuirks(), "https://aistudio.google.com/apikey"),
         new ProviderPreset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true,

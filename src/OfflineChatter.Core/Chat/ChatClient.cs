@@ -13,6 +13,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OfflineChatter.Core.Diagnostics;
 using OfflineChatter.Core.Net;
+using OfflineChatter.Core.Tools;
 
 namespace OfflineChatter.Core.Chat;
 
@@ -74,12 +75,15 @@ public sealed class ChatResult
 /// </summary>
 public sealed class ChatClient
 {
+    private const string ToolNamespace = "offline_chatter";
     private readonly Func<Func<HttpRequestMessage>, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> _send;
     private readonly string _baseUrl;
     private readonly string? _apiKey;
     private readonly ProviderQuirks _quirks;
     private readonly string _providerName;
     private Func<CancellationToken, Task<string>>? _chatGptToken;
+    private readonly Dictionary<string, JArray> _responsesToolSteps = new(StringComparer.Ordinal);
+    public bool UsesResponsesApi => _chatGptToken != null;
     public Dictionary<string, string> ModelNames { get; } = new(StringComparer.Ordinal);
 
     /// <param name="send">Отправка запроса: для облаков — через HttpService (прокси, TLS-уровни), для локального сервера — прямой HttpClient.</param>
@@ -100,11 +104,15 @@ public sealed class ChatClient
         new((make, opt, ct) => client.SendAsync(make(), opt, ct), baseUrl, apiKey, ProviderPresets.LocalLlama, name);
 
     public static ChatClient ForChatGpt(HttpService http, Func<CancellationToken, Task<string>> token, string name) =>
-        new(http.SendAsync, ChatGptAuth.Api, null, ProviderPresets.Get("chatgpt").Quirks, name) { _chatGptToken = token };
+        ForChatGpt(http.SendAsync, token, name);
+
+    internal static ChatClient ForChatGpt(Func<Func<HttpRequestMessage>, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> send,
+        Func<CancellationToken, Task<string>> token, string name) =>
+        new(send, ChatGptAuth.Api, null, ProviderPresets.Get("chatgpt").Quirks, name) { _chatGptToken = token };
 
     public JObject BuildBody(ChatRequest r, bool stream)
     {
-        if (_chatGptToken != null) return BuildResponsesBody(r);
+        if (UsesResponsesApi) return BuildResponsesBody(r, _responsesToolSteps);
         var body = new JObject { ["stream"] = stream };
         if (!string.IsNullOrEmpty(r.Model)) body["model"] = r.Model;
         // Рассуждения возвращаем модели только внутри текущего цикла инструментов (после последнего вопроса):
@@ -131,11 +139,24 @@ public sealed class ChatClient
         return body;
     }
 
-    internal static JObject BuildResponsesBody(ChatRequest request)
+    internal static JObject BuildResponsesBody(ChatRequest request, IReadOnlyDictionary<string, JArray>? toolSteps = null)
     {
         var input = new JArray();
-        foreach (var message in request.Messages.Where(m => m.Role != ChatRole.Tool))
+        foreach (var message in ToolHistory.ForRequest(request.Messages, string.Empty))
         {
+            if (message.Role == ChatRole.Tool)
+            {
+                input.Add(new JObject { ["type"] = "function_call_output", ["call_id"] = message.ToolCallId, ["output"] = message.Content });
+                continue;
+            }
+            // В рамках текущей генерации повторяем исходные элементы Responses, включая зашифрованные рассуждения.
+            if (message.ToolCalls.Count > 0 && toolSteps?.TryGetValue(message.ToolCalls[0].Id, out var step) == true &&
+                step.Where(item => (string?)item["type"] == "function_call").Select(item => (string?)item["call_id"])
+                    .SequenceEqual(message.ToolCalls.Select(call => call.Id), StringComparer.Ordinal))
+            {
+                foreach (var item in step) input.Add(item.DeepClone());
+                continue;
+            }
             var role = message.Role == ChatRole.System ? "developer" : message.Role.ToString().ToLowerInvariant();
             var text = message.Content;
             foreach (var file in message.Attachments.Where(a => a.Kind == AttachmentKind.Text))
@@ -151,8 +172,31 @@ public sealed class ChatClient
             }
             if (text.Length > 0 || content is JArray)
                 input.Add(new JObject { ["role"] = role, ["content"] = content });
+
+            foreach (var call in message.ToolCalls)
+                input.Add(new JObject
+                {
+                    ["type"] = "function_call", ["namespace"] = ToolNamespace, ["call_id"] = call.Id,
+                    ["name"] = call.Name, ["arguments"] = call.Arguments,
+                });
         }
-        return new JObject { ["model"] = request.Model, ["input"] = input, ["store"] = false, ["stream"] = true };
+        var body = new JObject { ["model"] = request.Model, ["input"] = input, ["store"] = false, ["stream"] = true };
+        if (request.Tools is { Count: > 0 } tools)
+        {
+            var functions = new JArray(tools.OfType<JObject>().Where(tool => (string?)tool["type"] == "function")
+                .Select(tool => tool["function"]).OfType<JObject>().Select(function => new JObject
+                {
+                    ["type"] = "function", ["name"] = function["name"], ["description"] = function["description"],
+                    ["parameters"] = function["parameters"], ["strict"] = false,
+                }));
+            if (functions.Count > 0)
+                body["tools"] = new JArray(new JObject
+                {
+                    ["type"] = "namespace", ["name"] = ToolNamespace, ["tools"] = functions,
+                    ["description"] = "Tools provided by Offline Chatter, including web research and other tools enabled by the user.",
+                });
+        }
+        return body;
     }
 
     /// <summary>Какой стиль размышлений применился в последнем запросе (для подсказки в интерфейсе).</summary>
@@ -201,14 +245,14 @@ public sealed class ChatClient
     /// </param>
     public async Task<ChatResult> StreamAsync(ChatRequest request, Action<ChatDelta> onDelta, CancellationToken ct, ChatResult? result = null)
     {
-        var body = BuildBody(request, stream: true).ToString(Formatting.None);
+        var body = BuildBody(request, stream: true);
         result ??= new ChatResult();
         result.Stats.Provider = _providerName;
         result.Stats.Model = request.Model;
         var timing = new StreamTiming();
         try
         {
-            if (_chatGptToken == null) await StreamCoreAsync(body, onDelta, result, timing, ct).ConfigureAwait(false);
+            if (_chatGptToken == null) await StreamCoreAsync(body.ToString(Formatting.None), onDelta, result, timing, ct).ConfigureAwait(false);
             else await StreamResponsesAsync(body, onDelta, result, timing, ct).ConfigureAwait(false);
         }
         finally
@@ -219,12 +263,12 @@ public sealed class ChatClient
         return result;
     }
 
-    private async Task StreamResponsesAsync(string body, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, CancellationToken ct)
+    private async Task StreamResponsesAsync(JObject body, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, CancellationToken ct)
     {
         var token = await _chatGptToken!(ct).ConfigureAwait(false);
         using var response = await _send(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/responses")
         {
-            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"),
             Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token), Accept = { new MediaTypeWithQualityHeaderValue("text/event-stream") } },
         }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
@@ -255,7 +299,10 @@ public sealed class ChatClient
                         result.Stats.PromptTokens = Int(usage?["input_tokens"]) ?? 0;
                         result.Stats.CompletionTokens = Int(usage?["output_tokens"]) ?? 0;
                         result.Stats.CachedTokens = Int(usage?["input_tokens_details"]?["cached_tokens"]);
-                        result.Stats.FinishReason = "stop";
+                        result.Stats.ReasoningTokens = Int(usage?["output_tokens_details"]?["reasoning_tokens"]);
+                        if (evt["response"]?["output"] is JArray output && body["tools"]?[0]?["tools"] is JArray functions)
+                            ReadResponsesToolCalls(output, functions, result);
+                        result.Stats.FinishReason = result.ToolCalls.Count > 0 ? "tool_calls" : "stop";
                         return;
                     case "error":
                     case "response.failed":
@@ -270,6 +317,25 @@ public sealed class ChatClient
         }
         catch (Exception ex) when (ct.IsCancellationRequested && ex is IOException or ObjectDisposedException or HttpRequestException)
         { throw new OperationCanceledException(ct); }
+    }
+
+    private void ReadResponsesToolCalls(JArray output, JArray functions, ChatResult result)
+    {
+        var offered = new HashSet<string?>(functions.Select(function => (string?)function["name"]), StringComparer.Ordinal);
+        var calls = output.OfType<JObject>().Where(item => (string?)item["type"] == "function_call").ToList();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var call in calls)
+        {
+            if ((string?)call["namespace"] is not (null or ToolNamespace) || (string?)call["status"] is not (null or "completed") ||
+                (string?)call["name"] is not { Length: > 0 } name || !offered.Contains(name) ||
+                (string?)call["call_id"] is not { Length: > 0 } id || !seen.Add(id) ||
+                call["arguments"] is not JValue { Type: JTokenType.String, Value: string arguments }) continue;
+            result.ToolCalls.Add(new ToolCall { Id = id, Name = name, Arguments = arguments });
+        }
+        if (result.ToolCalls.Count > 0 && result.ToolCalls.Count == calls.Count)
+            _responsesToolSteps[result.ToolCalls[0].Id] = new JArray(output.OfType<JObject>().Where(item =>
+                (string?)item["type"] is "message" or "function_call" ||
+                (string?)item["type"] == "reasoning" && (string?)item["encrypted_content"] is { Length: > 0 }));
     }
 
     private sealed class StreamTiming
