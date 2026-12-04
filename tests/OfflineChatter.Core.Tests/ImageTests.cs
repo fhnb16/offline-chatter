@@ -905,6 +905,8 @@ public class QwenImage21Tests
         Assert.Equal(ImageFailureKind.VramExhausted, ImageFailures.Classify(new[]
             { "[E] CUDA0 weight capacity exceeded. Requested 1 bytes, 0 bytes available" }));
         Assert.Equal(ImageFailureKind.VramExhausted, ImageFailures.Classify(new[] { "CUDA error: out of memory" }));
+        Assert.Equal(ImageFailureKind.DiffusionOutputFailed, ImageFailures.Classify(Array.Empty<string>(),
+            "line 64, column 14: diffusion output shape [] does not match input [112, 148, 64, 1]"));
         Assert.Equal(ImageFailureKind.Unknown, ImageFailures.Classify(new[] { "[E] vae encode compute failed --- vae.hpp:294" }));
     }
 

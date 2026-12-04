@@ -921,7 +921,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             else
             {
                 failure = ex is OutOfMemoryException ? ImageFailureKind.RamExhausted
-                    : outputMark >= 0 ? ImageFailures.Classify(_s.ImageServer.TailSince(outputMark)) : ImageFailureKind.Unknown;
+                    : ImageFailures.Classify(outputMark >= 0 ? _s.ImageServer.TailSince(outputMark) : Array.Empty<string>(), ex.GetBaseException().Message);
                 Error = L.F("Img_Failed", ex.GetBaseException().Message) + FailureHint(failure);
                 Status = null;
                 Log.Warn("Images", "Generation failed", ex, new { kind = failure });
@@ -975,6 +975,8 @@ public sealed partial class ImagesViewModel : PageViewModel
                 return Environment.NewLine + L.F("Img_FailRam", free.ToString("0.0", CultureInfo.CurrentCulture));
             case ImageFailureKind.VramExhausted:
                 return Environment.NewLine + L.Get("Img_FailVram");
+            case ImageFailureKind.DiffusionOutputFailed:
+                return Environment.NewLine + L.Get("Img_FailDiffusionOutput");
             default:
                 return string.Empty;
         }

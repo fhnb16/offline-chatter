@@ -11,6 +11,8 @@ public enum ImageFailureKind
     RamExhausted,
     /// <summary>Не хватило видеопамяти.</summary>
     VramExhausted,
+    /// <summary>Диффузионная модель вернула пустой результат; часто это следствие нехватки памяти при большом размере.</summary>
+    DiffusionOutputFailed,
 }
 
 /// <summary>
@@ -28,21 +30,32 @@ public static class ImageFailures
     private static readonly Regex HostOom = new(@"failed to allocate .*(CPU|host)|std::bad_alloc",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-    public static ImageFailureKind Classify(IEnumerable<string> lines)
+    private static readonly Regex EmptyDiffusionOutput = new(@"diffusion output shape \[\]\s+does not match input",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    public static ImageFailureKind Classify(IEnumerable<string> lines, string? errorMessage = null)
     {
         foreach (var line in lines)
         {
-            var m = Capacity.Match(line);
-            if (m.Success)
-            {
-                var dev = m.Groups["dev"].Value.TrimEnd(':');
-                return string.Equals(dev, "RAM", System.StringComparison.OrdinalIgnoreCase) || dev.StartsWith("CPU", System.StringComparison.OrdinalIgnoreCase)
-                    ? ImageFailureKind.RamExhausted
-                    : ImageFailureKind.VramExhausted;
-            }
-            if (HostOom.IsMatch(line)) return ImageFailureKind.RamExhausted;
-            if (DeviceOom.IsMatch(line)) return ImageFailureKind.VramExhausted;
+            var failure = ClassifyLine(line);
+            if (failure != ImageFailureKind.Unknown) return failure;
         }
+        return errorMessage == null ? ImageFailureKind.Unknown : ClassifyLine(errorMessage);
+    }
+
+    private static ImageFailureKind ClassifyLine(string line)
+    {
+        var m = Capacity.Match(line);
+        if (m.Success)
+        {
+            var dev = m.Groups["dev"].Value.TrimEnd(':');
+            return string.Equals(dev, "RAM", System.StringComparison.OrdinalIgnoreCase) || dev.StartsWith("CPU", System.StringComparison.OrdinalIgnoreCase)
+                ? ImageFailureKind.RamExhausted
+                : ImageFailureKind.VramExhausted;
+        }
+        if (HostOom.IsMatch(line)) return ImageFailureKind.RamExhausted;
+        if (DeviceOom.IsMatch(line)) return ImageFailureKind.VramExhausted;
+        if (EmptyDiffusionOutput.IsMatch(line)) return ImageFailureKind.DiffusionOutputFailed;
         return ImageFailureKind.Unknown;
     }
 }

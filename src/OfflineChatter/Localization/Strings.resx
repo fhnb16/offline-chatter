@@ -1548,4 +1548,5 @@ Install anyway?</value></data>
   <data name="ImgEngine_ParamsBackendHint" xml:space="preserve"><value>te=disk reads the text encoder from the file instead of RAM; disk keeps all weights on disk. Empty means everything in RAM when offloading to the CPU.</value></data>
   <data name="Img_FailRam" xml:space="preserve"><value>The generator ran out of RAM (free now: {0} GB) and does not use the page file. Close heavy programs, choose the &quot;Saving RAM&quot; profile in Engine → Images, or a Q4 text encoder.</value></data>
   <data name="Img_FailVram" xml:space="preserve"><value>The generator ran out of video memory. Lower the video memory budget in Engine → Images, reduce the size or the number of reference images.</value></data>
+  <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>The diffusion backend returned no output. At 2K this often points to GPU memory pressure. Reduce the size or references, or leave more headroom in the VRAM budget; on an 8 GB card, try 6.8 GB instead of 7.5 GB. Check image-engine.jsonl for the underlying error.</value></data>
 </root>
