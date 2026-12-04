@@ -1546,7 +1546,9 @@
   <data name="Img_PreviewOff" xml:space="preserve"><value>Превью выключено: картинка появится, когда генерация закончится</value></data>
   <data name="ImgEngine_ParamsBackend" xml:space="preserve"><value>Где хранить веса</value></data>
   <data name="ImgEngine_ParamsBackendHint" xml:space="preserve"><value>te=disk — текстовый кодировщик читается из файла, а не из ОЗУ; disk — все веса на диске. Пусто — всё в ОЗУ при выгрузке на процессор.</value></data>
+  <data name="ImgEngine_ExtraArgs" xml:space="preserve"><value>Дополнительные аргументы sd-server</value></data>
   <data name="Img_FailRam" xml:space="preserve"><value>Генератору не хватило оперативной памяти (свободно сейчас: {0} ГБ), в файл подкачки он не уходит. Закройте тяжёлые программы, выберите профиль «Экономия ОЗУ» в «Движок → Изображения» или текстовый кодировщик Q4.</value></data>
   <data name="Img_FailVram" xml:space="preserve"><value>Генератору не хватило видеопамяти. Уменьшите бюджет видеопамяти в «Движок → Изображения», размер картинки или число референсов.</value></data>
   <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>Диффузионный движок не вернул результат. При 2K это часто указывает на нехватку видеопамяти. Уменьшите разрешение или число референсов либо оставьте больший запас в бюджете VRAM; на карте 8 ГБ попробуйте 6,8 вместо 7,5 ГБ. Точную причину смотрите в image-engine.jsonl.</value></data>
+  <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Для кодирования промпта Qwen3-VL не смог выделить 1 ГБ видеопамяти CUDA. В «Движок → Изображения → Дополнительные аргументы» добавьте `--backend te=cpu` и перезапустите движок изображений. Кодирование промпта будет медленнее и пойдёт на процессоре.</value></data>
 </root>

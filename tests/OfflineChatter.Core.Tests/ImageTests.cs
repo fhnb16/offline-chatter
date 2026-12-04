@@ -904,6 +904,14 @@ public class QwenImage21Tests
             { "[E] RAM weight capacity exceeded. Requested 155895168 bytes, 65134592 bytes available, 0 bytes resident" }));
         Assert.Equal(ImageFailureKind.VramExhausted, ImageFailures.Classify(new[]
             { "[E] CUDA0 weight capacity exceeded. Requested 1 bytes, 0 bytes available" }));
+        Assert.Equal(ImageFailureKind.VramExhausted, ImageFailures.Classify(new[]
+            { "[W] execution engine cannot make enough memory available on CUDA0: need 1024.00 MB device / 1130.90 MB budget, available 659.44 MB device / 2558.48 MB budget" }));
+        Assert.Equal(ImageFailureKind.TextEncoderVramExhausted, ImageFailures.Classify(new[]
+        {
+            "[E] qwen3vl segment 1/1 (graph) failed during allocated capacity check --- execution_engine.cpp:606",
+            "[W] execution engine cannot make enough memory available on CUDA0: need 1024.00 MB device / 1130.90 MB budget, available 659.44 MB device / 2558.48 MB budget --- execution_engine.cpp:978",
+            "[E] LLM prompt encoding failed --- conditioner.hpp:2462",
+        }));
         Assert.Equal(ImageFailureKind.VramExhausted, ImageFailures.Classify(new[] { "CUDA error: out of memory" }));
         Assert.Equal(ImageFailureKind.DiffusionOutputFailed, ImageFailures.Classify(Array.Empty<string>(),
             "line 64, column 14: diffusion output shape [] does not match input [112, 148, 64, 1]"));

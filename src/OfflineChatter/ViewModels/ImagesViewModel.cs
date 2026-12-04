@@ -975,6 +975,8 @@ public sealed partial class ImagesViewModel : PageViewModel
                 return Environment.NewLine + L.F("Img_FailRam", free.ToString("0.0", CultureInfo.CurrentCulture));
             case ImageFailureKind.VramExhausted:
                 return Environment.NewLine + L.Get("Img_FailVram");
+            case ImageFailureKind.TextEncoderVramExhausted:
+                return Environment.NewLine + L.Get("Img_FailTextEncoderVram");
             case ImageFailureKind.DiffusionOutputFailed:
                 return Environment.NewLine + L.Get("Img_FailDiffusionOutput");
             default:

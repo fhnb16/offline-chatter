@@ -385,7 +385,7 @@
                         <TextBlock Text="{l:Loc ImgEngine_ModelArgs}" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding ModelArgs, UpdateSourceTrigger=PropertyChanged, Delay=800}" FontFamily="{DynamicResource MonoFontFamily}" />
                         <TextBlock Text="{l:Loc ImgEngine_ModelArgsHint}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" />
-                        <TextBlock Text="{l:Loc Profiles_Extra}" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{l:Loc ImgEngine_ExtraArgs}" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding ExtraArgs, UpdateSourceTrigger=PropertyChanged, Delay=800}" FontFamily="{DynamicResource MonoFontFamily}" />
                     </StackPanel>
                 </Expander>
