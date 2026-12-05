@@ -1053,6 +1053,26 @@ public class ImageInputTests
     }
 
     [Fact]
+    public void Linked_Side_Keeps_Ratio_And_Model_Step()
+    {
+        // 16:9 при шаге 32: ширина 1920 → высота 1080 → кратно 32
+        Assert.Equal(1088, ImageInputPolicy.LinkedSide(1920, 9 / 16.0, 32));
+        // Обратно от высоты: отношение ширины к высоте
+        Assert.Equal(1920, ImageInputPolicy.LinkedSide(1080, 16 / 9.0, 32));
+        // Квадрат остаётся квадратом с точностью до шага
+        Assert.Equal(1024, ImageInputPolicy.LinkedSide(1000, 1, 64));
+        // Пропорции не «уплывают»: 3:2, ширина 1000 → высота 640; если брать отношение уже от 1000 × 640,
+        // ширина 1500 дала бы 960, а от запомненных 3:2 — 1024
+        Assert.Equal(640, ImageInputPolicy.LinkedSide(1000, 2 / 3.0, 64));
+        Assert.Equal(960, ImageInputPolicy.LinkedSide(1500, 640 / 1000.0, 64));
+        Assert.Equal(1024, ImageInputPolicy.LinkedSide(1500, 2 / 3.0, 64));
+        // Мусор — ноль, вызывающий оставляет прежнее значение
+        Assert.Equal(0, ImageInputPolicy.LinkedSide(0, 1, 32));
+        Assert.Equal(0, ImageInputPolicy.LinkedSide(1024, double.NaN, 32));
+        Assert.Equal(0, ImageInputPolicy.LinkedSide(1024, double.PositiveInfinity, 32));
+    }
+
+    [Fact]
     public void Vae_Tiling_By_Input_Or_Output()
     {
         Assert.False(ImageInputPolicy.NeedsVaeTiling(1024, 1024, new[] { (1024, 768) }));

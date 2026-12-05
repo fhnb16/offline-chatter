@@ -1582,3 +1582,5 @@ Img_Scale	Scale	Масштаб
 Img_Scale1K	1K · fast	1K · быстро
 Img_Scale2K	2K · more detail, slower	2K · детальнее, дольше
 Img_SizeCustom	Custom size	Свой размер
+Img_KeepAspect	Keep proportions	Сохранять пропорции
+Img_KeepAspectHint	Locked: changing the width recalculates the height and back, rounded to the model step	Замок закрыт: при правке ширины пересчитывается высота и наоборот, с округлением до шага модели

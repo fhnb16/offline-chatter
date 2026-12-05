@@ -1573,4 +1573,6 @@
   <data name="Img_Scale1K" xml:space="preserve"><value>1K · быстро</value></data>
   <data name="Img_Scale2K" xml:space="preserve"><value>2K · детальнее, дольше</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Свой размер</value></data>
+  <data name="Img_KeepAspect" xml:space="preserve"><value>Сохранять пропорции</value></data>
+  <data name="Img_KeepAspectHint" xml:space="preserve"><value>Замок закрыт: при правке ширины пересчитывается высота и наоборот, с округлением до шага модели</value></data>
 </root>

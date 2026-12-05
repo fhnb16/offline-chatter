@@ -54,6 +54,9 @@ public sealed class ImageSettings
     /// </summary>
     public bool LimitInputSize { get; set; } = true;
 
+    /// <summary>Замок между шириной и высотой: правка одного поля пересчитывает другое по текущим пропорциям.</summary>
+    public bool KeepAspect { get; set; } = true;
+
     /// <summary>
     /// Уточнённые на этой машине коэффициенты памяти внимания (<see cref="ImageVram"/>): ключ «семейство|сборка» → МБ на (1000 токенов)².
     /// Пишется по ответу сервера после нехватки памяти и после удачных больших генераций.

@@ -48,6 +48,15 @@ public static class ImageInputPolicy
         return Math.Max(multiple, (int)Math.Round(value / multiple) * multiple);
     }
 
+    /// <summary>
+    /// Замок пропорций: вторая сторона для введённой первой. <paramref name="otherPerSide"/> — отношение второй стороны к первой,
+    /// запомненное до правки (из выровненных сторон его заново не берут — иначе пропорции «уплывают» от правки к правке).
+    /// </summary>
+    public static int LinkedSide(int side, double otherPerSide, int multiple) =>
+        side <= 0 || otherPerSide <= 0 || double.IsNaN(otherPerSide) || double.IsInfinity(otherPerSide)
+            ? 0
+            : Align(side * otherPerSide, multiple);
+
     /// <summary>Вниз до кратного: размеры из полей ввода не должны вырасти.</summary>
     public static int AlignDown(int value, int multiple)
     {

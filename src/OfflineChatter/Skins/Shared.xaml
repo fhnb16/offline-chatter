@@ -51,6 +51,9 @@
     <Geometry x:Key="IconImport">M8,1.5 V10 M4.5,6.5 L8,10 L11.5,6.5 M2.5,9 V14 H13.5 V9</Geometry>
     <Geometry x:Key="IconKey">M5,5.5 A2.5,2.5 0 1 1 4.99,5.5 M7.5,8 H14 M12,8 V10.5 M14,8 V10</Geometry>
     <Geometry x:Key="IconOffline">M2,2 L14,14 M5,9.5 A4.5,4.5 0 0 1 8,8.5 M2.5,6.5 A8,8 0 0 1 6,4.6 M10.5,4.8 A8,8 0 0 1 13.5,6.5 M8,12 V12.5</Geometry>
+    <!-- Замок пропорций: закрытый — дужка на обеих ножках, открытый — правая ножка поднята над корпусом -->
+    <Geometry x:Key="IconLock">M3.5,7.5 H12.5 V14 H3.5 Z M5.5,7.5 V5 A2.5,2.5 0 0 1 10.5,5 V7.5</Geometry>
+    <Geometry x:Key="IconUnlock">M3.5,7.5 H12.5 V14 H3.5 Z M5.5,7.5 V4 A2.5,2.5 0 0 1 10.5,4 V5</Geometry>
     <Geometry x:Key="IconChevronLeft">M10,3 L5,8 L10,13</Geometry>
     <Geometry x:Key="IconChevronRight">M6,3 L11,8 L6,13</Geometry>
 
@@ -219,6 +222,46 @@
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SubtleHoverBorderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusStrokeBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- То же для переключателя (замок пропорций): включённое состояние — заливка выделения, без акцента -->
+    <Style x:Key="IconToggleButton" TargetType="ToggleButton">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Cursor" Value="{DynamicResource ActionCursor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedItemBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SubtleHoverBorderBrush}" />

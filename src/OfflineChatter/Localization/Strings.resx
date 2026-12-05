@@ -1573,4 +1573,6 @@ Install anyway?</value></data>
   <data name="Img_Scale1K" xml:space="preserve"><value>1K · fast</value></data>
   <data name="Img_Scale2K" xml:space="preserve"><value>2K · more detail, slower</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Custom size</value></data>
+  <data name="Img_KeepAspect" xml:space="preserve"><value>Keep proportions</value></data>
+  <data name="Img_KeepAspectHint" xml:space="preserve"><value>Locked: changing the width recalculates the height and back, rounded to the model step</value></data>
 </root>

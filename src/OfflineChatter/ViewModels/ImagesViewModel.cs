@@ -229,6 +229,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         var settings = _s.Settings.Current.Images;
         _previewMode = settings.PreviewMode;
         _limitInputSize = settings.LimitInputSize;
+        _keepAspect = settings.KeepAspect;
 
         _loading = true;
         var last = settings.LastParams;
@@ -440,8 +441,70 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     public string SizeText => $"{Width} × {Height}";
 
+    // ----- Замок пропорций между полями ширины и высоты -----
+
+    /// <summary>Правка одного поля пересчитывает другое; пропорции запоминаются при любой смене размера не из полей.</summary>
+    [ObservableProperty] private bool _keepAspect;
+
+    /// <summary>Высота к ширине, запомненная до правки поля: пересчёт от выровненных сторон уводил бы пропорции.</summary>
+    private double _lockedRatio = 1;
+
+    private bool _editingSize;
+
+    partial void OnKeepAspectChanged(bool value)
+    {
+        _s.Settings.Current.Images.KeepAspect = value;
+        _s.Settings.Save();
+        RememberRatio();
+    }
+
+    private void RememberRatio()
+    {
+        if (!_editingSize && Width > 0 && Height > 0) _lockedRatio = Height / (double)Width;
+    }
+
+    /// <summary>Ширина из поля ввода: при замке высота следует за ней.</summary>
+    public int EditWidth
+    {
+        get => Width;
+        set => EditSize(value, Height, widthEdited: true);
+    }
+
+    /// <summary>Высота из поля ввода: при замке ширина следует за ней.</summary>
+    public int EditHeight
+    {
+        get => Height;
+        set => EditSize(Width, value, widthEdited: false);
+    }
+
+    private void EditSize(int width, int height, bool widthEdited)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            // Ноль в поле — вернуть прежнее значение, а не оставлять его висеть
+            OnPropertyChanged(widthEdited ? nameof(EditWidth) : nameof(EditHeight));
+            return;
+        }
+        _editingSize = true;
+        try
+        {
+            var multiple = Preset?.RoundTo ?? 64;
+            if (KeepAspect && widthEdited) height = ImageInputPolicy.LinkedSide(width, _lockedRatio, multiple) is > 0 and var h ? h : height;
+            else if (KeepAspect) width = ImageInputPolicy.LinkedSide(height, 1 / _lockedRatio, multiple) is > 0 and var w ? w : width;
+            SizeFromRef = false;
+            Width = width;
+            Height = height;
+        }
+        finally
+        {
+            _editingSize = false;
+        }
+    }
+
     partial void OnWidthChanged(int value)
     {
+        OnPropertyChanged(nameof(EditWidth));
+        RememberRatio();
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
         UpdateWarnings();
@@ -450,6 +513,8 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     partial void OnHeightChanged(int value)
     {
+        OnPropertyChanged(nameof(EditHeight));
+        RememberRatio();
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
         UpdateWarnings();

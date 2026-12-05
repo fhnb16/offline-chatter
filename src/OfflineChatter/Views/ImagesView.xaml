@@ -401,12 +401,32 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding Width}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Width}" />
-                                <Button Grid.Column="1" Style="{StaticResource IconButton}" Margin="4,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}">
+                                <!-- Поле применяется при уходе фокуса: иначе на первой цифре вторая сторона пересчиталась бы от «1» -->
+                                <TextBox Text="{Binding EditWidth}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Width}"
+                                         AutomationProperties.Name="{l:Loc Img_Width}" />
+                                <!-- Замок пропорций: правка одной стороны пересчитывает другую -->
+                                <ToggleButton Grid.Column="1" Style="{StaticResource IconToggleButton}" Margin="4,0" IsChecked="{Binding KeepAspect}"
+                                              ToolTip="{l:Loc Img_KeepAspectHint}" AutomationProperties.Name="{l:Loc Img_KeepAspect}">
+                                    <Path>
+                                        <Path.Style>
+                                            <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
+                                                <Setter Property="Data" Value="{StaticResource IconUnlock}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding KeepAspect}" Value="True">
+                                                        <Setter Property="Data" Value="{StaticResource IconLock}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                </ToggleButton>
+                                <TextBox Grid.Column="2" Text="{Binding EditHeight}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Height}"
+                                         AutomationProperties.Name="{l:Loc Img_Height}" />
+                                <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}">
                                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                 </Button>
-                                <TextBox Grid.Column="2" Text="{Binding Height}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Height}" />
                             </Grid>
                             <TextBlock Text="{l:Loc Img_SizeHint}" Style="{StaticResource FieldHint}" />
 
