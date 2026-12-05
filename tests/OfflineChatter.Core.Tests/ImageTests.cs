@@ -682,6 +682,39 @@ public class ImageClientTests
     }
 
     [Fact]
+    public async Task Native_Job_Cancel_Interrupts_A_Stalled_Status_Request()
+    {
+        var polls = 0;
+        var cancelled = false;
+        var pollStarted = new TaskCompletionSource<bool>();
+        using var cts = new CancellationTokenSource();
+        var handler = new AsyncStubHandler(async (req, token) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/sdcpp/v1/img_gen") return Json(HttpStatusCode.Accepted, "{\"id\":\"job_4\"}");
+            if (path == "/sdcpp/v1/jobs/job_4/cancel")
+            {
+                cancelled = true;
+                return Json(HttpStatusCode.OK, "{\"cancel_requested\":true}");
+            }
+            if (path == "/sdcpp/v1/jobs/job_4" && ++polls == 1)
+            {
+                pollStarted.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            return Json(HttpStatusCode.OK, cancelled ? "{\"status\":\"cancelled\"}" : "{\"status\":\"generating\"}");
+        });
+        var client = new ImageClient(new HttpClient(handler), "http://127.0.0.1:1");
+        var generation = client.GenerateAsync(new ImageRequest { Params = new ImageGenParams { Prompt = "a" } }, cts.Token);
+        var started = await Task.WhenAny(pollStarted.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.Same(pollStarted.Task, started);
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => generation);
+        Assert.True(cancelled);
+    }
+
+    [Fact]
     public async Task Native_Job_Failure_Has_Server_Message()
     {
         var handler = new StubHandler(req => req.RequestUri!.AbsolutePath == "/sdcpp/v1/img_gen"
@@ -721,6 +754,13 @@ public class ImageClientTests
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _f;
         public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> f) => _f = f;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(_f(request));
+    }
+
+    private sealed class AsyncStubHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _f;
+        public AsyncStubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> f) => _f = f;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => _f(request, cancellationToken);
     }
 }
 

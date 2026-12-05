@@ -121,8 +121,8 @@ public sealed class ImageClient
     /// <summary>Пауза между опросами задания: превью обновляется по шагу, шаг на 8 ГБ — секунда и больше.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>Предел одного запроса статуса задания.</summary>
-    public TimeSpan PollTimeout { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>Предел одного запроса статуса: CPU-кодировщику промпта может требоваться несколько минут.</summary>
+    public TimeSpan PollTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Сколько ждать подтверждения отмены, прежде чем перестать опрашивать (сервер прерывает на контрольной точке).</summary>
     public TimeSpan CancelWait { get; set; } = TimeSpan.FromSeconds(30);
@@ -201,15 +201,22 @@ public sealed class ImageClient
             }
 
             JToken job;
-            // Опрос не зависит от отмены (её нужно дождаться), но и не ждёт вечно: у LocalHttp таймаута нет
-            using (var pollCts = new CancellationTokenSource(PollTimeout))
+            // До отправки отмены прерываем зависший опрос, чтобы перейти к команде отмены.
+            using (var pollCts = cancelSent
+                ? new CancellationTokenSource()
+                : CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
+                pollCts.CancelAfter(PollTimeout);
                 try
                 {
                     using var resp = await _http.GetAsync(jobUrl, pollCts.Token).ConfigureAwait(false);
                     var text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode) throw new ImageApiException(resp.StatusCode, $"HTTP {(int)resp.StatusCode}: {ErrorText(text)}");
                     job = JToken.Parse(text);
+                }
+                catch (TaskCanceledException) when (ct.IsCancellationRequested && !cancelSent)
+                {
+                    continue;
                 }
                 catch (TaskCanceledException) when (pollCts.IsCancellationRequested)
                 {
