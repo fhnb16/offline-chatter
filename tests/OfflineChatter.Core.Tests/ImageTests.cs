@@ -958,6 +958,53 @@ public class QwenImage21Tests
         Assert.Equal(ImageFailureKind.Unknown, ImageFailures.Classify(new[] { "[E] vae encode compute failed --- vae.hpp:294" }));
     }
 
+    // Вывод sd-server при «Финале в 2K» на RTX 3070 (журнал image-engine.jsonl, 05.12.2026)
+    private static readonly string[] Diffusion2KLines =
+    {
+        "[I] sampling started: method=euler, steps=8 --- sampling.cpp:60",
+        "[W] model manager memory on CUDA0: reported free 6238.59 MB / total 8191.50 MB, tracked weights 279.00 MB / other runtime 0.00 MB / current runtime 516.86 MB --- model_manager.cpp:2472",
+        "[E] qwen_image_2_1 segment 2/34 (qwen_image_2_1.transformer_blocks.0) failed during weight preparation --- execution_engine.cpp:606",
+        "[W] execution engine cannot make enough memory available on CUDA0: need 8682.23 MB device / 8175.09 MB budget, available 6238.59 MB device / 6581.80 MB budget --- execution_engine.cpp:978",
+        "[W] Qwen Image 2.1: insufficient memory for prefix caching; retrying without it for this sampling run --- qwen_image_2_1.hpp:583",
+        "[E] qwen_image_2_1 segment 2/34 (qwen_image_2_1.transformer_blocks.0) failed during weight preparation --- execution_engine.cpp:606",
+        "[W] execution engine cannot make enough memory available on CUDA0: need 7518.75 MB device / 7011.61 MB budget, available 6238.59 MB device / 6581.80 MB budget --- execution_engine.cpp:978",
+    };
+
+    [Fact]
+    public void Diffusion_Block_Out_Of_Vram_Is_Its_Own_Kind_With_Numbers()
+    {
+        var r = ImageFailures.Analyze(Diffusion2KLines, "line 64, column 14: diffusion output shape [] does not match input [162, 102, 64, 1]");
+        Assert.Equal(ImageFailureKind.DiffusionVramExhausted, r.Kind);
+        Assert.Equal(7518.75, r.NeedMb!.Value, 2);
+        Assert.Equal(6238.59, r.AvailableMb!.Value, 2);
+        // Без ответа сервера — по модулю из строки «segment … failed»
+        Assert.Equal(ImageFailureKind.DiffusionVramExhausted, ImageFailures.Classify(Diffusion2KLines));
+    }
+
+    [Fact]
+    public void Last_Failed_Module_Wins_Over_Earlier_Text_Encoder_Retry()
+    {
+        var lines = new[]
+        {
+            "[E] qwen3vl segment 1/1 (graph) failed during allocated capacity check --- execution_engine.cpp:606",
+            "[I] computing condition graph completed, taking 1911 ms --- conditioner.hpp:3420",
+        }.Concat(Diffusion2KLines).ToArray();
+        Assert.Equal(ImageFailureKind.DiffusionVramExhausted, ImageFailures.Classify(lines));
+        Assert.Equal(ImageFailureKind.TextEncoderVramExhausted, ImageFailures.Classify(new[]
+        {
+            "[W] execution engine cannot make enough memory available on CUDA0: need 1024.00 MB device / 1130.90 MB budget, available 0.00 MB device / 2558.48 MB budget",
+        }, "line 52, column 21: prompt encoding failed"));
+    }
+
+    [Fact]
+    public void Ram_Failure_Keeps_No_Vram_Numbers()
+    {
+        var r = ImageFailures.Analyze(new[] { "[E] RAM weight capacity exceeded. Requested 4511305728 bytes, 2575761408 bytes available, 0 bytes resident" },
+            "line 52, column 21: prompt encoding failed");
+        Assert.Equal(ImageFailureKind.RamExhausted, r.Kind);
+        Assert.Null(r.NeedMb);
+    }
+
     [Fact]
     public void Sigmas_Parse_And_Format()
     {

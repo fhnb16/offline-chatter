@@ -115,19 +115,25 @@
                         <!-- Запуск: виден при любом положении прокрутки -->
                         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12">
                             <StackPanel>
+                                <!-- Пока идёт генерация, на месте запуска — только отмена -->
                                 <WrapPanel>
-                                    <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
+                                    <WrapPanel Visibility="{Binding IsGenerating, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
+                                                <TextBlock Text="{l:Loc Img_Generate}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding Final2KCommand}" Content="{Binding Final2KText}" Margin="0,0,8,4" ToolTip="{Binding Final2KHint}"
+                                                Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" />
+                                    </WrapPanel>
+                                    <Button Command="{Binding CancelCommand}" Margin="0,0,8,4"
+                                            Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" ToolTip="{l:Loc Img_CancelHint}">
                                         <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
-                                            <TextBlock Text="{l:Loc Img_Generate}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
+                                            <TextBlock Text="{l:Loc Common_Cancel}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Command="{Binding Final2KCommand}" Content="{l:Loc Img_Final2K}" Margin="0,0,8,4" ToolTip="{l:Loc Img_Final2KHint}"
-                                            Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Command="{Binding CancelCommand}" Content="{l:Loc Common_Cancel}" Margin="0,0,8,4"
-                                            Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" ToolTip="{l:Loc Img_CancelHint}" />
-                                    <Button Command="{Binding StopServerCommand}" Content="{l:Loc Img_StopServer}" Margin="0,0,8,4"
-                                            Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVisibility}}" ToolTip="{l:Loc Img_StopServerHint}" />
                                 </WrapPanel>
                                 <StackPanel Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" Margin="0,4,0,0">
                                     <DockPanel>
@@ -147,6 +153,12 @@
                                 <TextBlock Text="{Binding Error}" ToolTip="{Binding Error}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusErrorBrush}"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="112" Margin="0,4,0,0"
                                            Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
+                                <!-- Остановлено проверкой памяти: уменьшить или запустить всё равно -->
+                                <WrapPanel Margin="0,4,0,0" Visibility="{Binding CanForceRun, Converter={StaticResource BoolToVisibility}}">
+                                    <Button Command="{Binding ApplyVramFixCommand}" Content="{Binding VramFixText}" Margin="0,0,8,4"
+                                            Visibility="{Binding HasVramFix, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Command="{Binding ForceRunCommand}" Content="{l:Loc Img_ForceRun}" Margin="0,0,8,4" ToolTip="{l:Loc Img_ForceRunHint}" />
+                                </WrapPanel>
                                 <TextBlock Text="{Binding ServerError}" ToolTip="{Binding ServerError}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusErrorBrush}"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="64" Margin="0,4,0,0"
                                            Visibility="{Binding ServerError, Converter={StaticResource NullToCollapsed}}" />
@@ -171,9 +183,17 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
                             </DockPanel>
-                            <TextBlock Style="{StaticResource CaptionText}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis">
-                                <Run Text="{l:Loc Img_Generator}" /><Run Text=": " /><Run Text="{Binding ServerStateText, Mode=OneWay}" />
-                            </TextBlock>
+                            <!-- Состояние генератора; остановка освобождает память, поэтому рядом -->
+                            <DockPanel Margin="0,4,0,0" MinHeight="24">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding StopServerCommand}" Margin="4,0,0,0"
+                                        ToolTip="{l:Loc Img_StopServerHint}" AutomationProperties.Name="{l:Loc Img_StopServer}"
+                                        Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVisibility}}">
+                                    <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
+                                </Button>
+                                <TextBlock Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{l:Loc Img_Generator}" /><Run Text=": " /><Run Text="{Binding ServerStateText, Mode=OneWay}" />
+                                </TextBlock>
+                            </DockPanel>
                             <TextBlock Text="{Binding PresetHint}" Style="{StaticResource FieldHint}"
                                        Visibility="{Binding PresetHint, Converter={StaticResource NullToCollapsed}}" />
 
@@ -283,17 +303,23 @@
                                     <Button Command="{Binding PasteImageCommand}" Content="{l:Loc Img_Paste}" Margin="0,0,8,4"
                                             Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibility}}" />
                                 </WrapPanel>
-                                <TextBlock Text="{l:Loc Img_RefsHint}" Style="{StaticResource FieldHint}" />
-                                <TextBlock Text="{l:Loc Img_RefsExtraHint}" Style="{StaticResource FieldHint}"
-                                           Visibility="{Binding IsImg2ImgMode, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding RefScaleHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Visibility="{Binding RefScaleHint, Converter={StaticResource NullToCollapsed}}" />
-                                <CheckBox IsChecked="{Binding LimitInputSize}" Margin="0,6,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="{l:Loc Img_LimitInput}" Style="{StaticResource BodyText}" />
-                                        <TextBlock Text="{l:Loc Img_LimitInputHint}" Style="{StaticResource FieldHint}" />
-                                    </StackPanel>
-                                </CheckBox>
+                                <!-- Подсказка нужна, пока картинок нет; дальше она только занимает место -->
+                                <StackPanel Visibility="{Binding HasRefImages, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <TextBlock Text="{l:Loc Img_RefsHint}" Style="{StaticResource FieldHint}" />
+                                    <TextBlock Text="{l:Loc Img_RefsExtraHint}" Style="{StaticResource FieldHint}"
+                                               Visibility="{Binding IsImg2ImgMode, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <!-- Уменьшение крупных картинок — только когда есть что уменьшать -->
+                                <StackPanel Visibility="{Binding HasOversizedRefs, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{Binding RefScaleHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Visibility="{Binding RefScaleHint, Converter={StaticResource NullToCollapsed}}" />
+                                    <CheckBox IsChecked="{Binding LimitInputSize}" Margin="0,6,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Loc Img_LimitInput}" Style="{StaticResource BodyText}" />
+                                            <TextBlock Text="{l:Loc Img_LimitInputHint}" Style="{StaticResource FieldHint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
                                 <TextBlock Text="{l:Loc Img_VisionMissing}" Style="{StaticResource WarnText}"
                                            Visibility="{Binding VisionMissing, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
@@ -353,20 +379,24 @@
                             <TextBlock Style="{StaticResource FieldLabel}">
                                 <Run Text="{l:Loc Img_Size}" /><Run Text="{Binding SizeText, Mode=OneWay, StringFormat=' {0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </TextBlock>
-                            <WrapPanel>
-                                <CheckBox IsChecked="{Binding SizeFromRef}" Content="{l:Loc Img_SizeFromRef}" Margin="0,0,16,6" ToolTip="{l:Loc Img_SizeFromRefHint}"
-                                          Visibility="{Binding ShowSizeFromRef, Converter={StaticResource BoolToVisibility}}" />
-                                <CheckBox IsChecked="{Binding Is2K}" Content="{l:Loc Img_Size2K}" Margin="0,0,16,6" ToolTip="{l:Loc Img_Size2KHint}" />
-                            </WrapPanel>
-                            <ItemsControl ItemsSource="{Binding Aspects}" ItemsPanel="{StaticResource WrapItems}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:AspectOption}">
-                                        <Button Content="{Binding Label}" Margin="0,0,4,4" Padding="8,2" ToolTip="{Binding Tip}"
-                                                Command="{Binding DataContext.SetAspectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Grid Margin="0,4,0,0" Visibility="{DynamicResource UiAdvancedVisibility}">
+                            <!-- Два списка вместо ряда кнопок: пропорции (с «по картинке» и своим размером) и масштаб -->
+                            <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2" Spacing="8">
+                                <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding SelectedAspect}" Margin="0,0,0,4"
+                                          ToolTip="{l:Loc Img_SizeFromRefHint}" AutomationProperties.Name="{l:Loc Img_Aspect}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:AspectOption}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Tip}" Style="{StaticResource StatText}" Margin="12,0,0,0"
+                                                           Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScale}" DisplayMemberPath="Title" Margin="0,0,0,4"
+                                          ToolTip="{l:Loc Img_Size2KHint}" AutomationProperties.Name="{l:Loc Img_Scale}" />
+                            </c:ResponsiveGrid>
+                            <Grid Margin="0,4,0,0" Visibility="{Binding IsCustomSize, Converter={StaticResource BoolToVisibility}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -380,23 +410,14 @@
                             </Grid>
                             <TextBlock Text="{l:Loc Img_SizeHint}" Style="{StaticResource FieldHint}" />
 
-                            <!-- Шаги и CFG -->
-                            <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2" Margin="0,0,0,0">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource FieldLabel}">
-                                        <Run Text="{l:Loc Img_Steps}" /><Run Text="{Binding Steps, StringFormat=' {0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                    </TextBlock>
-                                    <Slider Minimum="1" Maximum="60" Value="{Binding Steps}" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5" />
-                                    <TextBlock Text="{l:Loc Img_StepsHint}" Style="{StaticResource FieldHint}" />
-                                </StackPanel>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource FieldLabel}">
-                                        <Run Text="{l:Loc Img_Cfg}" /><Run Text="{Binding Cfg, StringFormat=' {0:0.0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                    </TextBlock>
-                                    <Slider Minimum="1" Maximum="15" Value="{Binding Cfg}" TickFrequency="0.5" IsSnapToTickEnabled="True" SmallChange="0.5" LargeChange="1" />
-                                    <TextBlock Text="{l:Loc Img_CfgHint}" Style="{StaticResource FieldHint}" />
-                                </StackPanel>
-                            </c:ResponsiveGrid>
+                            <!-- Видеопамять: оценка до запуска; при нехватке — что поместится и кнопка уменьшения -->
+                            <TextBlock Text="{Binding VramText}" Style="{StaticResource StatText}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"
+                                       TextTrimming="CharacterEllipsis" Visibility="{Binding VramText, Converter={StaticResource NullToCollapsed}}" />
+                            <StackPanel Visibility="{Binding VramShort, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding VramShortText}" Style="{StaticResource WarnText}" />
+                                <Button Command="{Binding ApplyVramFixCommand}" Content="{Binding VramFixText}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                        Visibility="{Binding HasVramFix, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
 
                             <!-- Предупреждения о сочетании параметров -->
                             <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,8,0,0" Focusable="False"
@@ -412,6 +433,23 @@
                             <Expander Header="{l:Loc Img_Advanced}" Margin="0,12,0,0" IsExpanded="{DynamicResource UiAdvancedExpanded}"
                                       Visibility="{DynamicResource UiAdvancedVisibility}">
                                 <StackPanel>
+                                    <!-- Шаги и CFG: значения задаёт пресет модели, менять их нужно редко -->
+                                    <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabel}">
+                                                <Run Text="{l:Loc Img_Steps}" /><Run Text="{Binding Steps, StringFormat=' {0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </TextBlock>
+                                            <Slider Minimum="1" Maximum="60" Value="{Binding Steps}" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5" />
+                                            <TextBlock Text="{l:Loc Img_StepsHint}" Style="{StaticResource FieldHint}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabel}">
+                                                <Run Text="{l:Loc Img_Cfg}" /><Run Text="{Binding Cfg, StringFormat=' {0:0.0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </TextBlock>
+                                            <Slider Minimum="1" Maximum="15" Value="{Binding Cfg}" TickFrequency="0.5" IsSnapToTickEnabled="True" SmallChange="0.5" LargeChange="1" />
+                                            <TextBlock Text="{l:Loc Img_CfgHint}" Style="{StaticResource FieldHint}" />
+                                        </StackPanel>
+                                    </c:ResponsiveGrid>
                                     <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2">
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_Sampler}" Style="{StaticResource FieldLabel}" />

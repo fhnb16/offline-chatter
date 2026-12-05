@@ -1304,7 +1304,7 @@
   <data name="Img_Strength" xml:space="preserve"><value>Сила изменения</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0,3 сохраняет композицию и цвета, 0,8 — только общее расположение</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Размер</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера; кнопки пропорций сохраняют число пикселей</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера; пропорции сохраняют число пикселей</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Ширина</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Высота</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Поменять ширину и высоту</value></data>
@@ -1425,7 +1425,7 @@
   <data name="Enum_ImageFamily_QwenImage21" xml:space="preserve"><value>Qwen-Image 2.1</value></data>
   <data name="Enum_ImageFamily_QwenImage21Turbo" xml:space="preserve"><value>Qwen-Image 2.1 Turbo</value></data>
   <data name="ImgFamily_Hint_QwenImage21" xml:space="preserve"><value>Генерация и правка одной моделью. Настройки авторов: 20 шагов, CFG 1, размеры кратны 32. Нужны кодировщик Qwen3-VL-8B, mmproj для правки и VAE 2.1 или TAEQI2.1.</value></data>
-  <data name="ImgFamily_Hint_QwenImage21Turbo" xml:space="preserve"><value>8 шагов по фиксированному расписанию сигм, CFG 1, Euler, без кэша шагов. Родной размер правки — 2K: подберите правку в 1K, затем «Финал в 2K».</value></data>
+  <data name="ImgFamily_Hint_QwenImage21Turbo" xml:space="preserve"><value>8 шагов по фиксированному расписанию сигм, CFG 1, Euler, без кэша шагов. Родной размер правки — 2K: подберите правку в 1K, затем нажмите «Финал».</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q4" xml:space="preserve"><value>Правка, перерисовка и генерация одной моделью на 8 ГБ. AD-Q4_K оставляет место под внимание референсов, mmproj F16 видит детали и текст на фото.</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q4_lite" xml:space="preserve"><value>То же с mmproj Q8_0: примерно на 400 МБ меньше ОЗУ, распознавание почти такое же. Для 16 ГБ ОЗУ.</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q5" xml:space="preserve"><value>Лучшее качество в 1K: AD-Q5_K и кодировщик Q8_0 для мелкого текста. Кодировщик лучше держать на процессоре (профиль «Кодировщик на процессоре»), нужно 32 ГБ ОЗУ.</value></data>
@@ -1456,7 +1456,7 @@
   <data name="Img_MakeFirst" xml:space="preserve"><value>Сделать первой: размер берётся по первой картинке</value></data>
   <data name="Img_RefsExtraHint" xml:space="preserve"><value>Дополнительные референсы: модель видит их вместе с исходником, например чтобы взять стиль или предмет</value></data>
   <data name="Img_LimitInput" xml:space="preserve"><value>Уменьшать крупные картинки</value></data>
-  <data name="Img_LimitInputHint" xml:space="preserve"><value>Одна картинка — до 1536 px (2048 в 2K), две-три — до 1024, больше — до 768. Иначе фото с камеры переполняют видеопамять.</value></data>
+  <data name="Img_LimitInputHint" xml:space="preserve"><value>Одна картинка — до 1536 px (2048 в 2K), две-три — до 1024, больше — до 768. Если выключить, картинки уйдут как есть и могут не поместиться в видеопамять.</value></data>
   <data name="Img_RefSent" xml:space="preserve"><value>→ {0} × {1}</value></data>
   <data name="Img_RefsScaled" xml:space="preserve"><value>Крупные картинки будут уменьшены до {0} px по длинной стороне, чтобы хватило видеопамяти</value></data>
   <data name="Img_VisionMissing" xml:space="preserve"><value>У модели нет файла зрения (mmproj): без него правка с GGUF-кодировщиком не работает. Добавьте его в «Моделях».</value></data>
@@ -1519,7 +1519,7 @@
   <data name="ImgWarn_DistilledCfg" xml:space="preserve"><value>Модель дистиллирована: CFG выше 1 пережигает цвета и работает вдвое медленнее</value></data>
   <data name="ImgWarn_DistilledStepCache" xml:space="preserve"><value>Кэш шагов портит модели на 4–8 шагов; выключите его</value></data>
   <data name="ImgWarn_SigmasOverrideSteps" xml:space="preserve"><value>Число шагов берётся из списка сигм; ползунок шагов не действует</value></data>
-  <data name="ImgWarn_EditBelowNative" xml:space="preserve"><value>Родной размер правки — 2K: в 1K правки бывают пережаренными. Подберите правку здесь, затем нажмите «Финал в 2K».</value></data>
+  <data name="ImgWarn_EditBelowNative" xml:space="preserve"><value>Родной размер правки — 2K: в 1K правки бывают пережаренными. Подберите правку здесь, затем нажмите «Финал»: он повторит её в наибольшем размере, который поместится в видеопамять.</value></data>
   <data name="ImgWarn_VisionMissing" xml:space="preserve"><value>У модели нет файла зрения (mmproj) для правки</value></data>
   <data name="ImgWarn_BadSigmas" xml:space="preserve"><value>Сигмы: числа через запятую, не меньше двух</value></data>
   <data name="ImgEngine_Profiles" xml:space="preserve"><value>Профили памяти</value></data>
@@ -1548,7 +1548,29 @@
   <data name="ImgEngine_ParamsBackendHint" xml:space="preserve"><value>te=disk — текстовый кодировщик читается из файла, а не из ОЗУ; disk — все веса на диске. Пусто — всё в ОЗУ при выгрузке на процессор.</value></data>
   <data name="ImgEngine_ExtraArgs" xml:space="preserve"><value>Дополнительные аргументы sd-server</value></data>
   <data name="Img_FailRam" xml:space="preserve"><value>Генератору не хватило оперативной памяти (свободно сейчас: {0} ГБ), в файл подкачки он не уходит. Закройте тяжёлые программы, выберите профиль «Экономия ОЗУ» в «Движок → Изображения» или текстовый кодировщик Q4.</value></data>
-  <data name="Img_FailVram" xml:space="preserve"><value>Генератору не хватило видеопамяти. Уменьшите бюджет видеопамяти в «Движок → Изображения», размер картинки или число референсов.</value></data>
-  <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>Диффузионный движок не вернул результат. При 2K это часто указывает на нехватку видеопамяти. Уменьшите разрешение или число референсов либо оставьте больший запас в бюджете VRAM; на карте 8 ГБ попробуйте 6,8 вместо 7,5 ГБ. Точную причину смотрите в image-engine.jsonl.</value></data>
-  <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Для кодирования промпта Qwen3-VL не смог выделить 1 ГБ видеопамяти CUDA. В «Движок → Изображения → Дополнительные аргументы» добавьте `--backend te=cpu` и перезапустите движок изображений. Кодирование промпта будет медленнее и пойдёт на процессоре.</value></data>
+  <data name="Img_FailVram" xml:space="preserve"><value>Генератору не хватило видеопамяти. Уменьшите размер или число референсов либо закройте программы, которые используют видеокарту.</value></data>
+  <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>Диффузионная модель не вернула картинку. Точная причина — в журнале движка изображений: «Журналы → image-engine».</value></data>
+  <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Qwen3-VL не получил видеопамять для разбора промпта. Выберите профиль «Кодировщик на процессоре» в «Движок → Изображения» или закройте программы, которые используют видеокарту.</value></data>
+  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>Блоку модели нужно было около {0} ГБ видеопамяти, свободно было {1} ГБ. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы. Следующая оценка это учтёт.</value></data>
+  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>Блок модели не поместился в видеопамять. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы.</value></data>
+  <data name="Img_VramLargest" xml:space="preserve"><value>Наибольший размер, который поместится: {0} × {1}.</value></data>
+  <data name="Img_VramUse" xml:space="preserve"><value>Видеопамять: около {0} из {1} ГБ</value></data>
+  <data name="Img_VramShort" xml:space="preserve"><value>Не поместится в видеопамять: блоку модели нужно около {0} ГБ, свободно {1} ГБ. С этими пропорциями поместится {2} × {3}.</value></data>
+  <data name="Img_VramShortRefs" xml:space="preserve"><value>Впритык к видеопамяти (около {0} из {1} ГБ): референсы будут уменьшены до {2} px</value></data>
+  <data name="Img_VramShortNoFit" xml:space="preserve"><value>Не поместится в видеопамять даже в меньшем размере: нужно около {0} ГБ, свободно {1} ГБ. Закройте программы, которые используют видеокарту.</value></data>
+  <data name="Img_VramFit" xml:space="preserve"><value>Уменьшить до {0} × {1}</value></data>
+  <data name="Img_VramBlocked" xml:space="preserve"><value>Не запущено: по оценке, блоку модели нужно около {0} ГБ видеопамяти, а свободно {1} ГБ. Генерация минуты разбирала бы промпт и закончилась ошибкой.</value></data>
+  <data name="Img_VramOthers" xml:space="preserve"><value>Видеопамять также занимают: {0}</value></data>
+  <data name="Img_VramProcess" xml:space="preserve"><value>{0} — {1} ГБ</value></data>
+  <data name="Img_ForceRun" xml:space="preserve"><value>Запустить всё равно</value></data>
+  <data name="Img_ForceRunHint" xml:space="preserve"><value>Оценка могла устареть: новая сборка движка или закрытые программы. Если памяти не хватит, оценка уточнится по ответу сервера.</value></data>
+  <data name="Img_FinalAt" xml:space="preserve"><value>Финал в {0} × {1}</value></data>
+  <data name="Img_FinalReducedHint" xml:space="preserve"><value>В 2K блоку модели нужно около {0} ГБ видеопамяти, а свободно {1} ГБ. Финал повторит картинку с тем же зерном и пропорциями в наибольшем размере, который поместится.</value></data>
+  <data name="Img_FinalReducedStatus" xml:space="preserve"><value>2K не помещается в видеопамять: финал в {0} × {1}</value></data>
+  <data name="Img_RefsReducedForVram" xml:space="preserve"><value>Референсы уменьшены до {0} px, чтобы хватило видеопамяти</value></data>
+  <data name="Img_Aspect" xml:space="preserve"><value>Пропорции</value></data>
+  <data name="Img_Scale" xml:space="preserve"><value>Масштаб</value></data>
+  <data name="Img_Scale1K" xml:space="preserve"><value>1K · быстро</value></data>
+  <data name="Img_Scale2K" xml:space="preserve"><value>2K · детальнее, дольше</value></data>
+  <data name="Img_SizeCustom" xml:space="preserve"><value>Свой размер</value></data>
 </root>

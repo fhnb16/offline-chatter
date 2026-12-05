@@ -233,6 +233,46 @@ public sealed class AppServices : IDisposable
         return ImageMemoryPolicy.ShouldRelease(total, available, ImageServer.PrivateMemoryBytes() ?? 0);
     }
 
+    /// <summary>
+    /// Сколько видеопамяти достанется генератору (только NVIDIA: NVML). Учитывает, что при общей видеопамяти llama-server
+    /// остановят перед генерацией, а выгружаемые веса работающего генератора вернутся в бюджет. null — замерить нельзя.
+    /// Не из UI-потока: NVML и счётчики GPU читаются десятки миллисекунд.
+    /// </summary>
+    public ImageVramStatus? ProbeImageVram(bool listProcesses = false)
+    {
+        var gpu = Core.Diagnostics.GpuMemory.QueryNvidia();
+        if (gpu == null) return null;
+        var s = Settings.Current;
+        var exclude = new List<int>();
+        long released = 0;
+        if (s.Images.ShareVram && !s.Engine.ExposeApi && Engine.Server.Pid is { } llamaPid)
+        {
+            released = Core.Diagnostics.GpuMemory.ProcessBytes(llamaPid) ?? 0;
+            exclude.Add(llamaPid);
+        }
+        long? server = null;
+        if (ImageServer.IsRunning && ImageServer.Pid is { } sdPid)
+        {
+            server = Core.Diagnostics.GpuMemory.ProcessBytes(sdPid);
+            exclude.Add(sdPid);
+        }
+        var budget = ImageServer.Options?.MaxVram ?? s.Images.Launch.MaxVram;
+        var available = ImageVram.AvailableMb(gpu.Free, released, server, budget);
+        var others = listProcesses ? Core.Diagnostics.GpuMemory.TopProcesses(3, exclude) : Array.Empty<Core.Diagnostics.GpuProcessUsage>();
+        return new ImageVramStatus(available, gpu.Total / (double)(1 << 20), others, DateTime.UtcNow);
+    }
+
+    /// <summary>Запомнить уточнённый коэффициент памяти внимания для семейства и сборки.</summary>
+    public void SaveVramCalibration(ImageFamily family, double coefficient)
+    {
+        var key = ImageVram.CalibrationKey(ImageEngines.Active?.Id, family);
+        var map = Settings.Current.Images.VramCalibration;
+        if (map.TryGetValue(key, out var old) && Math.Abs(old - coefficient) < 0.5) return;
+        map[key] = Math.Round(coefficient, 1);
+        Settings.Save();
+        Log.Info("Images", "VRAM model calibrated", new { family, coefficient = map[key], previous = old });
+    }
+
     public async Task<bool> ReclaimImageMemoryAsync(DateTime session, ImageFailureKind failure, bool cancelled, CancellationToken ct)
     {
         await _imageGate.WaitAsync(ct).ConfigureAwait(false);

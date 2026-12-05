@@ -1309,7 +1309,7 @@ Img_Init	Source picture	Исходная картинка
 Img_Strength	Change strength	Сила изменения
 Img_StrengthHint	0.3 keeps the composition and colors, 0.8 keeps only the general layout	0,3 сохраняет композицию и цвета, 0,8 — только общее расположение
 Img_Size	Size	Размер
-Img_SizeHint	Generators work best near their native size; aspect buttons keep the same number of pixels	Генераторы лучше всего работают около родного размера; кнопки пропорций сохраняют число пикселей
+Img_SizeHint	Generators work best near their native size; proportions keep the same number of pixels	Генераторы лучше всего работают около родного размера; пропорции сохраняют число пикселей
 Img_Width	Width	Ширина
 Img_Height	Height	Высота
 Img_Swap	Swap width and height	Поменять ширину и высоту
@@ -1434,7 +1434,7 @@ ImgComp_Hint_Tae	Live preview at every step (TAESD, TAEQI2.1); without a full VA
 Enum_ImageFamily_QwenImage21	Qwen-Image 2.1	Qwen-Image 2.1
 Enum_ImageFamily_QwenImage21Turbo	Qwen-Image 2.1 Turbo	Qwen-Image 2.1 Turbo
 ImgFamily_Hint_QwenImage21	Generation and editing in one model. Authors' settings: 20 steps, CFG 1, sizes are multiples of 32. Needs the Qwen3-VL-8B encoder, mmproj for editing and the 2.1 VAE or TAEQI2.1.	Генерация и правка одной моделью. Настройки авторов: 20 шагов, CFG 1, размеры кратны 32. Нужны кодировщик Qwen3-VL-8B, mmproj для правки и VAE 2.1 или TAEQI2.1.
-ImgFamily_Hint_QwenImage21Turbo	8 steps on a fixed sigma schedule, CFG 1, Euler, no step cache. Editing is native at 2K: pick the edit at 1K, then press “Final in 2K”.	8 шагов по фиксированному расписанию сигм, CFG 1, Euler, без кэша шагов. Родной размер правки — 2K: подберите правку в 1K, затем «Финал в 2K».
+ImgFamily_Hint_QwenImage21Turbo	8 steps on a fixed sigma schedule, CFG 1, Euler, no step cache. Editing is native at 2K: pick the edit at 1K, then press “Final”.	8 шагов по фиксированному расписанию сигм, CFG 1, Euler, без кэша шагов. Родной размер правки — 2K: подберите правку в 1K, затем нажмите «Финал».
 ImgKit_qwen_image_21_turbo_q4	Editing, redraw and generation in one model on 8 GB. AD-Q4_K leaves room for reference attention, mmproj F16 sees details and text on photos.	Правка, перерисовка и генерация одной моделью на 8 ГБ. AD-Q4_K оставляет место под внимание референсов, mmproj F16 видит детали и текст на фото.
 ImgKit_qwen_image_21_turbo_q4_lite	The same with mmproj Q8_0: about 400 MB less RAM, recognition almost the same. For 16 GB of RAM.	То же с mmproj Q8_0: примерно на 400 МБ меньше ОЗУ, распознавание почти такое же. Для 16 ГБ ОЗУ.
 ImgKit_qwen_image_21_turbo_q5	Best quality at 1K: AD-Q5_K and the Q8_0 encoder for small text. Keep the encoder on the CPU (profile “Encoder on the CPU”), needs 32 GB of RAM.	Лучшее качество в 1K: AD-Q5_K и кодировщик Q8_0 для мелкого текста. Кодировщик лучше держать на процессоре (профиль «Кодировщик на процессоре»), нужно 32 ГБ ОЗУ.
@@ -1465,7 +1465,7 @@ Img_InsertTag	Insert into the prompt as <image:N>	Вставить в промп
 Img_MakeFirst	Make first: the size is taken from the first picture	Сделать первой: размер берётся по первой картинке
 Img_RefsExtraHint	Additional references: the model sees them together with the source, for example to take a style or an object from them	Дополнительные референсы: модель видит их вместе с исходником, например чтобы взять стиль или предмет
 Img_LimitInput	Reduce large pictures	Уменьшать крупные картинки
-Img_LimitInputHint	One picture up to 1536 px (2048 at 2K), two or three up to 1024, more up to 768. Camera photos otherwise overflow video memory.	Одна картинка — до 1536 px (2048 в 2K), две-три — до 1024, больше — до 768. Иначе фото с камеры переполняют видеопамять.
+Img_LimitInputHint	One picture up to 1536 px (2048 at 2K), two or three up to 1024, more up to 768. Turned off, pictures go as they are and may not fit in video memory.	Одна картинка — до 1536 px (2048 в 2K), две-три — до 1024, больше — до 768. Если выключить, картинки уйдут как есть и могут не поместиться в видеопамять.
 Img_RefSent	→ {0} × {1}	→ {0} × {1}
 Img_RefsScaled	Large pictures will be reduced to {0} px on the long side to fit in video memory	Крупные картинки будут уменьшены до {0} px по длинной стороне, чтобы хватило видеопамяти
 Img_VisionMissing	The model has no vision file (mmproj): editing with a GGUF encoder needs it. Add it in “Models”.	У модели нет файла зрения (mmproj): без него правка с GGUF-кодировщиком не работает. Добавьте его в «Моделях».
@@ -1528,7 +1528,7 @@ ImgStage_encoding	Saving the picture	Сохранение картинки
 ImgWarn_DistilledCfg	This model is distilled: CFG above 1 burns colors and works twice as slow	Модель дистиллирована: CFG выше 1 пережигает цвета и работает вдвое медленнее
 ImgWarn_DistilledStepCache	The step cache spoils models with 4–8 steps; turn it off	Кэш шагов портит модели на 4–8 шагов; выключите его
 ImgWarn_SigmasOverrideSteps	The step count follows the sigma list; the steps slider is ignored	Число шагов берётся из списка сигм; ползунок шагов не действует
-ImgWarn_EditBelowNative	Editing is native at 2K: at 1K edits can look oversharpened. Pick the edit here, then press “Final in 2K”.	Родной размер правки — 2K: в 1K правки бывают пережаренными. Подберите правку здесь, затем нажмите «Финал в 2K».
+ImgWarn_EditBelowNative	Editing is native at 2K: at 1K edits can look oversharpened. Pick the edit here, then press “Final”: it repeats the edit at the largest size that fits in video memory.	Родной размер правки — 2K: в 1K правки бывают пережаренными. Подберите правку здесь, затем нажмите «Финал»: он повторит её в наибольшем размере, который поместится в видеопамять.
 ImgWarn_VisionMissing	The model has no vision file (mmproj) for editing	У модели нет файла зрения (mmproj) для правки
 ImgWarn_BadSigmas	Sigmas: numbers separated by commas, at least two	Сигмы: числа через запятую, не меньше двух
 ImgEngine_Profiles	Memory profiles	Профили памяти
@@ -1557,6 +1557,28 @@ ImgEngine_ParamsBackend	Where weights are kept	Где хранить веса
 ImgEngine_ParamsBackendHint	te=disk reads the text encoder from the file instead of RAM; disk keeps all weights on disk. Empty means everything in RAM when offloading to the CPU.	te=disk — текстовый кодировщик читается из файла, а не из ОЗУ; disk — все веса на диске. Пусто — всё в ОЗУ при выгрузке на процессор.
 ImgEngine_ExtraArgs	sd-server extra arguments	Дополнительные аргументы sd-server
 Img_FailRam	The generator ran out of RAM (free now: {0} GB) and does not use the page file. Close heavy programs, choose the "Saving RAM" profile in Engine → Images, or a Q4 text encoder.	Генератору не хватило оперативной памяти (свободно сейчас: {0} ГБ), в файл подкачки он не уходит. Закройте тяжёлые программы, выберите профиль «Экономия ОЗУ» в «Движок → Изображения» или текстовый кодировщик Q4.
-Img_FailVram	The generator ran out of video memory. Lower the video memory budget in Engine → Images, reduce the size or the number of reference images.	Генератору не хватило видеопамяти. Уменьшите бюджет видеопамяти в «Движок → Изображения», размер картинки или число референсов.
-Img_FailDiffusionOutput	The diffusion backend returned no output. At 2K this often points to GPU memory pressure. Reduce the size or references, or leave more headroom in the VRAM budget; on an 8 GB card, try 6.8 GB instead of 7.5 GB. Check image-engine.jsonl for the underlying error.	Диффузионный движок не вернул результат. При 2K это часто указывает на нехватку видеопамяти. Уменьшите разрешение или число референсов либо оставьте больший запас в бюджете VRAM; на карте 8 ГБ попробуйте 6,8 вместо 7,5 ГБ. Точную причину смотрите в image-engine.jsonl.
-Img_FailTextEncoderVram	Qwen3-VL could not reserve 1 GB of CUDA memory for prompt encoding. In Engine → Images → Extra arguments, add `--backend te=cpu`, then restart the image engine. Prompt encoding will be slower but will run on the CPU.	Для кодирования промпта Qwen3-VL не смог выделить 1 ГБ видеопамяти CUDA. В «Движок → Изображения → Дополнительные аргументы» добавьте `--backend te=cpu` и перезапустите движок изображений. Кодирование промпта будет медленнее и пойдёт на процессоре.
+Img_FailVram	The generator ran out of video memory. Reduce the size or the number of references, or close programs that use the graphics card.	Генератору не хватило видеопамяти. Уменьшите размер или число референсов либо закройте программы, которые используют видеокарту.
+Img_FailDiffusionOutput	The diffusion model returned no picture. The exact cause is in the image engine log: Logs → image-engine.	Диффузионная модель не вернула картинку. Точная причина — в журнале движка изображений: «Журналы → image-engine».
+Img_FailTextEncoderVram	Qwen3-VL could not get video memory to read the prompt. Choose the “Encoder on the CPU” profile in Engine → Images or close programs that use the graphics card.	Qwen3-VL не получил видеопамять для разбора промпта. Выберите профиль «Кодировщик на процессоре» в «Движок → Изображения» или закройте программы, которые используют видеокарту.
+Img_FailDiffusionVram	A model block needed about {0} GB of video memory, {1} GB was free. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do. The next estimate takes this into account.	Блоку модели нужно было около {0} ГБ видеопамяти, свободно было {1} ГБ. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы. Следующая оценка это учтёт.
+Img_FailDiffusionVramNoNumbers	A model block did not fit in video memory. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do.	Блок модели не поместился в видеопамять. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы.
+Img_VramLargest	The largest size that fits: {0} × {1}.	Наибольший размер, который поместится: {0} × {1}.
+Img_VramUse	Video memory: about {0} of {1} GB	Видеопамять: около {0} из {1} ГБ
+Img_VramShort	Does not fit in video memory: a model block needs about {0} GB, {1} GB is free. With these proportions {2} × {3} fits.	Не поместится в видеопамять: блоку модели нужно около {0} ГБ, свободно {1} ГБ. С этими пропорциями поместится {2} × {3}.
+Img_VramShortRefs	Close to the video memory limit (about {0} of {1} GB): references will be reduced to {2} px	Впритык к видеопамяти (около {0} из {1} ГБ): референсы будут уменьшены до {2} px
+Img_VramShortNoFit	Does not fit in video memory even at a smaller size: about {0} GB needed, {1} GB free. Close programs that use the graphics card.	Не поместится в видеопамять даже в меньшем размере: нужно около {0} ГБ, свободно {1} ГБ. Закройте программы, которые используют видеокарту.
+Img_VramFit	Reduce to {0} × {1}	Уменьшить до {0} × {1}
+Img_VramBlocked	Not started: by estimate, a model block needs about {0} GB of video memory, {1} GB is free. Generation would read the prompt for minutes and then fail.	Не запущено: по оценке, блоку модели нужно около {0} ГБ видеопамяти, а свободно {1} ГБ. Генерация минуты разбирала бы промпт и закончилась ошибкой.
+Img_VramOthers	Video memory is also used by: {0}	Видеопамять также занимают: {0}
+Img_VramProcess	{0} {1} GB	{0} — {1} ГБ
+Img_ForceRun	Run anyway	Запустить всё равно
+Img_ForceRunHint	The estimate may be out of date: a new engine build or closed programs. If memory runs out, the estimate is corrected by the server's answer.	Оценка могла устареть: новая сборка движка или закрытые программы. Если памяти не хватит, оценка уточнится по ответу сервера.
+Img_FinalAt	Final in {0} × {1}	Финал в {0} × {1}
+Img_FinalReducedHint	At 2K a model block needs about {0} GB of video memory, {1} GB is free. The final uses the same seed and proportions at the largest size that fits.	В 2K блоку модели нужно около {0} ГБ видеопамяти, а свободно {1} ГБ. Финал повторит картинку с тем же зерном и пропорциями в наибольшем размере, который поместится.
+Img_FinalReducedStatus	2K does not fit in video memory: final in {0} × {1}	2K не помещается в видеопамять: финал в {0} × {1}
+Img_RefsReducedForVram	References reduced to {0} px to fit in video memory	Референсы уменьшены до {0} px, чтобы хватило видеопамяти
+Img_Aspect	Proportions	Пропорции
+Img_Scale	Scale	Масштаб
+Img_Scale1K	1K · fast	1K · быстро
+Img_Scale2K	2K · more detail, slower	2K · детальнее, дольше
+Img_SizeCustom	Custom size	Свой размер

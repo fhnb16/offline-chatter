@@ -433,6 +433,15 @@ public sealed class ImageServer : IDisposable
 
     public bool IsRunning => State is ServerState.Starting or ServerState.Loading or ServerState.Ready;
 
+    public int? Pid
+    {
+        get
+        {
+            try { return _process is { HasExited: false } p ? p.Id : null; }
+            catch (InvalidOperationException) { return null; }
+        }
+    }
+
     public long? PrivateMemoryBytes()
     {
         var p = _process;

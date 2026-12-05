@@ -187,6 +187,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenUpdates() => GetPage<SettingsViewModel>()?.Show(SettingsSection.About);
 
+    /// <summary>Раздел «Изображения» убран из списка разделов — в режиме изображений нужна своя кнопка возврата к нему.</summary>
+    public bool ShowImagesShortcut => !IsPageVisible(PageKind.Images);
+
     public bool IsPageVisible(PageKind kind) =>
         kind == PageKind.Settings || !Services.Settings.Current.Window.HiddenPages.Contains(kind.ToString(), StringComparer.OrdinalIgnoreCase);
 
@@ -206,6 +209,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selected = SelectedNav?.Kind;
         NavItems.Clear();
         foreach (var n in AllNavItems.Where(n => IsPageVisible(n.Kind))) NavItems.Add(n);
+        OnPropertyChanged(nameof(ShowImagesShortcut));
         if (selected != null)
         {
             _syncingSelection = true;

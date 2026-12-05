@@ -49,6 +49,9 @@ public sealed partial class ImagesViewModel
 
     private int InputMultiple() => Preset is { SizeMultiple: >= 32 } p ? p.SizeMultiple : 1;
 
+    /// <summary>Есть референсы крупнее предела: только тогда показывается флажок «Уменьшать крупные картинки».</summary>
+    [ObservableProperty] private bool _hasOversizedRefs;
+
     /// <summary>Подписи «→ 1536 × 1152» у референсов, которые будут уменьшены, и общая подсказка.</summary>
     private void UpdateRefInfo()
     {
@@ -57,16 +60,13 @@ public sealed partial class ImagesViewModel
         var any = false;
         foreach (var r in RefImages)
         {
-            if (!LimitInputSize)
-            {
-                r.SentText = null;
-                continue;
-            }
             var (w, h, changed) = ImageInputPolicy.FitWithin(r.Image.Width, r.Image.Height, limit, multiple);
-            r.SentText = changed ? L.F("Img_RefSent", w, h) : null;
+            r.SentText = LimitInputSize && changed ? L.F("Img_RefSent", w, h) : null;
             any |= changed;
         }
-        RefScaleHint = any ? L.F("Img_RefsScaled", limit) : null;
+        HasOversizedRefs = any;
+        RefScaleHint = any && LimitInputSize ? L.F("Img_RefsScaled", limit) : null;
+        UpdateVramFit();
     }
 
     [RelayCommand]

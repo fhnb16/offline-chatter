@@ -1304,7 +1304,7 @@ Install anyway?</value></data>
   <data name="Img_Strength" xml:space="preserve"><value>Change strength</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0.3 keeps the composition and colors, 0.8 keeps only the general layout</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Size</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size; aspect buttons keep the same number of pixels</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size; proportions keep the same number of pixels</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Width</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Height</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Swap width and height</value></data>
@@ -1425,7 +1425,7 @@ Install anyway?</value></data>
   <data name="Enum_ImageFamily_QwenImage21" xml:space="preserve"><value>Qwen-Image 2.1</value></data>
   <data name="Enum_ImageFamily_QwenImage21Turbo" xml:space="preserve"><value>Qwen-Image 2.1 Turbo</value></data>
   <data name="ImgFamily_Hint_QwenImage21" xml:space="preserve"><value>Generation and editing in one model. Authors&apos; settings: 20 steps, CFG 1, sizes are multiples of 32. Needs the Qwen3-VL-8B encoder, mmproj for editing and the 2.1 VAE or TAEQI2.1.</value></data>
-  <data name="ImgFamily_Hint_QwenImage21Turbo" xml:space="preserve"><value>8 steps on a fixed sigma schedule, CFG 1, Euler, no step cache. Editing is native at 2K: pick the edit at 1K, then press “Final in 2K”.</value></data>
+  <data name="ImgFamily_Hint_QwenImage21Turbo" xml:space="preserve"><value>8 steps on a fixed sigma schedule, CFG 1, Euler, no step cache. Editing is native at 2K: pick the edit at 1K, then press “Final”.</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q4" xml:space="preserve"><value>Editing, redraw and generation in one model on 8 GB. AD-Q4_K leaves room for reference attention, mmproj F16 sees details and text on photos.</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q4_lite" xml:space="preserve"><value>The same with mmproj Q8_0: about 400 MB less RAM, recognition almost the same. For 16 GB of RAM.</value></data>
   <data name="ImgKit_qwen_image_21_turbo_q5" xml:space="preserve"><value>Best quality at 1K: AD-Q5_K and the Q8_0 encoder for small text. Keep the encoder on the CPU (profile “Encoder on the CPU”), needs 32 GB of RAM.</value></data>
@@ -1456,7 +1456,7 @@ Install anyway?</value></data>
   <data name="Img_MakeFirst" xml:space="preserve"><value>Make first: the size is taken from the first picture</value></data>
   <data name="Img_RefsExtraHint" xml:space="preserve"><value>Additional references: the model sees them together with the source, for example to take a style or an object from them</value></data>
   <data name="Img_LimitInput" xml:space="preserve"><value>Reduce large pictures</value></data>
-  <data name="Img_LimitInputHint" xml:space="preserve"><value>One picture up to 1536 px (2048 at 2K), two or three up to 1024, more up to 768. Camera photos otherwise overflow video memory.</value></data>
+  <data name="Img_LimitInputHint" xml:space="preserve"><value>One picture up to 1536 px (2048 at 2K), two or three up to 1024, more up to 768. Turned off, pictures go as they are and may not fit in video memory.</value></data>
   <data name="Img_RefSent" xml:space="preserve"><value>→ {0} × {1}</value></data>
   <data name="Img_RefsScaled" xml:space="preserve"><value>Large pictures will be reduced to {0} px on the long side to fit in video memory</value></data>
   <data name="Img_VisionMissing" xml:space="preserve"><value>The model has no vision file (mmproj): editing with a GGUF encoder needs it. Add it in “Models”.</value></data>
@@ -1519,7 +1519,7 @@ Install anyway?</value></data>
   <data name="ImgWarn_DistilledCfg" xml:space="preserve"><value>This model is distilled: CFG above 1 burns colors and works twice as slow</value></data>
   <data name="ImgWarn_DistilledStepCache" xml:space="preserve"><value>The step cache spoils models with 4–8 steps; turn it off</value></data>
   <data name="ImgWarn_SigmasOverrideSteps" xml:space="preserve"><value>The step count follows the sigma list; the steps slider is ignored</value></data>
-  <data name="ImgWarn_EditBelowNative" xml:space="preserve"><value>Editing is native at 2K: at 1K edits can look oversharpened. Pick the edit here, then press “Final in 2K”.</value></data>
+  <data name="ImgWarn_EditBelowNative" xml:space="preserve"><value>Editing is native at 2K: at 1K edits can look oversharpened. Pick the edit here, then press “Final”: it repeats the edit at the largest size that fits in video memory.</value></data>
   <data name="ImgWarn_VisionMissing" xml:space="preserve"><value>The model has no vision file (mmproj) for editing</value></data>
   <data name="ImgWarn_BadSigmas" xml:space="preserve"><value>Sigmas: numbers separated by commas, at least two</value></data>
   <data name="ImgEngine_Profiles" xml:space="preserve"><value>Memory profiles</value></data>
@@ -1548,7 +1548,29 @@ Install anyway?</value></data>
   <data name="ImgEngine_ParamsBackendHint" xml:space="preserve"><value>te=disk reads the text encoder from the file instead of RAM; disk keeps all weights on disk. Empty means everything in RAM when offloading to the CPU.</value></data>
   <data name="ImgEngine_ExtraArgs" xml:space="preserve"><value>sd-server extra arguments</value></data>
   <data name="Img_FailRam" xml:space="preserve"><value>The generator ran out of RAM (free now: {0} GB) and does not use the page file. Close heavy programs, choose the &quot;Saving RAM&quot; profile in Engine → Images, or a Q4 text encoder.</value></data>
-  <data name="Img_FailVram" xml:space="preserve"><value>The generator ran out of video memory. Lower the video memory budget in Engine → Images, reduce the size or the number of reference images.</value></data>
-  <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>The diffusion backend returned no output. At 2K this often points to GPU memory pressure. Reduce the size or references, or leave more headroom in the VRAM budget; on an 8 GB card, try 6.8 GB instead of 7.5 GB. Check image-engine.jsonl for the underlying error.</value></data>
-  <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Qwen3-VL could not reserve 1 GB of CUDA memory for prompt encoding. In Engine → Images → Extra arguments, add `--backend te=cpu`, then restart the image engine. Prompt encoding will be slower but will run on the CPU.</value></data>
+  <data name="Img_FailVram" xml:space="preserve"><value>The generator ran out of video memory. Reduce the size or the number of references, or close programs that use the graphics card.</value></data>
+  <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>The diffusion model returned no picture. The exact cause is in the image engine log: Logs → image-engine.</value></data>
+  <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Qwen3-VL could not get video memory to read the prompt. Choose the “Encoder on the CPU” profile in Engine → Images or close programs that use the graphics card.</value></data>
+  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>A model block needed about {0} GB of video memory, {1} GB was free. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do. The next estimate takes this into account.</value></data>
+  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>A model block did not fit in video memory. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do.</value></data>
+  <data name="Img_VramLargest" xml:space="preserve"><value>The largest size that fits: {0} × {1}.</value></data>
+  <data name="Img_VramUse" xml:space="preserve"><value>Video memory: about {0} of {1} GB</value></data>
+  <data name="Img_VramShort" xml:space="preserve"><value>Does not fit in video memory: a model block needs about {0} GB, {1} GB is free. With these proportions {2} × {3} fits.</value></data>
+  <data name="Img_VramShortRefs" xml:space="preserve"><value>Close to the video memory limit (about {0} of {1} GB): references will be reduced to {2} px</value></data>
+  <data name="Img_VramShortNoFit" xml:space="preserve"><value>Does not fit in video memory even at a smaller size: about {0} GB needed, {1} GB free. Close programs that use the graphics card.</value></data>
+  <data name="Img_VramFit" xml:space="preserve"><value>Reduce to {0} × {1}</value></data>
+  <data name="Img_VramBlocked" xml:space="preserve"><value>Not started: by estimate, a model block needs about {0} GB of video memory, {1} GB is free. Generation would read the prompt for minutes and then fail.</value></data>
+  <data name="Img_VramOthers" xml:space="preserve"><value>Video memory is also used by: {0}</value></data>
+  <data name="Img_VramProcess" xml:space="preserve"><value>{0} {1} GB</value></data>
+  <data name="Img_ForceRun" xml:space="preserve"><value>Run anyway</value></data>
+  <data name="Img_ForceRunHint" xml:space="preserve"><value>The estimate may be out of date: a new engine build or closed programs. If memory runs out, the estimate is corrected by the server&apos;s answer.</value></data>
+  <data name="Img_FinalAt" xml:space="preserve"><value>Final in {0} × {1}</value></data>
+  <data name="Img_FinalReducedHint" xml:space="preserve"><value>At 2K a model block needs about {0} GB of video memory, {1} GB is free. The final uses the same seed and proportions at the largest size that fits.</value></data>
+  <data name="Img_FinalReducedStatus" xml:space="preserve"><value>2K does not fit in video memory: final in {0} × {1}</value></data>
+  <data name="Img_RefsReducedForVram" xml:space="preserve"><value>References reduced to {0} px to fit in video memory</value></data>
+  <data name="Img_Aspect" xml:space="preserve"><value>Proportions</value></data>
+  <data name="Img_Scale" xml:space="preserve"><value>Scale</value></data>
+  <data name="Img_Scale1K" xml:space="preserve"><value>1K · fast</value></data>
+  <data name="Img_Scale2K" xml:space="preserve"><value>2K · more detail, slower</value></data>
+  <data name="Img_SizeCustom" xml:space="preserve"><value>Custom size</value></data>
 </root>

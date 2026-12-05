@@ -111,6 +111,8 @@ public sealed class SettingsStore
         s.Models.HfTokenProtected ??= string.Empty;
         s.Engine ??= new Engine.EngineSettings();
         s.Engine.ExternalEngines ??= new System.Collections.Generic.List<string>();
+        s.Images ??= new Images.ImageSettings();
+        s.Images.VramCalibration ??= new System.Collections.Generic.Dictionary<string, double>();
         s.Engine.ApiKeyProtected ??= string.Empty;
         s.Engine.CustomBuildRepo ??= string.Empty;
         // Старая галочка «доступ из сети» → адрес прослушивания

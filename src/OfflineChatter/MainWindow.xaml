@@ -194,32 +194,36 @@
                                  Text="{Binding Chat.SearchText, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
 
+                    <!-- Инструменты изображений; разделы, закреплённые пользователем, — в общем списке внизу.
+                         Кнопки на всю ширину колонки, как строки списка разделов -->
                     <StackPanel x:Name="ImageFocusNavigation" Margin="0,12,0,0"
                                 Visibility="{Binding IsImageFocus, Converter={StaticResource BoolToVisibility}}">
+                        <!-- «Изображения» здесь, только если раздел убран из списка внизу — иначе с других страниц не вернуться -->
                         <Button Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:PageKind.Images}"
-                                Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Left" Padding="10,6"
-                                AutomationProperties.Name="{l:Loc Nav_Images}">
+                                Style="{DynamicResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,4"
+                                AutomationProperties.Name="{l:Loc Nav_Images}"
+                                Visibility="{Binding ShowImagesShortcut, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Nav_Images}">
                                 <Path Data="{StaticResource IconImage}" Style="{StaticResource IconPath}" />
                                 <TextBlock Text="{l:Loc Nav_Images}" Style="{StaticResource SidebarLabel}" />
                             </StackPanel>
                         </Button>
                         <Button Command="{Binding Images.OpenModelsCommand}" Style="{DynamicResource SubtleButtonStyle}"
-                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Models_ImageMine}">
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,4" AutomationProperties.Name="{l:Loc Models_ImageMine}">
                             <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Models_ImageMine}">
                                 <Path Data="{StaticResource IconCube}" Style="{StaticResource IconPath}" />
                                 <TextBlock Text="{l:Loc Models_ImageMine}" Style="{StaticResource SidebarLabel}" />
                             </StackPanel>
                         </Button>
                         <Button Command="{Binding Images.OpenEngineCommand}" Style="{DynamicResource SubtleButtonStyle}"
-                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Sidebar_ImageEngine}">
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,4" AutomationProperties.Name="{l:Loc Sidebar_ImageEngine}">
                             <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Sidebar_ImageEngine}">
                                 <Path Data="{StaticResource IconChip}" Style="{StaticResource IconPath}" />
                                 <TextBlock Text="{l:Loc Sidebar_ImageEngine}" Style="{StaticResource SidebarLabel}" />
                             </StackPanel>
                         </Button>
                         <Button Command="{Binding Images.OpenFolderCommand}" Style="{DynamicResource SubtleButtonStyle}"
-                                HorizontalAlignment="Left" Padding="10,6" Margin="0,4,0,0" AutomationProperties.Name="{l:Loc Sidebar_ImageResults}">
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" AutomationProperties.Name="{l:Loc Sidebar_ImageResults}">
                             <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Sidebar_ImageResults}">
                                 <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                                 <TextBlock Text="{l:Loc Sidebar_ImageResults}" Style="{StaticResource SidebarLabel}" />
@@ -228,28 +232,18 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Навигация по разделам -->
-                <Grid DockPanel.Dock="Bottom" Style="{StaticResource TextFocusOnly}">
-                    <ListBox Margin="0,8,0,0" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
-                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:NavItem}">
-                                <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding Title}">
-                                    <Path Style="{StaticResource IconPath}" Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometry}}" />
-                                    <TextBlock Text="{Binding Title}" Style="{StaticResource SidebarLabel}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
-                <Button DockPanel.Dock="Bottom" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenSettingsCommand}"
-                        HorizontalAlignment="Left" Padding="10,6" Margin="0,8,0,0" AutomationProperties.Name="{l:Loc Nav_Settings}"
-                        Visibility="{Binding IsImageFocus, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{l:Loc Nav_Settings}">
-                        <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}" />
-                        <TextBlock Text="{l:Loc Nav_Settings}" Style="{StaticResource SidebarLabel}" />
-                    </StackPanel>
-                </Button>
+                <!-- Навигация по разделам: та же и в режиме изображений — закреплённые разделы («Журналы» и др.) всегда под рукой -->
+                <ListBox DockPanel.Dock="Bottom" Margin="0,8,0,0" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                         Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NavItem}">
+                            <StackPanel Orientation="Horizontal" Style="{StaticResource RailTip}" Tag="{Binding Title}">
+                                <Path Style="{StaticResource IconPath}" Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometry}}" />
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource SidebarLabel}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
                 <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource DividerBrush}" Margin="4,8,4,0" />
 
                 <!-- Состояние: офлайн-режим и доступное обновление (тихие строки, без цветных плашек) -->

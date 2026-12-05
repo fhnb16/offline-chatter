@@ -164,9 +164,10 @@ public sealed class GalleryItem
     public BitmapSource? Before { get; set; }
 }
 
-public sealed record AspectOption(string Label, int Width, int Height)
+/// <summary>Пункт списка пропорций: соотношение с размером, «по картинке» или «свой размер» (поля ширины и высоты).</summary>
+public sealed record AspectOption(string Label, int Width, int Height, bool IsSource = false, bool IsCustom = false)
 {
-    public string Tip => $"{Width} × {Height}";
+    public string Tip => IsSource || IsCustom ? string.Empty : $"{Width} × {Height}";
 }
 
 /// <summary>Значение со своим названием для списков (кэш шагов, превью, LoRA).</summary>
@@ -290,6 +291,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (!Modes.Contains(Mode)) Mode = ImageMode.TextToImage;
         UpdateRefInfo();
         UpdateWarnings();
+        _ = RefreshVramAsync();
     }
 
     // ---------------- Состояние: движок, модель, сервер ----------------
@@ -443,6 +445,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
         UpdateWarnings();
+        SyncAspect();
     }
 
     partial void OnHeightChanged(int value)
@@ -450,6 +453,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
         UpdateWarnings();
+        SyncAspect();
     }
 
     partial void OnModeChanged(ImageMode value)
@@ -457,6 +461,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         GenerateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(VisionMissing));
         ApplySizeFromSource();
+        RebuildAspects();
         UpdateRefInfo();
         UpdateWarnings();
     }
@@ -472,13 +477,24 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     private void RebuildAspects()
     {
-        Aspects.Clear();
-        var p = Preset ?? ImagePresets.Get(ImageFamily.Custom);
-        foreach (var (w, h) in Ratios)
+        _syncingAspect = true;
+        try
         {
-            var (pw, ph) = ImagePresets.SizeFor(p, w, h, Is2K ? 2.0 : 1.0);
-            Aspects.Add(new AspectOption($"{w}:{h}", pw, ph));
+            Aspects.Clear();
+            var p = Preset ?? ImagePresets.Get(ImageFamily.Custom);
+            if (ShowSizeFromRef) Aspects.Add(new AspectOption(L.Get("Img_SizeFromRef"), 0, 0, IsSource: true));
+            foreach (var (w, h) in Ratios)
+            {
+                var (pw, ph) = ImagePresets.SizeFor(p, w, h, Is2K ? 2.0 : 1.0);
+                Aspects.Add(new AspectOption($"{w}:{h}", pw, ph));
+            }
+            Aspects.Add(new AspectOption(L.Get("Img_SizeCustom"), 0, 0, IsCustom: true));
         }
+        finally
+        {
+            _syncingAspect = false;
+        }
+        SyncAspect();
     }
 
     [RelayCommand]
@@ -502,10 +518,15 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     public bool ShowSizeFromRef => Mode != ImageMode.TextToImage;
 
-    partial void OnSizeFromRefChanged(bool value) => ApplySizeFromSource();
+    partial void OnSizeFromRefChanged(bool value)
+    {
+        ApplySizeFromSource();
+        SyncAspect();
+    }
 
     partial void OnIs2KChanged(bool value)
     {
+        OnPropertyChanged(nameof(SelectedScale));
         RebuildAspects();
         UpdateRefInfo();
         // При загрузке параметров размер уже 2K — не масштабировать повторно
@@ -770,8 +791,8 @@ public sealed partial class ImagesViewModel : PageViewModel
     private bool CanRunFinal2K() => CanFinal2K && CanGenerate();
 
     /// <summary>
-    /// «Финал в 2K»: то же зерно и промпт, размер с теми же пропорциями при площади 2048². Подбирать правку быстрее в 1K,
-    /// а родной размер правки Qwen-Image 2.1 — 2K; плитки VAE включатся сами.
+    /// «Финал»: то же зерно и промпт, размер с теми же пропорциями при площади 2048² — или наибольший, который поместится
+    /// в видеопамять. Подбирать правку быстрее в 1K, а родной размер правки Qwen-Image 2.1 — 2K; плитки VAE включатся сами.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanRunFinal2K))]
     private Task Final2KAsync()
@@ -785,10 +806,10 @@ public sealed partial class ImagesViewModel : PageViewModel
             g.Height = h;
             g.SizeScale = 2;
             if (seed >= 0) g.Seed = seed;
-        });
+        }, fitToVram: true);
     }
 
-    private async Task RunGenerationAsync(Action<ImageGenParams>? adjust)
+    private async Task RunGenerationAsync(Action<ImageGenParams>? adjust, bool fitToVram = false, bool force = false)
     {
         if (SelectedModel == null) return;
         if (string.IsNullOrWhiteSpace(Prompt))
@@ -806,6 +827,9 @@ public sealed partial class ImagesViewModel : PageViewModel
             Error = tagError;
             return;
         }
+        CanForceRun = false;
+        _blockedAdjust = adjust;
+        _blockedFitToVram = fitToVram;
         _s.Settings.Current.Images.LastParams = p.Clone();
         _s.Settings.Save();
 
@@ -830,9 +854,20 @@ public sealed partial class ImagesViewModel : PageViewModel
         long outputMark = -1;
         DateTime? sessionStarted = null;
         var failure = ImageFailureKind.Unknown;
+        ImageRequest? request = null;
+        ImageVramStatus? vram = null;
         try
         {
             await RememberPromptAsync(p, cts.Token);
+
+            // Память — до запуска генератора: иначе 2K на 8 ГБ минуты разбирает промпт и падает на первом шаге
+            var inputs = SnapshotInputs(p);
+            var (fits, checkedInputs, measured) = await PreflightVramAsync(p, inputs, fitToVram, force);
+            vram = measured;
+            if (!fits) return;
+            inputs = checkedInputs;
+            var preflightStatus = Status;
+
             var previousSession = _s.ImageServer.StartedAt;
             if (!(_s.ImageServer.State == ServerState.Ready && _s.ImageServer.Model?.Id == model.Id))
                 Status = L.F("Img_LoadingModel", model.DisplayName);
@@ -846,16 +881,15 @@ public sealed partial class ImagesViewModel : PageViewModel
                     failure = ImageFailures.Classify(_s.ImageServer.TailSince(0));
                 }
                 Status = null;
-                Error = L.F("Img_ServerFailed", _s.ImageServerError ?? "?") + FailureHint(failure);
+                Error = L.F("Img_ServerFailed", _s.ImageServerError ?? "?") + FailureHint(new ImageFailureReport(failure));
                 return;
             }
             sessionStarted = _s.ImageServer.StartedAt;
-            Status = L.Get("Img_Preparing");
+            Status = preflightStatus ?? L.Get("Img_Preparing");
             _s.ImageServer.ResetProgress();
             _startedAt = DateTime.Now;
 
-            var inputs = SnapshotInputs(p);
-            var request = await Task.Run(() => BuildRequest(p, inputs), cts.Token);
+            request = await Task.Run(() => BuildRequest(p, inputs), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             request.Preview = ResolvePreview();
             request.PreviewInterval = Math.Max(1, _s.Settings.Current.Images.PreviewInterval);
@@ -899,7 +933,9 @@ public sealed partial class ImagesViewModel : PageViewModel
                 p.Seed.ToString(CultureInfo.InvariantCulture), result.Endpoint);
             ConditioningText = DescribeConditioning(result, expectCached, request);
             if (result.SecondsPerStep is { } spi && ImageInputPolicy.IsSlowStep(spi, p.Width, p.Height)) SlowHint = SlowStepText();
-            if (!_resetGeneration) Status = null;
+            // «2K не помещается — финал в …», «референсы уменьшены …» остаются видны после генерации
+            if (!_resetGeneration) Status = preflightStatus;
+            LearnFromSuccess(vram, request);
             Log.Info("Images", "Generated", new
             {
                 count = result.Images.Count, ms = (long)result.Elapsed.TotalMilliseconds, result.Endpoint, family = model.Family, mode = p.Mode,
@@ -920,11 +956,13 @@ public sealed partial class ImagesViewModel : PageViewModel
             }
             else
             {
-                failure = ex is OutOfMemoryException ? ImageFailureKind.RamExhausted
-                    : ImageFailures.Classify(outputMark >= 0 ? _s.ImageServer.TailSince(outputMark) : Array.Empty<string>(), ex.GetBaseException().Message);
-                Error = L.F("Img_Failed", ex.GetBaseException().Message) + FailureHint(failure);
+                var report = ex is OutOfMemoryException ? new ImageFailureReport(ImageFailureKind.RamExhausted)
+                    : ImageFailures.Analyze(outputMark >= 0 ? _s.ImageServer.TailSince(outputMark) : Array.Empty<string>(), ex.GetBaseException().Message);
+                failure = report.Kind;
+                LearnFromFailure(report, request);
+                Error = L.F("Img_Failed", ex.GetBaseException().Message) + FailureHint(report);
                 Status = null;
-                Log.Warn("Images", "Generation failed", ex, new { kind = failure });
+                Log.Warn("Images", "Generation failed", ex, new { kind = failure, needMb = report.NeedMb, availableMb = report.AvailableMb, w = p.Width, h = p.Height });
             }
         }
         finally
@@ -950,6 +988,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             cts.Dispose();
             _cts = null;
             RefreshSetup();
+            _ = RefreshVramAsync();
         }
     }
 
@@ -966,17 +1005,19 @@ public sealed partial class ImagesViewModel : PageViewModel
         L.Get(_s.ImageEngines.Active?.Manifest.Backend == EngineBackend.Cuda ? "Img_SlowStepCuda" : "Img_SlowStep");
 
     /// <summary>Что делать, если серверу не хватило памяти: сам он сообщает лишь «prompt encoding failed».</summary>
-    private static string FailureHint(ImageFailureKind kind)
+    private string FailureHint(ImageFailureReport report)
     {
-        switch (kind)
+        switch (report.Kind)
         {
             case ImageFailureKind.RamExhausted:
                 var free = HardwareProbe.Memory().available / (double)(1L << 30);
                 return Environment.NewLine + L.F("Img_FailRam", free.ToString("0.0", CultureInfo.CurrentCulture));
             case ImageFailureKind.VramExhausted:
-                return Environment.NewLine + L.Get("Img_FailVram");
+                return Environment.NewLine + L.Get("Img_FailVram") + OthersText(_vram);
             case ImageFailureKind.TextEncoderVramExhausted:
-                return Environment.NewLine + L.Get("Img_FailTextEncoderVram");
+                return Environment.NewLine + L.Get("Img_FailTextEncoderVram") + OthersText(_vram);
+            case ImageFailureKind.DiffusionVramExhausted:
+                return VramFailureHint(report);
             case ImageFailureKind.DiffusionOutputFailed:
                 return Environment.NewLine + L.Get("Img_FailDiffusionOutput");
             default:
@@ -1126,6 +1167,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         RefreshLoras();
         _ = EnsurePromptHistoryLoadedAsync();
         if (Gallery.Count == 0 && !_loadingGallery) _ = LoadGalleryAsync();
+        if (!IsGenerating) _ = RefreshVramAsync();
     }
 
     private async Task LoadGalleryAsync()

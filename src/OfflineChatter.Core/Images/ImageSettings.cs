@@ -54,6 +54,12 @@ public sealed class ImageSettings
     /// </summary>
     public bool LimitInputSize { get; set; } = true;
 
+    /// <summary>
+    /// Уточнённые на этой машине коэффициенты памяти внимания (<see cref="ImageVram"/>): ключ «семейство|сборка» → МБ на (1000 токенов)².
+    /// Пишется по ответу сервера после нехватки памяти и после удачных больших генераций.
+    /// </summary>
+    public Dictionary<string, double> VramCalibration { get; set; } = new();
+
     // ---------- Публичный OpenAI-совместимый API ----------
 
     /// <summary>Открыть генератор другим приложениям: /v1/images/generations, /v1/images/edits, /sdapi/v1/*.</summary>
