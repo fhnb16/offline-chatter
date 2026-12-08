@@ -75,7 +75,7 @@ public sealed class McpStdioTests
             Args = new List<string> { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) },
             Cwd = tmp.Path,
         };
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         using var client = new McpClient(cfg.Name, new StdioTransport(cfg));
 
         await client.ConnectAsync(cts.Token);

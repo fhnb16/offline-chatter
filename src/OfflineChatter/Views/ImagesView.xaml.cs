@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,15 +10,92 @@ namespace OfflineChatter.Views;
 /// <summary>Страница генерации: перетаскивание картинок, Ctrl+V с изображением, открытие просмотра (чисто визуальная логика).</summary>
 public partial class ImagesView : UserControl
 {
+    private const double MinLivePreviewZoom = 0.2;
+    private const double MaxLivePreviewZoom = 8;
+    private ImagesViewModel? _observedVm;
+    private Point _liveDragStart;
+    private Vector _liveDragOffset;
+    private bool _liveDragging;
+
     public ImagesView()
     {
         InitializeComponent();
+        SetLivePreviewZoom(1);
+        DataContextChanged += OnDataContextChanged;
         // Ушли с полей ширины и высоты — в них действующий размер (значение уже применено при вводе)
         WidthBox.LostKeyboardFocus += OnSizeBoxLostFocus;
         HeightBox.LostKeyboardFocus += OnSizeBoxLostFocus;
     }
 
     private ImagesViewModel? Vm => DataContext as ImagesViewModel;
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (_observedVm != null) _observedVm.PropertyChanged -= OnViewModelPropertyChanged;
+        _observedVm = e.NewValue as ImagesViewModel;
+        if (_observedVm != null) _observedVm.PropertyChanged += OnViewModelPropertyChanged;
+        ResetLivePreviewZoom();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImagesViewModel.IsGenerating) && _observedVm?.IsGenerating == false)
+            ResetLivePreviewZoom();
+    }
+
+    private void SetLivePreviewZoom(double zoom)
+    {
+        zoom = System.Math.Max(MinLivePreviewZoom, System.Math.Min(MaxLivePreviewZoom, zoom));
+        LivePreviewScale.ScaleX = LivePreviewScale.ScaleY = zoom;
+        LivePreviewZoomText.Text = $"{System.Math.Round(zoom * 100):0} %";
+    }
+
+    private void ZoomLivePreview(double factor) => SetLivePreviewZoom(LivePreviewScale.ScaleX * factor);
+
+    private void ResetLivePreviewZoom()
+    {
+        SetLivePreviewZoom(1);
+        LivePreviewOffset.X = 0;
+        LivePreviewOffset.Y = 0;
+        _liveDragging = false;
+        if (LivePreviewImage.IsMouseCaptured) LivePreviewImage.ReleaseMouseCapture();
+    }
+
+    private void OnLivePreviewZoomIn(object sender, RoutedEventArgs e) => ZoomLivePreview(1.25);
+    private void OnLivePreviewZoomOut(object sender, RoutedEventArgs e) => ZoomLivePreview(0.8);
+    private void OnLivePreviewZoomReset(object sender, RoutedEventArgs e) => ResetLivePreviewZoom();
+
+    private void OnLivePreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        ZoomLivePreview(e.Delta > 0 ? 1.15 : 1 / 1.15);
+        e.Handled = true;
+    }
+
+    private void OnLivePreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Vm?.ShowLivePreview != true) return;
+        _liveDragStart = e.GetPosition(LivePreviewHost);
+        _liveDragOffset = new Vector(LivePreviewOffset.X, LivePreviewOffset.Y);
+        _liveDragging = LivePreviewImage.CaptureMouse();
+        e.Handled = _liveDragging;
+    }
+
+    private void OnLivePreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_liveDragging) return;
+        var delta = e.GetPosition(LivePreviewHost) - _liveDragStart;
+        LivePreviewOffset.X = _liveDragOffset.X + delta.X;
+        LivePreviewOffset.Y = _liveDragOffset.Y + delta.Y;
+        e.Handled = true;
+    }
+
+    private void OnLivePreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_liveDragging) return;
+        _liveDragging = false;
+        LivePreviewImage.ReleaseMouseCapture();
+        e.Handled = true;
+    }
 
     private void OnSizeBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {

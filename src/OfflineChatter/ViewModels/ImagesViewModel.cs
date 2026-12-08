@@ -115,16 +115,18 @@ public sealed class ImageComponentRow
 /// <summary>Картинка-референс или исходник: исходные байты без сжатия, размер, номер для тега &lt;image:N&gt;.</summary>
 public sealed partial class RefImageItem : ObservableObject
 {
-    public RefImageItem(GenImage image, string name, BitmapSource? thumb)
+    public RefImageItem(GenImage image, string name, BitmapSource? thumb, string? sourceImageName = null)
     {
         Image = image;
         Name = name;
+        SourceImageName = sourceImageName ?? name;
         Thumb = thumb;
     }
 
     public GenImage Image { get; }
     public byte[] Data => Image.Data;
     public string Name { get; }
+    public string SourceImageName { get; }
     public BitmapSource? Thumb { get; }
     public string SizeText => $"{Image.Width} × {Image.Height}";
     public string Tooltip => Name + " · " + SizeText + (Image.HasAlpha ? " · RGBA" : string.Empty);
@@ -140,24 +142,27 @@ public sealed partial class RefImageItem : ObservableObject
     /// <summary>«→ 1536 × 1152», если картинка будет уменьшена перед отправкой.</summary>
     [ObservableProperty] private string? _sentText;
 
-    public static RefImageItem Create(GenImage image, string name) => new(image, name, ImagePrep.Thumbnail(image.Data, 176));
+    public static RefImageItem Create(GenImage image, string name, string? sourceImageName = null) =>
+        new(image, name, ImagePrep.Thumbnail(image.Data, 176), sourceImageName);
 }
 
 /// <summary>Готовая картинка в галерее (файл на диске + параметры из .json или из самой картинки).</summary>
 public sealed class GalleryItem
 {
-    public GalleryItem(string path, BitmapSource? thumb, ImageGenParams? p, string? caption)
+    public GalleryItem(string path, BitmapSource? thumb, ImageGenParams? p, string? caption, string? sourceImageName = null)
     {
         Path = path;
         Thumb = thumb;
         Params = p;
         Caption = caption ?? System.IO.Path.GetFileNameWithoutExtension(path);
+        SourceImageName = sourceImageName;
     }
 
     public string Path { get; }
     public BitmapSource? Thumb { get; }
     public ImageGenParams? Params { get; }
     public string Caption { get; }
+    public string? SourceImageName { get; }
     public string Tooltip => Params?.Prompt is { Length: > 0 } prompt ? prompt : Caption;
 
     /// <summary>Что было до правки (исходник или первый референс) — для сравнения «до / после»; только для картинок этого сеанса.</summary>
@@ -204,6 +209,8 @@ public sealed class ImageSidecar
     public bool Mask { get; set; }
     public double? ConditioningSeconds { get; set; }
     public double? SecondsPerStep { get; set; }
+    /// <summary>Имя первого исходного референса/картинки, только для предложения имени при экспорте.</summary>
+    public string? SourceImageName { get; set; }
     /// <summary>Фактическая программа генерации от sd-server (с итоговым зерном).</summary>
     public string? GenerationInfo { get; set; }
 }
@@ -1206,7 +1213,7 @@ public sealed partial class ImagesViewModel : PageViewModel
 
             var (saved, before) = await Task.Run(() =>
             {
-                var items = Save(result, p, model, request);
+                var items = Save(result, p, model, request, inputs.SourceImageName);
                 return (items, ComparisonPreview(request, inputs));
             });
             foreach (var item in saved)
@@ -1383,7 +1390,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     /// PNG + .json с параметрами: images/гггг-мм-дд/ччммсс-зерно-N.png. Те же параметры пишутся и внутрь PNG (tEXt):
     /// перетащите картинку обратно — они восстановятся, даже без .json рядом.
     /// </summary>
-    private List<GalleryItem> Save(ImageResult result, ImageGenParams p, ImageModel model, ImageRequest request)
+    private List<GalleryItem> Save(ImageResult result, ImageGenParams p, ImageModel model, ImageRequest request, string? sourceImageName)
     {
         var dir = System.IO.Path.Combine(_s.ImagesFolder, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
@@ -1402,6 +1409,7 @@ public sealed partial class ImagesViewModel : PageViewModel
                 Mask = request.MaskImage != null,
                 ConditioningSeconds = result.ConditioningTime?.TotalSeconds,
                 SecondsPerStep = result.SecondsPerStep,
+                SourceImageName = sourceImageName == null ? null : System.IO.Path.GetFileName(sourceImageName),
                 GenerationInfo = i < result.GenerationInfo.Count ? result.GenerationInfo[i] : null,
             };
             var bytes = result.Images[i];
@@ -1416,7 +1424,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             }
             File.WriteAllBytes(path, bytes);
             Core.Storage.JsonFile.WriteAtomic(System.IO.Path.ChangeExtension(path, ".json"), meta);
-            list.Add(new GalleryItem(path, LoadThumb(path), p, null));
+            list.Add(new GalleryItem(path, LoadThumb(path), p, null, meta.SourceImageName));
         }
         return list;
     }
@@ -1472,7 +1480,11 @@ public sealed partial class ImagesViewModel : PageViewModel
                 {
                     return Directory.EnumerateFiles(folder, "*.png", SearchOption.AllDirectories)
                         .Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).Take(GalleryLimit)
-                        .Select(f => new GalleryItem(f.FullName, LoadThumb(f.FullName), ReadSidecar(f.FullName)?.Params, null))
+                        .Select(f =>
+                        {
+                            var sidecar = ReadSidecar(f.FullName);
+                            return new GalleryItem(f.FullName, LoadThumb(f.FullName), sidecar?.Params, null, sidecar?.SourceImageName);
+                        })
                         .ToList();
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1498,14 +1510,15 @@ public sealed partial class ImagesViewModel : PageViewModel
         }
     }
 
-    /// <summary>Параметры картинки: из соседнего .json, иначе из tEXt-чанка внутри PNG.</summary>
-    private static ImageSidecar? ReadSidecar(string png)
+    /// <summary>Метаданные из соседнего .json; если его нет, параметры PNG читаются из tEXt.</summary>
+    private static ImageSidecar? ReadSidecar(string imagePath)
     {
         try
         {
-            var json = System.IO.Path.ChangeExtension(png, ".json");
+            var json = System.IO.Path.ChangeExtension(imagePath, ".json");
             if (File.Exists(json)) return Core.Storage.JsonFile.Read<ImageSidecar>(json);
-            using var fs = File.OpenRead(png);
+            if (!imagePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
+            using var fs = File.OpenRead(imagePath);
             var head = new byte[Math.Min(fs.Length, 4L << 20)];
             var read = fs.Read(head, 0, head.Length);
             var text = PngMeta.ReadText(read == head.Length ? head : head.Take(read).ToArray());
@@ -1572,31 +1585,44 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (item == null) return;
         // WebP — только если пользователь включил модуль в «Настройки → Общие → Модули»
         var webp = _s.Webp.IsInstalled;
+        var filters = new List<string> { "PNG|*.png", "JPEG|*.jpg;*.jpeg", "BMP|*.bmp", "TIFF|*.tif;*.tiff", "GIF|*.gif" };
+        var filterExtensions = new List<string> { ".png", ".jpg", ".bmp", ".tif", ".gif" };
+        if (webp)
+        {
+            filters.Add("WebP|*.webp");
+            filterExtensions.Add(".webp");
+        }
+        var sourceExtension = ImageExport.SourceExtension(item.SourceImageName);
+        var sourceFilterExtension = sourceExtension switch { ".jpeg" => ".jpg", ".tiff" => ".tif", _ => sourceExtension };
+        var sourceFilterIndex = filterExtensions.FindIndex(e => string.Equals(e, sourceFilterExtension, StringComparison.OrdinalIgnoreCase));
+        var defaultExtension = sourceExtension == ".webp" && !webp ? ".png" : sourceExtension ?? ".png";
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = System.IO.Path.GetFileNameWithoutExtension(item.Path),
-            Filter = "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|TIFF|*.tif;*.tiff|GIF|*.gif" + (webp ? "|WebP|*.webp" : string.Empty),
+            FileName = ImageExport.SuggestName(item.SourceImageName, item.Path),
+            Filter = string.Join("|", filters),
+            FilterIndex = sourceFilterIndex >= 0 ? sourceFilterIndex + 1 : 1,
             AddExtension = true,
-            DefaultExt = ".png",
+            DefaultExt = defaultExtension,
         };
         if (dlg.ShowDialog() != true) return;
         try
         {
-            if (webp && string.Equals(System.IO.Path.GetExtension(dlg.FileName), ".webp", StringComparison.OrdinalIgnoreCase))
+            var target = ImageExport.EnsureExtension(dlg.FileName, filterExtensions[dlg.FilterIndex - 1]);
+            if (webp && string.Equals(System.IO.Path.GetExtension(target), ".webp", StringComparison.OrdinalIgnoreCase))
             {
-                var tmp = dlg.FileName + ".tmp";
+                var tmp = target + ".tmp";
                 try
                 {
                     await _s.Webp.EncodeAsync(item.Path, tmp, 90, CancellationToken.None);
-                    if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
-                    File.Move(tmp, dlg.FileName);
+                    if (File.Exists(target)) File.Delete(target);
+                    File.Move(tmp, target);
                 }
                 finally
                 {
                     if (File.Exists(tmp)) File.Delete(tmp);
                 }
             }
-            else ExportImage(item.Path, dlg.FileName);
+            else ExportImage(item.Path, target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException
                                        or TimeoutException or System.ComponentModel.Win32Exception or InvalidOperationException)

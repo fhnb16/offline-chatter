@@ -637,9 +637,21 @@
 
                             <!-- Живое превью по шагам -->
                             <c:CheckerBorder BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" ClipToBounds="True"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{l:Loc Img_LivePreview}"
+                                             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ToolTip="{l:Loc Img_LivePreview}"
                                              Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}">
-                                <Image Source="{Binding LivePreview}" Stretch="Uniform" />
+                                <Grid x:Name="LivePreviewHost" ClipToBounds="True">
+                                    <Image x:Name="LivePreviewImage" Source="{Binding LivePreview}" Stretch="Uniform" RenderTransformOrigin="0.5,0.5"
+                                           Cursor="SizeAll" PreviewMouseWheel="OnLivePreviewMouseWheel"
+                                           PreviewMouseLeftButtonDown="OnLivePreviewMouseDown" PreviewMouseMove="OnLivePreviewMouseMove"
+                                           PreviewMouseLeftButtonUp="OnLivePreviewMouseUp">
+                                        <Image.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform x:Name="LivePreviewScale" />
+                                                <TranslateTransform x:Name="LivePreviewOffset" />
+                                            </TransformGroup>
+                                        </Image.RenderTransform>
+                                    </Image>
+                                </Grid>
                             </c:CheckerBorder>
 
                             <!-- Сравнение «до / после» -->
@@ -660,6 +672,19 @@
 
                         <!-- Действия с картинкой и статистика последнего запуска -->
                         <StackPanel Grid.Row="2">
+                            <WrapPanel HorizontalAlignment="Right" Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}">
+                                <Button Style="{StaticResource IconButton}" Click="OnLivePreviewZoomOut" ToolTip="{l:Loc Preview_ZoomOut}" AutomationProperties.Name="{l:Loc Preview_ZoomOut}">
+                                    <Path Data="M3,8 H13" Style="{StaticResource IconPath}" />
+                                </Button>
+                                <TextBlock x:Name="LivePreviewZoomText" Style="{StaticResource StatText}" MinWidth="48"
+                                           TextAlignment="Center" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource IconButton}" Click="OnLivePreviewZoomIn" ToolTip="{l:Loc Preview_ZoomIn}" AutomationProperties.Name="{l:Loc Preview_ZoomIn}">
+                                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
+                                </Button>
+                                <Button Style="{StaticResource IconButton}" Click="OnLivePreviewZoomReset" ToolTip="{l:Loc Preview_Fit}" AutomationProperties.Name="{l:Loc Preview_Fit}">
+                                    <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
+                                </Button>
+                            </WrapPanel>
                             <TextBlock Text="{l:Loc Img_LivePreview}" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
                                        Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}" />
                             <StackPanel Visibility="{Binding ShowResultTools, Converter={StaticResource BoolToVisibility}}">

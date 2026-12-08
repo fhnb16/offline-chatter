@@ -17,6 +17,37 @@ using Xunit;
 
 namespace OfflineChatter.Core.Tests;
 
+public sealed class ImageExportTests
+{
+    [Fact]
+    public void Suggests_Source_Basename_With_Edited_Suffix()
+    {
+        Assert.Equal("img1.edited", ImageExport.SuggestName("img1.webp", @"C:\images\generated.png"));
+        Assert.Equal("img1.edited", ImageExport.SuggestName("img1.edited.webp", @"C:\images\generated.png"));
+    }
+
+    [Fact]
+    public void Uses_Gallery_Name_When_Source_Is_Missing_And_Sanitizes_Sidecar_Path()
+    {
+        Assert.Equal("generated", ImageExport.SuggestName(null, @"C:\images\generated.png"));
+        Assert.Equal("img1.edited", ImageExport.SuggestName(@"C:\source\img1.webp", @"C:\images\generated.png"));
+    }
+
+    [Fact]
+    public void Source_Extension_Is_Used_Only_For_Known_Image_Formats()
+    {
+        Assert.Equal(".webp", ImageExport.SourceExtension("img1.webp"));
+        Assert.Null(ImageExport.SourceExtension("img1.svg"));
+    }
+
+    [Fact]
+    public void Ensures_Filter_Extension_Without_Overriding_An_Explicit_Image_Format()
+    {
+        Assert.Equal(@"C:\exports\img1.edited.jpg", ImageExport.EnsureExtension(@"C:\exports\img1.edited", ".jpg"));
+        Assert.Equal(@"C:\exports\img1.edited.png", ImageExport.EnsureExtension(@"C:\exports\img1.edited.png", ".jpg"));
+    }
+}
+
 public class ImagePromptHistoryTests
 {
     [Fact]

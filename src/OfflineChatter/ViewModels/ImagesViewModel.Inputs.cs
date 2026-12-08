@@ -181,9 +181,9 @@ public sealed partial class ImagesViewModel
     // ---------------- Добавление картинок ----------------
 
     /// <summary>Куда идёт новая картинка: в перерисовке — исходник (если его нет), иначе — референс.</summary>
-    private void AddImage(GenImage img, string name, bool forceRef = false)
+    private void AddImage(GenImage img, string name, bool forceRef = false, string? sourceImageName = null)
     {
-        var item = RefImageItem.Create(img, name);
+        var item = RefImageItem.Create(img, name, sourceImageName);
         if (!forceRef && Mode == ImageMode.ImageToImage && (InitImage == null || !CanEdit))
         {
             InitImage = item;
@@ -220,11 +220,10 @@ public sealed partial class ImagesViewModel
                 var (img, sidecar) = await Task.Run(() =>
                 {
                     var image = ImagePrep.FromFile(path);
-                    var meta = restoreParams && path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? ReadSidecar(path) : null;
-                    return (image, meta);
+                    return (image, ReadSidecar(path));
                 });
-                AddImage(img, Path.GetFileName(path), forceRef);
-                if (sidecar?.Params is { } p) DroppedParams = p;
+                AddImage(img, Path.GetFileName(path), forceRef, sidecar?.SourceImageName);
+                if (restoreParams && sidecar?.Params is { } p) DroppedParams = p;
             }
             catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
             {
@@ -320,6 +319,7 @@ public sealed partial class ImagesViewModel
     /// <summary>Что взять из страницы (в UI-потоке); тяжёлая подготовка — в <see cref="BuildRequest"/> в фоне.</summary>
     private sealed record InputSnapshot(
         IReadOnlyList<GenImage> Refs,
+        string? SourceImageName,
         GenImage? Init,
         byte[]? Mask,
         bool LimitSize,
@@ -333,9 +333,16 @@ public sealed partial class ImagesViewModel
         var useRefs = p.Mode == ImageMode.Edit || (p.Mode == ImageMode.ImageToImage && CanEdit);
         var refs = useRefs ? RefImages.Select(r => r.Image).ToList() : new List<GenImage>();
         var init = p.Mode == ImageMode.ImageToImage ? InitImage?.Image : null;
+        var sourceImageName = p.Mode switch
+        {
+            ImageMode.Edit => RefImages.FirstOrDefault()?.SourceImageName,
+            ImageMode.ImageToImage => InitImage?.SourceImageName,
+            _ => null,
+        };
         var settings = _s.Settings.Current.Images;
         return new InputSnapshot(
             refs,
+            sourceImageName,
             init,
             init != null ? MaskPng : null,
             LimitInputSize,
