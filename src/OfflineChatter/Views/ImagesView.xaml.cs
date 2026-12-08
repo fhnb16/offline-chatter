@@ -14,9 +14,30 @@ public partial class ImagesView : UserControl
         InitializeComponent();
         // Ушли с поля длинной стороны — недописанное «19» заменяется действующим значением
         LongSideBox.LostKeyboardFocus += (_, _) => Vm?.CommitLongSideCommand.Execute(null);
+        // Ушли с полей ширины и высоты — в них действующий размер (значение уже применено при вводе)
+        WidthBox.LostKeyboardFocus += OnSizeBoxLostFocus;
+        HeightBox.LostKeyboardFocus += OnSizeBoxLostFocus;
     }
 
     private ImagesViewModel? Vm => DataContext as ImagesViewModel;
+
+    private void OnSizeBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Переход между шириной и высотой — не нормализуем: пользователь продолжает вводить размер
+        if (e.NewFocus == WidthBox || e.NewFocus == HeightBox) return;
+        Vm?.CommitSizeCommand.Execute(null);
+    }
+
+    /// <summary>Поля пикселей и сида: печатаются только цифры (вставка проверяется моделью и поясняется под полем).</summary>
+    private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(c => c is >= '0' and <= '9');
+
+    /// <summary>Дробное поле: цифры и один разделитель (точка или запятая).</summary>
+    private void OnDecimalOnly(object sender, TextCompositionEventArgs e)
+    {
+        var box = (TextBox)sender;
+        var hasSeparator = box.Text.Remove(box.SelectionStart, box.SelectionLength).IndexOfAny(new[] { '.', ',' }) >= 0;
+        e.Handled = !e.Text.All(c => c is >= '0' and <= '9' || (c is '.' or ',' && !hasSeparator));
+    }
 
     private void OnDragOver(object sender, DragEventArgs e)
     {

@@ -10,6 +10,25 @@ using System.Text.RegularExpressions;
 namespace OfflineChatter.Core.Images;
 
 /// <summary>Как вписать картинку в холст другого размера.</summary>
+/// <summary>Состояние ввода размера в пикселях (см. <see cref="ImageInputPolicy.ParsePixels"/>).</summary>
+public enum PixelInputState { Empty, Valid, TooSmall, TooLarge, Invalid }
+
+public readonly struct PixelInput
+{
+    public PixelInput(PixelInputState state, int value)
+    {
+        State = state;
+        Value = value;
+    }
+
+    public PixelInputState State { get; }
+
+    /// <summary>Что применить: число или предел для слишком большого; 0 — не применять.</summary>
+    public int Value { get; }
+
+    public bool CanApply => Value > 0;
+}
+
 public enum ImageFit
 {
     /// <summary>Заполнить холст, обрезав лишнее по центру (как делает sd-server по умолчанию).</summary>
@@ -145,6 +164,56 @@ public static class ImageInputPolicy
         }
         return digits.Length is > 0 and <= 6 && int.TryParse(digits.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
     }
+
+    /// <summary>Наименьшая и наибольшая сторона в полях «Ширина» и «Высота».</summary>
+    public const int MinSide = 64;
+    public const int MaxSide = 4096;
+
+    /// <summary>
+    /// Проверка поля размера в пикселях на каждый символ. <see cref="PixelInput.Value"/> — что применить:
+    /// для <see cref="PixelInputState.Valid"/> — само число, для <see cref="PixelInputState.TooLarge"/> — предел
+    /// <paramref name="max"/> (применяется сразу, поле подсказывает, что значение урезано); для остальных — 0, не применять.
+    /// <see cref="PixelInputState.TooSmall"/> — обычно недописанное число («19» по пути к 1920): ждём следующую цифру.
+    /// </summary>
+    public static PixelInput ParsePixels(string? text, int min, int max)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return new PixelInput(PixelInputState.Empty, 0);
+        var t = text!.Trim();
+        // Минус, дробь, ноль и любой мусор — ошибка: такую сторону применять нельзя
+        if (t.StartsWith("-", StringComparison.Ordinal) || t.StartsWith("−", StringComparison.Ordinal))
+            return new PixelInput(PixelInputState.Invalid, 0);
+        var digits = new StringBuilder();
+        var ended = false;
+        foreach (var c in t)
+        {
+            if (char.IsDigit(c) && c <= '9' && !ended) digits.Append(c);
+            else if (IsSpace(c) && !ended) continue; // «1 920», в т.ч. неразрывный пробел
+            else if (digits.Length > 0 && (c is 'p' or 'P' or 'x' or 'X' || char.IsLetter(c))) ended = true; // «1920px»
+            else if (!ended) return new PixelInput(PixelInputState.Invalid, 0);
+        }
+        if (digits.Length == 0) return new PixelInput(PixelInputState.Invalid, 0);
+        if (digits.Length > 6) return new PixelInput(PixelInputState.TooLarge, max);
+        var value = int.Parse(digits.ToString(), NumberStyles.None, CultureInfo.InvariantCulture);
+        if (value <= 0) return new PixelInput(PixelInputState.Invalid, 0);
+        if (value < min) return new PixelInput(PixelInputState.TooSmall, 0);
+        return value > max ? new PixelInput(PixelInputState.TooLarge, max) : new PixelInput(PixelInputState.Valid, value);
+    }
+
+    private static bool IsSpace(char c) => c == ' ' || c == (char)0x00A0 || c == (char)0x202F;
+
+    /// <summary>Сид: пусто (случайный) или целое неотрицательное число.</summary>
+    public static bool IsValidSeed(string? text) =>
+        string.IsNullOrWhiteSpace(text) || long.TryParse(text!.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+    /// <summary>CLIP skip: пусто (по модели) или 1…12.</summary>
+    public static bool IsValidClipSkip(string? text) =>
+        string.IsNullOrWhiteSpace(text)
+        || int.TryParse(text!.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v is >= 1 and <= 12;
+
+    /// <summary>Сдвиг потока: пусто (по модели) или число больше 0 и не больше 100; запятая тоже принимается.</summary>
+    public static bool IsValidFlowShift(string? text) =>
+        string.IsNullOrWhiteSpace(text)
+        || double.TryParse(text!.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) && v > 0 && v <= 100;
 
     /// <summary>Пропорции для подписи: «16:9», «3:2»; если после сокращения числа большие — «1.78:1».</summary>
     public static string RatioText(int width, int height)

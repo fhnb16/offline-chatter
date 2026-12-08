@@ -482,26 +482,88 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (!_editingSize && Width > 0 && Height > 0) _lockedRatio = Height / (double)Width;
     }
 
-    /// <summary>Ширина из поля ввода: при замке высота следует за ней.</summary>
-    public int EditWidth
+    private string _widthText = "1024";
+    private string _heightText = "1024";
+
+    /// <summary>Поле, ввод из которого сейчас применяется: его текст не перезаписываем (пользователь ещё печатает).</summary>
+    private bool? _typingWidth;
+
+    /// <summary>
+    /// Ширина в поле ввода. Применяется на каждый символ: при замке высота пересчитывается сразу. Недописанное
+    /// («6» по пути к 640), отрицательное, ноль и не число не применяются — под полями пояснение (<see cref="SizeInputError"/>).
+    /// </summary>
+    public string WidthText
     {
-        get => Width;
-        set => EditSize(value, Height, widthEdited: true);
+        get => _widthText;
+        set => OnSizeTyped(value, widthEdited: true);
     }
 
-    /// <summary>Высота из поля ввода: при замке ширина следует за ней.</summary>
-    public int EditHeight
+    /// <summary>Высота в поле ввода; как <see cref="WidthText"/>.</summary>
+    public string HeightText
     {
-        get => Height;
-        set => EditSize(Width, value, widthEdited: false);
+        get => _heightText;
+        set => OnSizeTyped(value, widthEdited: false);
     }
+
+    /// <summary>Что не так с вводом ширины или высоты; null — всё в порядке.</summary>
+    [ObservableProperty] private string? _sizeInputError;
+
+    private void OnSizeTyped(string? value, bool widthEdited)
+    {
+        value ??= string.Empty;
+        if ((widthEdited ? _widthText : _heightText) == value) return;
+        if (widthEdited) _widthText = value;
+        else _heightText = value;
+        OnPropertyChanged(widthEdited ? nameof(WidthText) : nameof(HeightText));
+
+        var input = ImageInputPolicy.ParsePixels(value, ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide);
+        SizeInputError = PixelInputError(input, ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide, emptyIsError: true);
+        if (!input.CanApply) return;
+        _typingWidth = widthEdited;
+        try
+        {
+            EditSize(widthEdited ? input.Value : Width, widthEdited ? Height : input.Value, widthEdited);
+        }
+        finally
+        {
+            _typingWidth = null;
+        }
+    }
+
+    /// <summary>Уход с поля или Enter: в полях — действующий размер, пояснение об ошибке убирается.</summary>
+    [RelayCommand]
+    private void CommitSize()
+    {
+        SetSizeText(width: true);
+        SetSizeText(width: false);
+        SizeInputError = null;
+    }
+
+    private void SetSizeText(bool width)
+    {
+        var text = (width ? Width : Height).ToString(CultureInfo.InvariantCulture);
+        if ((width ? _widthText : _heightText) == text) return;
+        if (width) _widthText = text;
+        else _heightText = text;
+        OnPropertyChanged(width ? nameof(WidthText) : nameof(HeightText));
+    }
+
+    /// <summary>Пояснение к вводу размера в пикселях; null — ошибки нет.</summary>
+    private static string? PixelInputError(PixelInput input, int min, int max, bool emptyIsError) => input.State switch
+    {
+        PixelInputState.Valid => null,
+        PixelInputState.Empty => emptyIsError ? L.F("Img_InputRange", min, max) : null,
+        PixelInputState.TooSmall => L.F("Img_InputMin", min),
+        PixelInputState.TooLarge => L.F("Img_InputMax", max),
+        _ => L.F("Img_InputInvalid", min, max),
+    };
 
     private void EditSize(int width, int height, bool widthEdited)
     {
         if (width <= 0 || height <= 0)
         {
             // Ноль в поле — вернуть прежнее значение, а не оставлять его висеть
-            OnPropertyChanged(widthEdited ? nameof(EditWidth) : nameof(EditHeight));
+            SetSizeText(widthEdited);
             return;
         }
         _editingSize = true;
@@ -522,7 +584,7 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     partial void OnWidthChanged(int value)
     {
-        OnPropertyChanged(nameof(EditWidth));
+        if (_typingWidth != true) SetSizeText(width: true);
         RememberRatio();
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
@@ -533,7 +595,7 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     partial void OnHeightChanged(int value)
     {
-        OnPropertyChanged(nameof(EditHeight));
+        if (_typingWidth != false) SetSizeText(width: false);
         RememberRatio();
         OnPropertyChanged(nameof(SizeText));
         UpdateRefInfo();
@@ -638,9 +700,11 @@ public sealed partial class ImagesViewModel : PageViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(LongSideSuffix));
             if (_settingLongSideText) return;
-            if (string.IsNullOrWhiteSpace(_longSideText)) LongSide = null;
-            else if (ImageInputPolicy.TryParseLongSide(_longSideText, out var v) && v >= ImageInputPolicy.MinLongSide)
-                LongSide = Math.Min(v, ImageInputPolicy.MaxLongSide);
+            // Пусто — «Авто»; число в пределах — сразу пересчёт размера; больше предела — предел; иначе ждём и поясняем
+            var input = ImageInputPolicy.ParsePixels(_longSideText, ImageInputPolicy.MinLongSide, ImageInputPolicy.MaxLongSide);
+            LongSideError = PixelInputError(input, ImageInputPolicy.MinLongSide, ImageInputPolicy.MaxLongSide, emptyIsError: false);
+            if (input.State == PixelInputState.Empty) LongSide = null;
+            else if (input.CanApply) LongSide = input.Value;
             UpdateSizeSummary();
         }
     }
@@ -660,8 +724,12 @@ public sealed partial class ImagesViewModel : PageViewModel
     [RelayCommand]
     private void CommitLongSide() => SetLongSideText(LongSide);
 
+    /// <summary>Что не так с вводом длинной стороны; null — всё в порядке.</summary>
+    [ObservableProperty] private string? _longSideError;
+
     private void SetLongSideText(int? value)
     {
+        LongSideError = null;
         _settingLongSideText = true;
         try
         {
@@ -963,8 +1031,28 @@ public sealed partial class ImagesViewModel : PageViewModel
         IsGenerating ? L.Get(_livePreviewOn ? "Img_PreviewWaiting" : "Img_PreviewOff")
             : L.Get(HasSelectedImage ? "Img_ResultPreviewUnavailable" : "Img_NoResults");
 
+    // ----- Проверка необязательных чисел (сид, CLIP skip, сдвиг потока): пояснение сразу при вводе -----
+
+    public string? SeedError => ImageInputPolicy.IsValidSeed(Seed) ? null : L.Get("Img_SeedInvalid");
+    public string? ClipSkipError => ImageInputPolicy.IsValidClipSkip(ClipSkip) ? null : L.Get("Img_ClipSkipInvalid");
+    public string? FlowShiftError => ImageInputPolicy.IsValidFlowShift(FlowShift) ? null : L.Get("Img_FlowShiftInvalid");
+
+    /// <summary>Есть ошибка в необязательных числах: генерация с ними молча взяла бы значения по умолчанию.</summary>
+    public bool HasParamErrors => SeedError != null || ClipSkipError != null || FlowShiftError != null;
+
+    partial void OnSeedChanged(string value) => OnParamTextChanged(nameof(SeedError));
+    partial void OnClipSkipChanged(string value) => OnParamTextChanged(nameof(ClipSkipError));
+    partial void OnFlowShiftChanged(string value) => OnParamTextChanged(nameof(FlowShiftError));
+
+    private void OnParamTextChanged(string errorProperty)
+    {
+        OnPropertyChanged(errorProperty);
+        OnPropertyChanged(nameof(HasParamErrors));
+        GenerateCommand.NotifyCanExecuteChanged();
+    }
+
     private bool CanGenerate() =>
-        !IsGenerating && !IsReleasingMemory && SelectedModel?.IsReady == true && HasEngine &&
+        !IsGenerating && !IsReleasingMemory && !HasParamErrors && SelectedModel?.IsReady == true && HasEngine &&
         (Mode != ImageMode.Edit || RefImages.Count > 0) && (Mode != ImageMode.ImageToImage || InitImage != null);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]

@@ -1615,6 +1615,13 @@
   <data name="Img_LongSideAutoNote" xml:space="preserve"><value>родной размер модели</value></data>
   <data name="Img_LongSideAligned" xml:space="preserve"><value>округлено до кратного {0}</value></data>
   <data name="Img_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Img_InputRange" xml:space="preserve"><value>Укажите размер от {0} до {1} px</value></data>
+  <data name="Img_InputMin" xml:space="preserve"><value>Не меньше {0} px — допишите число или выберите значение</value></data>
+  <data name="Img_InputMax" xml:space="preserve"><value>Не больше {0} px — будет {0}</value></data>
+  <data name="Img_InputInvalid" xml:space="preserve"><value>Только целое число пикселей от {0} до {1}</value></data>
+  <data name="Img_SeedInvalid" xml:space="preserve"><value>Зерно — целое число от 0; пусто — случайное</value></data>
+  <data name="Img_ClipSkipInvalid" xml:space="preserve"><value>Целое число от 1 до 12; пусто — как у модели</value></data>
+  <data name="Img_FlowShiftInvalid" xml:space="preserve"><value>Число больше 0 и не больше 100, например 3; пусто — как у модели</value></data>
   <data name="Img_OrientLandscape" xml:space="preserve"><value>альбомная</value></data>
   <data name="Img_OrientPortrait" xml:space="preserve"><value>книжная</value></data>
   <data name="Img_OrientSquare" xml:space="preserve"><value>квадрат</value></data>

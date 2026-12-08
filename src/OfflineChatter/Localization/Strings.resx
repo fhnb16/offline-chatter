@@ -1615,6 +1615,13 @@ Install anyway?</value></data>
   <data name="Img_LongSideAutoNote" xml:space="preserve"><value>model&apos;s native size</value></data>
   <data name="Img_LongSideAligned" xml:space="preserve"><value>rounded to a multiple of {0}</value></data>
   <data name="Img_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Img_InputRange" xml:space="preserve"><value>Enter a size from {0} to {1} px</value></data>
+  <data name="Img_InputMin" xml:space="preserve"><value>At least {0} px — keep typing or pick a value</value></data>
+  <data name="Img_InputMax" xml:space="preserve"><value>At most {0} px — {0} is used</value></data>
+  <data name="Img_InputInvalid" xml:space="preserve"><value>Only a whole number of pixels from {0} to {1}</value></data>
+  <data name="Img_SeedInvalid" xml:space="preserve"><value>The seed is a whole number of 0 or more; leave empty for random</value></data>
+  <data name="Img_ClipSkipInvalid" xml:space="preserve"><value>A whole number from 1 to 12; leave empty for the model default</value></data>
+  <data name="Img_FlowShiftInvalid" xml:space="preserve"><value>A number above 0 and up to 100, for example 3; leave empty for the model default</value></data>
   <data name="Img_OrientLandscape" xml:space="preserve"><value>landscape</value></data>
   <data name="Img_OrientPortrait" xml:space="preserve"><value>portrait</value></data>
   <data name="Img_OrientSquare" xml:space="preserve"><value>square</value></data>

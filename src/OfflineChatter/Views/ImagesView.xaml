@@ -393,6 +393,7 @@
                                 </ComboBox>
                                 <Grid Margin="0,0,0,4" Visibility="{Binding ShowLongSide, Converter={StaticResource BoolToVisibility}}">
                                     <TextBox x:Name="LongSideBox" Text="{Binding LongSideText, UpdateSourceTrigger=PropertyChanged}"
+                                             MaxLength="12" PreviewTextInput="OnDigitsOnly"
                                              FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_LongSideHint}"
                                              AutomationProperties.Name="{l:Loc Img_LongSide}">
                                         <TextBox.InputBindings>
@@ -421,6 +422,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock Text="{Binding LongSideError}" Style="{StaticResource WarnText}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                       Visibility="{Binding LongSideError, Converter={StaticResource NullToCollapsed}}" />
                             <Grid Margin="0,4,0,0" Visibility="{Binding IsCustomSize, Converter={StaticResource BoolToVisibility}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -428,9 +431,15 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <!-- Поле применяется при уходе фокуса: иначе на первой цифре вторая сторона пересчиталась бы от «1» -->
-                                <TextBox Text="{Binding EditWidth}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Width}"
-                                         AutomationProperties.Name="{l:Loc Img_Width}" />
+                                <!-- Применяется на каждый символ; недописанное и неверное не применяется, пояснение — под полями.
+                                     Уход с поля или Enter — в поле действующее значение -->
+                                <TextBox x:Name="WidthBox" Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}"
+                                         ToolTip="{l:Loc Img_Width}" AutomationProperties.Name="{l:Loc Img_Width}" MaxLength="12"
+                                         PreviewTextInput="OnDigitsOnly">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding CommitSizeCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
                                 <!-- Замок пропорций: правка одной стороны пересчитывает другую -->
                                 <ToggleButton Grid.Column="1" Style="{StaticResource IconToggleButton}" Margin="4,0" IsChecked="{Binding KeepAspect}"
                                               ToolTip="{l:Loc Img_KeepAspectHint}" AutomationProperties.Name="{l:Loc Img_KeepAspect}">
@@ -447,12 +456,19 @@
                                         </Path.Style>
                                     </Path>
                                 </ToggleButton>
-                                <TextBox Grid.Column="2" Text="{Binding EditHeight}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Height}"
-                                         AutomationProperties.Name="{l:Loc Img_Height}" />
+                                <TextBox x:Name="HeightBox" Grid.Column="2" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}"
+                                         ToolTip="{l:Loc Img_Height}" AutomationProperties.Name="{l:Loc Img_Height}" MaxLength="12"
+                                         PreviewTextInput="OnDigitsOnly">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding CommitSizeCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
                                 <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}" AutomationProperties.Name="{l:Loc Img_Swap}">
                                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                 </Button>
                             </Grid>
+                            <TextBlock Text="{Binding SizeInputError}" Style="{StaticResource WarnText}" TextWrapping="Wrap"
+                                       Visibility="{Binding SizeInputError, Converter={StaticResource NullToCollapsed}}" />
                             <!-- Итог: рамка с пропорциями результата, размер и откуда он взят — меняется сразу при вводе -->
                             <DockPanel Margin="0,4,0,0">
                                 <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Top" Margin="0,0,8,0">
@@ -521,8 +537,11 @@
                                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding RandomSeedCommand}" ToolTip="{l:Loc Img_RandomSeed}" AutomationProperties.Name="{l:Loc Img_RandomSeed}">
                                                     <Path Data="{StaticResource IconRetry}" Style="{StaticResource IconPath}" />
                                                 </Button>
-                                                <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_SeedHint}" />
+                                                <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_SeedHint}"
+                                                         MaxLength="19" PreviewTextInput="OnDigitsOnly" AutomationProperties.Name="{l:Loc Img_Seed}" />
                                             </DockPanel>
+                                            <TextBlock Text="{Binding SeedError}" Style="{StaticResource WarnText}" TextWrapping="Wrap"
+                                                       Visibility="{Binding SeedError, Converter={StaticResource NullToCollapsed}}" />
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_Batch}" Style="{StaticResource FieldLabel}" />
@@ -530,11 +549,17 @@
                                         </StackPanel>
                                         <StackPanel Visibility="{Binding ShowFlowShift, Converter={StaticResource BoolToVisibility}}">
                                             <TextBlock Text="{l:Loc Img_FlowShift}" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Text="{Binding FlowShift}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_FlowShiftHint}" />
+                                            <TextBox Text="{Binding FlowShift, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_FlowShiftHint}"
+                                                     MaxLength="8" PreviewTextInput="OnDecimalOnly" AutomationProperties.Name="{l:Loc Img_FlowShift}" />
+                                            <TextBlock Text="{Binding FlowShiftError}" Style="{StaticResource WarnText}" TextWrapping="Wrap"
+                                                       Visibility="{Binding FlowShiftError, Converter={StaticResource NullToCollapsed}}" />
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_ClipSkip}" Style="{StaticResource FieldLabel}" />
-                                            <TextBox Text="{Binding ClipSkip}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_ClipSkipHint}" />
+                                            <TextBox Text="{Binding ClipSkip, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_ClipSkipHint}"
+                                                     MaxLength="2" PreviewTextInput="OnDigitsOnly" AutomationProperties.Name="{l:Loc Img_ClipSkip}" />
+                                            <TextBlock Text="{Binding ClipSkipError}" Style="{StaticResource WarnText}" TextWrapping="Wrap"
+                                                       Visibility="{Binding ClipSkipError, Converter={StaticResource NullToCollapsed}}" />
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_StepCache}" Style="{StaticResource FieldLabel}" />

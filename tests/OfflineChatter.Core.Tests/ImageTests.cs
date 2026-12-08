@@ -1080,6 +1080,50 @@ public class ImageInputTests
     }
 
     [Theory]
+    [InlineData("", PixelInputState.Empty, 0)]
+    [InlineData("   ", PixelInputState.Empty, 0)]
+    [InlineData("1920", PixelInputState.Valid, 1920)]
+    [InlineData(" 1 920 ", PixelInputState.Valid, 1920)]
+    [InlineData("1 920", PixelInputState.Valid, 1920)]
+    [InlineData("1920px", PixelInputState.Valid, 1920)]
+    [InlineData("1920 x 1080", PixelInputState.Valid, 1920)]
+    [InlineData("64", PixelInputState.Valid, 64)]
+    [InlineData("19", PixelInputState.TooSmall, 0)]
+    [InlineData("5000", PixelInputState.TooLarge, 4096)]
+    [InlineData("99999999999", PixelInputState.TooLarge, 4096)]
+    [InlineData("-1920", PixelInputState.Invalid, 0)]
+    [InlineData("−5", PixelInputState.Invalid, 0)]
+    [InlineData("0", PixelInputState.Invalid, 0)]
+    [InlineData("000", PixelInputState.Invalid, 0)]
+    [InlineData("12.5", PixelInputState.Invalid, 0)]
+    [InlineData("abc", PixelInputState.Invalid, 0)]
+    [InlineData("px", PixelInputState.Invalid, 0)]
+    [InlineData("١٢٣", PixelInputState.Invalid, 0)]
+    public void Parse_Pixels_Classifies_Input(string text, PixelInputState state, int apply)
+    {
+        var r = ImageInputPolicy.ParsePixels(text, ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide);
+        Assert.Equal(state, r.State);
+        Assert.Equal(apply, r.Value);
+    }
+
+    [Theory]
+    [InlineData("", true, true, true)]
+    [InlineData("42", true, false, true)]
+    [InlineData("12", true, true, true)]
+    [InlineData("13", true, false, true)]
+    [InlineData("-1", false, false, false)]
+    [InlineData("abc", false, false, false)]
+    [InlineData("3,5", false, false, true)]
+    [InlineData("0", true, false, false)]
+    [InlineData("101", true, false, false)]
+    public void Optional_Number_Fields(string text, bool seed, bool clipSkip, bool flowShift)
+    {
+        Assert.Equal(seed, ImageInputPolicy.IsValidSeed(text));
+        Assert.Equal(clipSkip, ImageInputPolicy.IsValidClipSkip(text));
+        Assert.Equal(flowShift, ImageInputPolicy.IsValidFlowShift(text));
+    }
+
+    [Theory]
     [InlineData(1920, 1080, "16:9")]
     [InlineData(1080, 1920, "9:16")]
     [InlineData(1024, 1024, "1:1")]
