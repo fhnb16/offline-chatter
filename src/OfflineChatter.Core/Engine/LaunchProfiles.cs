@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using OfflineChatter.Core.Diagnostics;
 using OfflineChatter.Core.Models;
 using OfflineChatter.Core.Storage;
@@ -97,8 +98,47 @@ public sealed class ProfileStore
 
     private string PathOf(string id) => Path.Combine(_dir, id + ".json");
 
+    // Кэш разобранных профилей: Get зовётся на каждый шаг чата. Действителен, пока не менялись Save/Delete/Reset
+    // и «отпечаток» папки (имена, время записи и размер файлов) — так подхватывается и правка файла снаружи.
+    private readonly object _cacheGate = new();
+    private List<LaunchProfile>? _cache;
+    private string? _cacheStamp;
+    private int _diskReads;
+
+    /// <summary>Сколько раз профили реально читались с диска (для проверки кэша).</summary>
+    internal int DiskReads => Volatile.Read(ref _diskReads);
+
+    private string DirectoryStamp()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var f in new DirectoryInfo(_dir).EnumerateFiles("*.json").OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+            sb.Append(f.Name).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append('|').Append(f.Length).Append(';');
+        return sb.ToString();
+    }
+
+    private void Invalidate()
+    {
+        lock (_cacheGate) _cache = null;
+    }
+
+    /// <summary>Профили (копии: вызывающий может менять их, не трогая кэш).</summary>
     public IReadOnlyList<LaunchProfile> List()
     {
+        lock (_cacheGate)
+        {
+            var stamp = DirectoryStamp();
+            if (_cache == null || _cacheStamp != stamp)
+            {
+                _cache = ReadAll();
+                _cacheStamp = stamp;
+            }
+            return _cache.Select(p => p.Clone()).ToList();
+        }
+    }
+
+    private List<LaunchProfile> ReadAll()
+    {
+        Interlocked.Increment(ref _diskReads);
         var list = new List<LaunchProfile>();
         foreach (var f in Directory.EnumerateFiles(_dir, "*.json"))
         {
@@ -119,15 +159,23 @@ public sealed class ProfileStore
         return list.OrderBy(p => Array.IndexOf(order, p.Id) is var i && i >= 0 ? i : 99).ThenBy(p => p.Name).ToList();
     }
 
-    public LaunchProfile Get(string? id) =>
-        List().FirstOrDefault(p => p.Id == id) ?? List().FirstOrDefault(p => p.Id == "balanced") ?? LaunchProfile.CreateBuiltIns()[1];
+    public LaunchProfile Get(string? id)
+    {
+        var all = List();
+        return all.FirstOrDefault(p => p.Id == id) ?? all.FirstOrDefault(p => p.Id == "balanced") ?? LaunchProfile.CreateBuiltIns()[1];
+    }
 
-    public void Save(LaunchProfile p) => JsonFile.WriteAtomic(PathOf(p.Id), p);
+    public void Save(LaunchProfile p)
+    {
+        JsonFile.WriteAtomic(PathOf(p.Id), p);
+        Invalidate();
+    }
 
     public void Delete(LaunchProfile p)
     {
         if (p.BuiltIn) return;
         File.Delete(PathOf(p.Id));
+        Invalidate();
     }
 
     /// <summary>Встроенный профиль вернуть к заводским значениям.</summary>

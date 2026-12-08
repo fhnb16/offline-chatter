@@ -9,7 +9,12 @@ namespace OfflineChatter.Views;
 /// <summary>Страница генерации: перетаскивание картинок, Ctrl+V с изображением, открытие просмотра (чисто визуальная логика).</summary>
 public partial class ImagesView : UserControl
 {
-    public ImagesView() => InitializeComponent();
+    public ImagesView()
+    {
+        InitializeComponent();
+        // Ушли с поля длинной стороны — недописанное «19» заменяется действующим значением
+        LongSideBox.LostKeyboardFocus += (_, _) => Vm?.CommitLongSideCommand.Execute(null);
+    }
 
     private ImagesViewModel? Vm => DataContext as ImagesViewModel;
 

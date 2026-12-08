@@ -89,6 +89,49 @@ public sealed class McpStdioTests
     }
 
     [Fact]
+    public void ParseMessages_Skips_Non_Json_And_Unpacks_Batches()
+    {
+        Assert.Empty(StreamableHttpTransport.ParseMessages("<html>502 Bad Gateway</html>", "srv"));
+        Assert.Empty(StreamableHttpTransport.ParseMessages("", "srv"));
+        Assert.Empty(StreamableHttpTransport.ParseMessages("42", "srv"));
+        Assert.Single(StreamableHttpTransport.ParseMessages("{\"id\":1,\"result\":{}}", "srv"));
+        Assert.Equal(2, StreamableHttpTransport.ParseMessages("[{\"id\":1},{\"id\":2},3]", "srv").Count);
+    }
+
+    [Fact]
+    public async Task Stdio_Reader_Survives_Non_Json_Lines_On_Stdout()
+    {
+        using var tmp = new TempDir();
+        var script = """
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            [Console]::WriteLine('INFO: server starting, not json')
+            while ($null -ne ($line = [Console]::ReadLine())) {
+                $m = ConvertFrom-Json $line
+                if ($null -eq $m.id) { continue }
+                [Console]::WriteLine('{"debug": broken')
+                $result = switch ($m.method) {
+                    'initialize' { @{ protocolVersion = $m.params.protocolVersion; serverInfo = @{ name = 'noisy'; version = '1' }; capabilities = @{ tools = @{} } } }
+                    'tools/list' { @{ tools = @(@{ name = 'ping'; inputSchema = @{ type = 'object' } }) } }
+                }
+                [Console]::WriteLine((ConvertTo-Json -Compress -Depth 10 @{ jsonrpc = '2.0'; id = $m.id; result = $result }))
+            }
+            """;
+        var cfg = new McpServerConfig
+        {
+            Name = "noisy",
+            Command = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+            Args = new List<string> { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) },
+            Cwd = tmp.Path,
+        };
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var client = new McpClient(cfg.Name, new StdioTransport(cfg));
+
+        await client.ConnectAsync(cts.Token);
+
+        Assert.Equal("ping", Assert.Single(client.Tools).Name);
+    }
+
+    [Fact]
     public async Task Reads_Mcp_Images_And_Only_Resolves_File_Hints_For_Stdio()
     {
         using var tmp = new TempDir();

@@ -72,15 +72,23 @@
                 </DockPanel>
             </Border>
 
-            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding InstallAllCommand}" Padding="16,8">
+            <!-- Сколько будет скачано — до нажатия «Установить всё» -->
+            <TextBlock Text="{Binding TotalSizeText}" Style="{StaticResource StatText}" FontSize="{DynamicResource CaptionFontSize}"
+                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,12,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding TotalSizeText, Converter={StaticResource NullToCollapsed}}" />
+            <WrapPanel Margin="0,8,0,0">
+                <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding InstallAllCommand}" Padding="16,8" Margin="0,0,8,4">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource IconDownload}" Style="{StaticResource IconPath}" />
                         <TextBlock Text="{l:Loc Welcome_InstallAll}" Margin="8,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button Content="{l:Loc Welcome_Finish}" Command="{Binding FinishCommand}" Margin="8,0,0,0" Padding="16,8" />
-            </StackPanel>
+                <Button Content="{l:Loc Common_Cancel}" Command="{Binding CancelCommand}" Padding="16,8" Margin="0,0,8,4"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                <Button Content="{l:Loc Common_Retry}" Command="{Binding RetryCommand}" Padding="16,8" Margin="0,0,8,4"
+                        Visibility="{Binding HasFailed, Converter={StaticResource BoolToVisibility}}" />
+                <Button Content="{l:Loc Welcome_Finish}" Command="{Binding FinishCommand}" Padding="16,8" Margin="0,0,8,4" />
+            </WrapPanel>
             <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionText}" Margin="0,8,0,0" TextWrapping="Wrap"
                        Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}" />
             <ProgressBar Style="{DynamicResource ProgressBarStyle}" IsIndeterminate="True" Margin="0,4,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"

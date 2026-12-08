@@ -19,6 +19,7 @@ Common_Cancel	Cancel	Отмена
 Common_Retry	Retry	Повторить
 Common_Browse	Browse…	Обзор…
 Common_Remove	Remove	Удалить
+Common_Undo	Undo	Отменить
 Common_Refresh	Refresh	Обновить
 Common_Close	Close	Закрыть
 Common_Save	Save	Сохранить
@@ -62,6 +63,8 @@ Settings_Runtime	.NET Framework CLR {0}, {1} process	.NET Framework CLR {0}, п�
 Settings_DataPortable	Portable mode: {0}	Портативный режим: {0}
 Settings_DataLocal	Data folder: {0}	Папка данных: {0}
 Settings_OpenData	Open data folder	Открыть папку данных
+Settings_Search	Search settings	Поиск по настройкам
+Settings_SearchEmpty	No settings match the query	Нет настроек, подходящих под запрос
 Settings_OpenLogs	Open logs folder	Открыть папку журналов
 
 Appearance_Skin	Control style	Стиль элементов
@@ -214,7 +217,7 @@ Models_Scanning	Searching: models folder, Hugging Face cache, LM Studio, your fo
 Models_Searching	Searching for models on Hugging Face	Ищем модели на Hugging Face
 Models_LoadingDetails	Loading model details	Загружаем сведения о модели
 Models_ScanDone	Found {0} models, {1} new	Найдено моделей: {0}, новых: {1}
-Models_NoneYet	No models yet. Download the recommended one below, search Hugging Face or add a GGUF file from any disk.	Моделей пока нет. Скачайте рекомендуемую ниже, найдите на Hugging Face или добавьте GGUF-файл с любого диска.
+Models_NoneYet	No models yet. Download the recommended one in the Search tab or add a GGUF file from any disk.	Моделей пока нет. Скачайте рекомендуемую на вкладке «Поиск» или добавьте GGUF-файл с любого диска.
 Models_Use	Use	Использовать
 Models_Missing	File not found — the disk may be disconnected	Файл не найден — возможно, диск отключён
 Models_ConfirmRemove	Remove {0}?\n{1}\n\nYes — delete files from disk\nNo — only remove from the list	Удалить {0}?\n{1}\n\nДа — удалить файлы с диска\nНет — только убрать из списка
@@ -240,6 +243,11 @@ Models_PickDownloadFolder	Folder for downloaded models (can be on another disk)	
 Models_HfToken	Hugging Face token	Токен Hugging Face
 Models_HfTokenHint	Only for gated models. Stored encrypted (DPAPI).	Нужен только для закрытых моделей. Хранится зашифрованным (DPAPI).
 Models_HfTokenSaved	Token saved	Токен сохранён
+Models_TabSearch	Search	Поиск
+Models_Recommended	Recommended	Рекомендуется
+Models_RecommendedGpu	Fits in {0} of video memory with room for context	Помещается в {0} видеопамяти с запасом на контекст
+Models_RecommendedRam	Fits in {0} of free memory with room for context	Помещается в {0} свободной памяти с запасом на контекст
+Models_RecommendedUnknown	Good balance of quality and size; memory size could not be detected	Баланс качества и размера; объём памяти определить не удалось
 Quant_Tier_lossless	lossless	без потерь
 Quant_Tier_high	high quality	высокое качество
 Quant_Tier_balanced	balanced	баланс
@@ -291,6 +299,7 @@ Enum_FitVerdict_DoesNotFit	does not fit — reduce context or pick a smaller qua
 # ---------- Чат (этап 6) ----------
 Chat_Copy	Copy	Копировать
 Chat_Copied	Copied	Скопировано
+Chat_CodeBlock	code	код
 Chat_CopyLatex	Copy LaTeX	Копировать LaTeX
 Chat_Edit	Edit	Изменить
 Chat_Regenerate	Regenerate	Сгенерировать заново
@@ -311,6 +320,15 @@ Chat_InspectorHint	Other sampling parameters come from the launch profile (Engin
 Chat_ModelPicker	Model: local GGUF or connected API	Модель: локальная GGUF или подключённый API
 Chat_LocalModels	local	локальная
 Chat_Pin	Pin / unpin	Закрепить / открепить
+Chat_Rename	Rename	Переименовать
+Chat_MessageDeleted	Message deleted	Сообщение удалено
+Chat_RenameCurrent	Rename chat	Переименовать чат
+History_Pinned	Pinned	Закреплённые
+History_Today	Today	Сегодня
+History_Yesterday	Yesterday	Вчера
+History_Week	Previous 7 days	Последние 7 дней
+History_Month	Previous 30 days	Последние 30 дней
+History_Earlier	Earlier	Раньше
 Chat_ConfirmDelete	Delete the chat «{0}»?	Удалить чат «{0}»?
 Chat_AttachFilter	Images, text, code, DOCX	Изображения, текст, код, DOCX
 Chat_AttachUnsupported	Unsupported file: {0}	Неподдерживаемый файл: {0}
@@ -320,6 +338,7 @@ Chat_ModelMissing	Model file not found: {0}	Файл модели не найд�
 Chat_NoEngine	llama.cpp is not installed — open «Engine»	llama.cpp не установлен — откройте раздел «Движок»
 Chat_StartingModel	Loading {0}…	Загрузка {0}…
 Chat_ServerFailed	llama-server did not start: {0}	llama-server не запустился: {0}
+Error_NoDetails	the server gave no reason, details are in Logs	сервер не сообщил причину, подробности — в журнале
 Chat_ProviderMissing	The API provider was removed	API-провайдер удалён
 Chat_LiveStats	Generating: {0} tok · {1} tok/s · first token {2}	Генерация: {0} ток · {1} ток/с · первый токен {2}
 Chat_Context	Context {0} / {1}	Контекст {0} / {1}
@@ -398,6 +417,8 @@ Bench_Failed	Benchmark failed: {0}	Замер не удался: {0}
 Bench_NoBenchExe	llama-bench.exe was not found next to the active engine	Рядом с активным движком нет llama-bench.exe
 Bench_Output	Output	Вывод
 Bench_Reports	Reports	Отчёты
+Bench_EmptyTitle	No reports yet	Отчётов пока нет
+Bench_EmptyText	Run llama-bench or chat-bench above: the report is saved here	Запустите llama-bench или chat-bench выше: отчёт сохранится здесь
 Bench_ReportsHint	Check reports to compare them and to export only them	Отметьте отчёты, чтобы сравнить их и экспортировать только их
 Bench_Compare	Comparison	Сравнение
 Bench_Exported	Saved: {0}	Сохранено: {0}
@@ -522,6 +543,8 @@ Enum_ConsentMode_Ask	Ask every time	Спрашивать
 Enum_ConsentMode_Always	Always allow	Разрешено всегда
 Enum_ConsentMode_Disabled	Off	Выключен
 Mcp_Servers	MCP servers	Серверы MCP
+Mcp_EmptyTitle	No MCP servers	Серверов MCP нет
+Mcp_EmptyText	Add a server below, import from Claude Desktop or edit mcp.json	Добавьте сервер ниже, импортируйте из Claude Desktop или отредактируйте mcp.json
 Mcp_None	No servers. Add one below, import from Claude Desktop or edit mcp.json (same «mcpServers» format).	Серверов нет. Добавьте ниже, импортируйте из Claude Desktop или отредактируйте mcp.json (тот же формат «mcpServers»).
 Mcp_Import	Import from Claude Desktop	Импорт из Claude Desktop
 Mcp_ImportTitle	Select claude_desktop_config.json	Выберите claude_desktop_config.json
@@ -550,6 +573,9 @@ Nav_Welcome	Getting started	Начало работы
 Nav_Compare	Compare models	Сравнение моделей
 Compare_Hint	One prompt — two models side by side (local or API). Two local models run one after another.	Один промпт — две модели рядом (локальные или API). Две локальные модели отвечают по очереди.
 Compare_Responding	Generating a response	Модель готовит ответ
+Compare_PromptHint	Ask both models the same question	Задайте обеим моделям один вопрос
+Compare_EmptyTitle	No answers yet	Ответов пока нет
+Compare_EmptyText	Write a question above and send it: the model answers here	Напишите вопрос выше и отправьте: модель ответит здесь
 Tray_Open	Open Offline Chatter	Открыть Offline Chatter
 Tray_QuickAsk	Quick question	Быстрый вопрос
 Tray_Exit	Exit	Выход
@@ -565,6 +591,18 @@ Palette_Go	Go to: {0}	Перейти: {0}
 Palette_Section	section	раздел
 Palette_ToggleTheme	Switch light / dark theme	Переключить светлую / тёмную тему
 Palette_StopServer	Stop llama-server	Остановить llama-server
+Shortcuts_Title	Keyboard shortcuts	Горячие клавиши
+Shortcuts_Palette	Command palette	Палитра команд
+Shortcuts_PaletteTip	Command palette (Ctrl+K): sections, actions and chats by name	Палитра команд (Ctrl+K): разделы, действия и чаты по названию
+Shortcuts_Search	Search chats	Поиск по чатам
+Shortcuts_Send	Send the message	Отправить сообщение
+Shortcuts_NewLine	New line in the message	Новая строка в сообщении
+Shortcuts_EditLast	Edit your last message (in an empty input box)	Изменить последнее своё сообщение (в пустом поле ввода)
+Shortcuts_Stop	Stop the answer	Остановить ответ
+Shortcuts_Paste	Paste text, a picture or files	Вставить текст, картинку или файлы
+Shortcuts_Sidebar	Show or hide the sidebar	Показать или скрыть боковую панель
+Shortcuts_Compact	Compact window	Компактное окно
+Shortcuts_QuickAsk	Quick question from anywhere in Windows	Быстрый вопрос из любого места Windows
 Settings_CloseToTray	Closing the window keeps the app in the notification area	Закрытие окна оставляет приложение в области уведомлений
 Settings_QuickAskHotkey	Quick question from anywhere	Быстрый вопрос из любого места
 Settings_Security	Security	Безопасность
@@ -601,6 +639,9 @@ Welcome_OwnModel	I have a GGUF file…	У меня есть GGUF-файл…
 Welcome_UseApi	Use an online API instead	Подключить онлайн-API
 Welcome_InstallAll	Install everything	Установить всё
 Welcome_Finish	Go to chat	Перейти в чат
+Welcome_TotalSize	Download size: {0}	Будет скачано: {0}
+Welcome_Cancelling	Cancelling…	Отменяю…
+Welcome_Cancelled	Cancelled — you can start again at any time	Отменено — можно начать заново в любой момент
 Welcome_AllDone	All set — click «Go to chat»	Всё готово — нажмите «Перейти в чат»
 Welcome_Partial	Not everything is installed — see the messages above	Установлено не всё — см. сообщения выше.
 Welcome_FirstPrompt	Hi! Briefly tell me what you can do.	Привет! Коротко расскажи, что ты умеешь.
@@ -1309,7 +1350,7 @@ Img_Init	Source picture	Исходная картинка
 Img_Strength	Change strength	Сила изменения
 Img_StrengthHint	0.3 keeps the composition and colors, 0.8 keeps only the general layout	0,3 сохраняет композицию и цвета, 0,8 — только общее расположение
 Img_Size	Size	Размер
-Img_SizeHint	Generators work best near their native size; proportions keep the same number of pixels	Генераторы лучше всего работают около родного размера; пропорции сохраняют число пикселей
+Img_SizeHint	Generators work best near their native size; Auto keeps the model's native number of pixels	Генераторы лучше всего работают около родного размера; «Авто» сохраняет родное для модели число пикселей
 Img_Width	Width	Ширина
 Img_Height	Height	Высота
 Img_Swap	Swap width and height	Поменять ширину и высоту
@@ -1479,8 +1520,6 @@ Img_Transparent	Transparent background (RGBA)	Прозрачный фон (RGBA)
 Img_TransparentHint	The prompt is wrapped in the form recommended by the authors; PNG keeps the alpha channel	Промпт оборачивается в форму, рекомендованную авторами; PNG сохраняет альфа-канал
 Img_SizeFromRef	By the picture	По картинке
 Img_SizeFromRefHint	Proportions of the first reference or the source, size is a multiple of the model step	Пропорции первого референса или исходника, размер кратен шагу модели
-Img_Size2K	2K	2K
-Img_Size2KHint	Four times the area: the native editing size of Qwen-Image 2.1, about 3–4 times slower; VAE tiles turn on by themselves	Площадь вчетверо больше: родной размер правки Qwen-Image 2.1, примерно в 3–4 раза медленнее; плитки VAE включаются сами
 Img_StepCache	Step cache	Кэш шагов
 Img_StepCacheHint	Skips similar steps: faster at 20 steps and more, harms models with 4–8 steps	Пропускает похожие шаги: быстрее при 20 шагах и больше, портит модели на 4–8 шагов
 Img_CacheOff	Off	Выключен
@@ -1578,9 +1617,17 @@ Img_FinalReducedHint	At 2K a model block needs about {0} GB of video memory, {1}
 Img_FinalReducedStatus	2K does not fit in video memory: final in {0} × {1}	2K не помещается в видеопамять: финал в {0} × {1}
 Img_RefsReducedForVram	References reduced to {0} px to fit in video memory	Референсы уменьшены до {0} px, чтобы хватило видеопамяти
 Img_Aspect	Proportions	Пропорции
-Img_Scale	Scale	Масштаб
-Img_Scale1K	1K · fast	1K · быстро
-Img_Scale2K	2K · more detail, slower	2K · детальнее, дольше
 Img_SizeCustom	Custom size	Свой размер
+Img_LongSide	Long side	Длинная сторона
+Img_LongSideHint	Longest side of the result in pixels. Width or height is chosen by the proportions: the first reference, the source or the selected ratio. Leave empty for Auto	Длинная сторона результата в пикселях. Ширина это или высота — решают пропорции: первый референс, исходник или выбранное соотношение. Пустое поле — «Авто»
+Img_LongSideAuto	Auto	Авто
+Img_LongSideAutoNote	model's native size	родной размер модели
+Img_LongSideAligned	rounded to a multiple of {0}	округлено до кратного {0}
+Img_Px	px	px
+Img_OrientLandscape	landscape	альбомная
+Img_OrientPortrait	portrait	книжная
+Img_OrientSquare	square	квадрат
+Img_SizeFromFirstRef	proportions of the first reference {0}	пропорции первого референса {0}
+Img_SizeFromSourceAt	proportions of the source {0}	пропорции исходника {0}
 Img_KeepAspect	Keep proportions	Сохранять пропорции
 Img_KeepAspectHint	Locked: changing the width recalculates the height and back, rounded to the model step	Замок закрыт: при правке ширины пересчитывается высота и наоборот, с округлением до шага модели

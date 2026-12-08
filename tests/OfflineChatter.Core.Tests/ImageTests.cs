@@ -1052,6 +1052,42 @@ public class ImageInputTests
         Assert.Equal(32, ImageInputPolicy.Align(1, 32));
     }
 
+    [Theory]
+    [InlineData(1920, 1080, 1920, 64, 1920, 1088)] // альбомное фото: 1920 — ширина
+    [InlineData(1080, 1920, 1920, 64, 1088, 1920)] // вертикальное: 1920 — высота
+    [InlineData(4000, 3000, 1920, 16, 1920, 1440)]
+    [InlineData(3000, 4000, 1024, 32, 768, 1024)]
+    [InlineData(500, 500, 1536, 64, 1536, 1536)]
+    [InlineData(1920, 1080, 1900, 64, 1920, 1088)] // не кратное — к ближайшему шагу
+    [InlineData(0, 0, 1024, 64, 1024, 1024)]
+    public void Size_For_Long_Side_Follows_Source_Orientation(int sw, int sh, int side, int step, int ew, int eh) =>
+        Assert.Equal((ew, eh), ImageInputPolicy.SizeForLongSide(sw, sh, side, step));
+
+    [Theory]
+    [InlineData("1920", true, 1920)]
+    [InlineData(" 1 920 ", true, 1920)]
+    [InlineData("1920px", true, 1920)]
+    [InlineData("19", true, 19)]
+    [InlineData("", false, 0)]
+    [InlineData("abc", false, 0)]
+    [InlineData("-5", false, 0)]
+    [InlineData("1920x1080", true, 1920)]
+    [InlineData("99999999", false, 0)]
+    public void Parse_Long_Side(string text, bool ok, int expected)
+    {
+        Assert.Equal(ok, ImageInputPolicy.TryParseLongSide(text, out var v));
+        if (ok) Assert.Equal(expected, v);
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, "16:9")]
+    [InlineData(1080, 1920, "9:16")]
+    [InlineData(1024, 1024, "1:1")]
+    [InlineData(4000, 3000, "4:3")]
+    [InlineData(1000, 563, "1.78:1")]
+    [InlineData(563, 1000, "1:1.78")]
+    public void Ratio_Text(int w, int h, string expected) => Assert.Equal(expected, ImageInputPolicy.RatioText(w, h));
+
     [Fact]
     public void Linked_Side_Keeps_Ratio_And_Model_Step()
     {

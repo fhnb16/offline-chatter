@@ -40,12 +40,14 @@ public sealed partial class ImagesViewModel
         OnPropertyChanged(nameof(HasRefImages));
         OnPropertyChanged(nameof(PromptTagsText));
         ApplySizeFromSource();
+        SyncAspect();
+        UpdateSizeSummary();
         UpdateRefInfo();
         GenerateCommand.NotifyCanExecuteChanged();
         Final2KCommand.NotifyCanExecuteChanged();
     }
 
-    private int RefLimit() => ImageInputPolicy.RefMaxSide(RefImages.Count, nativeSize: Is2K || Math.Max(Width, Height) >= 1536);
+    private int RefLimit() => ImageInputPolicy.RefMaxSide(RefImages.Count, nativeSize: Math.Max(Width, Height) >= 1536);
 
     private int InputMultiple() => Preset is { SizeMultiple: >= 32 } p ? p.SizeMultiple : 1;
 
@@ -145,6 +147,8 @@ public sealed partial class ImagesViewModel
     {
         MaskPng = null;
         ApplySizeFromSource();
+        SyncAspect();
+        UpdateSizeSummary();
     }
 
     [RelayCommand]

@@ -27,17 +27,19 @@ public sealed class AppServices : IDisposable
 
         Roots = new TrustedRoots(paths.Certs);
         Http = new HttpService(settings.Current.Network, Roots, Version);
-        Downloads = new DownloadManager(Http, settings.Current.Network);
+        Downloads = new DownloadManager(Http, settings.Current.Network, System.IO.Path.Combine(paths.Cache, "downloads.json"));
         Releases = new GitHubReleases(Http);
         Engine = new EngineManager(paths, settings.Current.Engine, settings.Save);
         EngineInstaller = new EngineInstaller(paths, Downloads, Releases);
         Hf = new HfClient(Http, () => Secrets.UnprotectOrEmpty(settings.Current.Models.HfTokenProtected));
+        Downloads.AuthHeaderProvider = Hf.AuthHeaders; // токен не пишется в очередь загрузок на диске
         Models = new ModelRegistry(paths.ModelsFile);
+        Downloads.RestoredGroupCompleted += OnRestoredModelGroupCompleted;
         Profiles = new ProfileStore(paths.Profiles);
         Chats = new ChatStore(paths.Chats);
         Providers = new ProviderStore(paths.ProvidersFile);
         ChatGpt = new ChatGptAuth(Http, SaveChatGptSessionAsync);
-        Tools = new Core.Tools.ToolRegistry(settings.Current.Tools, Http);
+        Tools = new Core.Tools.ToolRegistry(settings.Current.Tools, Http, change => settings.Update(s => change(s.Tools), save: false));
         Mcp = new Core.Mcp.McpConfigStore(paths.McpFile);
         if (Mcp.SeedBuiltin(settings.Current.Tools)) settings.Save();
         Prompts = new PromptPresetStore(paths.PromptsFile);
@@ -59,6 +61,38 @@ public sealed class AppServices : IDisposable
         ImageLog = new JsonlLogger(paths.Logs, "image-engine", log.MaxFileSizeMb * 1024L * 1024L, log.MaxFiles, LogLevel.Info);
         ImageServer.OutputLine += (_, line) => ImageLog.Write(LogLevel.Info, "sd-server", line);
         ImageServer.StateChanged += (_, _) => UpdateImageProxy();
+    }
+
+    /// <summary>
+    /// Модель, докачанная после перезапуска: код, который ждал загрузку, уже не существует, поэтому регистрируем её здесь
+    /// (то же, что ModelsViewModel.DownloadAsync). Вызывается из фонового потока.
+    /// </summary>
+    private void OnRestoredModelGroupCompleted(object? sender, RestoredGroupCompletedEventArgs e)
+    {
+        const string prefix = "model:";
+        if (!e.Group.StartsWith(prefix, StringComparison.Ordinal)) return;
+        var repo = e.Group.Substring(prefix.Length);
+        try
+        {
+            static string Name(string p) => System.IO.Path.GetFileName(p);
+            static bool IsMmproj(string p) => Name(p).IndexOf("mmproj", StringComparison.OrdinalIgnoreCase) >= 0;
+            var ggufs = e.CompletedPaths.Where(p => p.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)).ToList();
+            var weights = ggufs.Where(p => !IsMmproj(p)).ToList();
+            var primary = weights.FirstOrDefault(p => Name(p).IndexOf("-00001-of-", StringComparison.OrdinalIgnoreCase) >= 0)
+                          ?? weights.OrderBy(Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+            if (primary == null) return;
+
+            var model = ModelRegistry.Describe(primary, ModelSource.HuggingFace, repo);
+            model.MmprojPath = ggufs.FirstOrDefault(IsMmproj);
+            model = Models.AddOrUpdate(model);
+            if (Settings.Current.Models.ActiveModelId == null || Models.Find(Settings.Current.Models.ActiveModelId) == null)
+                Settings.Update(s => s.Models.ActiveModelId = model.Id);
+            Log.Info("Download", "Registered resumed model " + repo, new { primary });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Download", "Cannot register resumed model " + repo, ex);
+        }
     }
 
     // =====================================================================
@@ -191,19 +225,20 @@ public sealed class AppServices : IDisposable
             {
                 if (!forGeneration || !NeedsImageMemoryRelease()) return true;
                 Log.Info("Images", "Releasing sd-server memory before generation");
-                if (!StopImageServer()) return false;
+                if (!await StopImageServerCoreAsync().ConfigureAwait(false)) return false;
             }
 
             var s = Settings.Current;
             if (s.Images.ShareVram && !s.Engine.ExposeApi && Engine.Server.State != ServerState.Stopped)
             {
                 Log.Info("Images", "Stopping llama-server to free video memory");
-                Engine.Server.Stop();
+                // Без _startGate: EnsureServerAsync держит его и ждёт _imageGate — иначе взаимная блокировка
+                await Engine.Server.StopAsync().ConfigureAwait(false);
             }
             await ImageServer.StartAsync(engine, model, options, flags, startup.Token).ConfigureAwait(false);
             var ok = ImageServer.State == ServerState.Ready;
             _imageSignature = ok ? signature : null;
-            ImageServerError = ok ? null : ImageServer.LastError ?? "?";
+            ImageServerError = ok ? null : ImageServer.LastError ?? Localization.L.Get("Error_NoDetails");
             return ok;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && startup.IsCancellationRequested)
@@ -283,7 +318,7 @@ public sealed class AppServices : IDisposable
             if (!ImageServer.IsRunning || (!cancelled && failure == ImageFailureKind.Unknown && !NeedsImageMemoryRelease())) return false;
 
             Log.Info("Images", "Releasing sd-server memory after generation", new { failure, cancelled });
-            return StopImageServer();
+            return await StopImageServerCoreAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -298,7 +333,7 @@ public sealed class AppServices : IDisposable
         try
         {
             if (onlyIfIdle && (Settings.Current.Images.ExposeApi || ImageBusy)) return true;
-            return StopImageServer();
+            return await StopImageServerCoreAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -311,10 +346,10 @@ public sealed class AppServices : IDisposable
         lock (_imageStartupLock) _imageStartup?.Cancel();
     }
 
-    private bool StopImageServer()
+    private async Task<bool> StopImageServerCoreAsync()
     {
         _imageSignature = null;
-        var stopped = ImageServer.Stop();
+        var stopped = await ImageServer.StopAsync().ConfigureAwait(false);
         ImageServerError = stopped ? null : ImageServer.LastError;
         return stopped;
     }
@@ -351,7 +386,7 @@ public sealed class AppServices : IDisposable
             UpdateImageProxy();
             return ImageProxyError;
         }
-        return ImageServerError ?? "?";
+        return ImageServerError ?? Localization.L.Get("Error_NoDetails");
     }
 
     private AuthProxy? _imageProxy;
@@ -371,8 +406,8 @@ public sealed class AppServices : IDisposable
             if (settings.Port is < 1 or > 65535) return Localization.L.Get("Api_RelayBadPort");
             if (string.IsNullOrEmpty(Secrets.UnprotectOrEmpty(settings.KeyProtected)))
             {
-                settings.KeyProtected = Secrets.Protect(EngineProcess.NewKey());
-                Settings.Save();
+                var key = Secrets.Protect(EngineProcess.NewKey());
+                Settings.Update(s => s.ProviderRelay.KeyProtected = key);
             }
             var relay = new ProviderRelay(settings.Port, () => Secrets.UnprotectOrEmpty(Settings.Current.ProviderRelay.KeyProtected), Http, ChatGpt, provider);
             var error = relay.Start();
@@ -531,7 +566,7 @@ public sealed class AppServices : IDisposable
         var model = ActiveModel;
         if (model == null) return Localization.L.Get("Chat_NoModel");
         if (Engine.Registry.Active == null) return Localization.L.Get("Chat_NoEngine");
-        return await EnsureServerAsync(model, ct).ConfigureAwait(false) ? null : ServerErrorText ?? "?";
+        return await EnsureServerAsync(model, ct).ConfigureAwait(false) ? null : ServerErrorOrHint;
     }
 
     private System.Threading.Tasks.Task<OfflineChatter.Core.Diagnostics.SysmemFallbackInfo?>? _sysmemFallback;
@@ -553,6 +588,17 @@ public sealed class AppServices : IDisposable
             });
         return _sysmemFallback;
     }
+
+    /// <summary>
+    /// Слот llama-server для запроса чата (<paramref name="side"/>=false) или служебного (название): null — сервер
+    /// запущен без служебного слота и выбирает сам.
+    /// </summary>
+    public int? LocalSlot(bool side) => Engine.Server.Options?.SideSlotActive == true
+        ? side ? ServerLaunchOptions.SideSlot : ServerLaunchOptions.ChatSlot
+        : null;
+
+    /// <summary>Ошибка запуска для показа: без текста от сервера — подсказка, где искать причину (вместо «?»).</summary>
+    public string ServerErrorOrHint => ServerErrorText ?? Localization.L.Get("Error_NoDetails");
 
     /// <summary>Ошибка последнего запуска llama-server; известные причины — своим текстом на языке интерфейса.</summary>
     public string? ServerErrorText
@@ -619,7 +665,7 @@ public sealed class AppServices : IDisposable
         if (!(Engine.Server.State == ServerState.Ready && Engine.Server.Options?.ModelPath == model.Path))
             status?.Invoke(Localization.L.F("Chat_StartingModel", model.DisplayName));
         if (!await EnsureServerAsync(model, ct).ConfigureAwait(false))
-            return (null, null, Localization.L.F("Chat_ServerFailed", ServerErrorText ?? "?"));
+            return (null, null, Localization.L.F("Chat_ServerFailed", ServerErrorOrHint));
         return (ChatClient.ForLocal(LocalHttp, Engine.Server.BaseUrl + "/v1", Engine.Server.ApiKey, "llama.cpp"), Engine.Server.Options?.Alias, null);
     }
     private string? _runningSignature;
@@ -668,6 +714,25 @@ public sealed class AppServices : IDisposable
             await Engine.StartAsync(resolved.Options, ct).ConfigureAwait(false);
             _runningSignature = Engine.Server.State == ServerState.Ready ? signature : null;
             return Engine.Server.State == ServerState.Ready;
+        }
+        finally
+        {
+            _startGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Остановить llama-server, не блокируя UI. Сначала прерывает идущий запуск (иначе он держит _startGate
+    /// до 10 минут загрузки), затем под тем же замком, что и <see cref="EnsureServerAsync"/>, добивается Stopped.
+    /// </summary>
+    public async System.Threading.Tasks.Task StopServerAsync()
+    {
+        await Engine.Server.StopAsync().ConfigureAwait(false);
+        await _startGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            _runningSignature = null;
+            await Engine.Server.StopAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -763,11 +828,15 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        // MCP-серверы получают свой срок на выход параллельно друг с другом и с остановкой движков, а не по очереди
+        var mcpStop = Task.Run(() => Core.Mcp.McpClient.DisposeAll(Tools.Clients.Values.ToArray(), TimeSpan.FromSeconds(3)));
         _forwarder?.Dispose();
         _imageProxy?.Dispose();
         CancelImageStartup();
         ImageServer.Dispose();
+        Downloads.Flush();
         lock (_relayLock) _providerRelay?.Dispose();
+        mcpStop.Wait(TimeSpan.FromSeconds(4));
         Tools.Dispose();
         Engine.Dispose();
         Http.Dispose();

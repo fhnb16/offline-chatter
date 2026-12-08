@@ -107,6 +107,58 @@ public static class ImageInputPolicy
         return (Align(w, multiple), Align(h, multiple));
     }
 
+    /// <summary>Наименьшая и наибольшая длинная сторона, которую принимает поле «Длинная сторона».</summary>
+    public const int MinLongSide = 256;
+    public const int MaxLongSide = 4096;
+
+    /// <summary>Готовые значения длинной стороны (кнопки рядом с полем ввода).</summary>
+    public static IReadOnlyList<int> LongSidePresets { get; } = new[] { 1024, 1280, 1536, 1920, 2048 };
+
+    /// <summary>
+    /// Размер холста по пропорциям <paramref name="ratioW"/>:<paramref name="ratioH"/> (картинка или готовая пропорция):
+    /// длинная сторона — <paramref name="longSide"/>, короткая — по пропорциям; обе кратны шагу модели.
+    /// Ориентация (альбомная, книжная) берётся из пропорций, поэтому 1920 у вертикального фото — это высота.
+    /// </summary>
+    public static (int width, int height) SizeForLongSide(int ratioW, int ratioH, int longSide, int multiple)
+    {
+        var longest = Align(Math.Max(1, longSide), multiple);
+        if (ratioW <= 0 || ratioH <= 0) return (longest, longest);
+        var shortest = Align(longest * (double)Math.Min(ratioW, ratioH) / Math.Max(ratioW, ratioH), multiple);
+        return ratioW >= ratioH ? (longest, shortest) : (shortest, longest);
+    }
+
+    /// <summary>
+    /// Разобрать ввод длинной стороны: «1920», « 1 920 », «1920px». Пусто или не число — false.
+    /// Значение не ограничивается: недописанное «19» показывается как есть, применяет его вызывающий код.
+    /// </summary>
+    public static bool TryParseLongSide(string? text, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var digits = new StringBuilder();
+        foreach (var c in text!)
+        {
+            if (char.IsDigit(c)) digits.Append(c);
+            else if (char.IsWhiteSpace(c) || c == ' ' || c == ' ') continue;
+            else if (digits.Length > 0 && char.IsLetter(c)) break; // «1920px»
+            else return false;
+        }
+        return digits.Length is > 0 and <= 6 && int.TryParse(digits.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
+    }
+
+    /// <summary>Пропорции для подписи: «16:9», «3:2»; если после сокращения числа большие — «1.78:1».</summary>
+    public static string RatioText(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return string.Empty;
+        int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+        var g = Gcd(width, height);
+        int w = width / g, h = height / g;
+        if (w <= 21 && h <= 21) return $"{w}:{h}";
+        return width >= height
+            ? ((double)width / height).ToString("0.##", CultureInfo.InvariantCulture) + ":1"
+            : "1:" + ((double)height / width).ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Нужны ли плитки VAE: выход или любой вход больше порога.</summary>
     public static bool NeedsVaeTiling(int width, int height, IEnumerable<(int width, int height)> inputs, int threshold = TilingThreshold) =>
         width > threshold || height > threshold || inputs.Any(i => i.width > threshold || i.height > threshold);

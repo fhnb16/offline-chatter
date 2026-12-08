@@ -20,10 +20,17 @@ public static class MathView
 {
     private static readonly ConcurrentDictionary<string, Geometry?> Cache = new();
 
+    /// <summary>
+    /// Предел кэша. При стриминге в кэш попадает каждая недописанная версия формулы — без предела он растёт весь сеанс.
+    /// Сброс целиком дешевле LRU: перерисовка формул заметна только на экране, а он перерисует свои заново.
+    /// </summary>
+    private const int CacheLimit = 300;
+
     public static FrameworkElement Create(string latex, bool display, double fontSize)
     {
         var scale = display ? fontSize * 1.25 : fontSize * 1.1;
         var key = (display ? "D|" : "T|") + scale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "|" + latex;
+        if (Cache.Count > CacheLimit && !Cache.ContainsKey(key)) Cache.Clear();
         var geometry = Cache.GetOrAdd(key, _ => Render(latex, display, scale));
         if (geometry == null) return Fallback(latex, display);
 

@@ -8,7 +8,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OfflineChatter.Core.Chat;
-using OfflineChatter.Core.Net;
+using OfflineChatter.Core.Diagnostics;
 using OfflineChatter.Core.Text;
 using OfflineChatter.Localization;
 
@@ -50,6 +50,9 @@ public sealed partial class CompareViewModel : PageViewModel
 
     [ObservableProperty] private string? _status;
 
+    /// <summary>Хотя бы один запуск уже был: до этого колонки показывают пустое состояние.</summary>
+    [ObservableProperty] private bool _hasCompared;
+
     public override void OnNavigatedTo()
     {
         Left.Model ??= _main.Chat.SelectedModel ?? (Models.Count > 0 ? Models[0] : null);
@@ -63,6 +66,7 @@ public sealed partial class CompareViewModel : PageViewModel
     {
         if (string.IsNullOrWhiteSpace(Prompt) || Left.Model == null || Right.Model == null) return;
         IsRunning = true;
+        HasCompared = true;
         _cts = new CancellationTokenSource();
         try
         {
@@ -121,9 +125,13 @@ public sealed partial class CompareViewModel : PageViewModel
                 Units.FormatDuration(TimeSpan.FromMilliseconds(s.TotalMs)),
             }.Where(x => x != null));
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or System.IO.IOException or InvalidOperationException)
+        catch (OperationCanceledException)
         {
-            side.Stats = ex is HttpStatusException hs ? $"HTTP {(int)hs.Status}: {hs.Body}" : ex.GetBaseException().Message;
+            throw; // отмену обрабатывает RunAsync
+        }
+        catch (Exception ex) when (ExpectedErrors.IsRemote(ex))
+        {
+            if (!ct.IsCancellationRequested) side.Stats = ExpectedErrors.Describe(ex);
         }
         finally
         {

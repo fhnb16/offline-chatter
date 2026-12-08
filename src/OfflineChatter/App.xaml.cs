@@ -188,7 +188,8 @@ public partial class App : Application
         };
         _single.ArgumentsReceived += args => Dispatcher.BeginInvoke(new Action(() => HandleArgs(args, fromOtherInstance: true)));
 
-        UpdateJumpList();
+        // Последние чаты в Jump List — после того как история прочитана в фоне
+        _mainVm.Chat.ChatsLoaded.ContinueWith(_ => UpdateJumpList(), System.Threading.CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
         var rendered = false;
         window.ContentRendered += (_, _) =>
         {
@@ -218,6 +219,13 @@ public partial class App : Application
         if (Has("--quick"))
         {
             ShowQuickAsk();
+            return;
+        }
+        // --chat ищет чат в истории, --new/--prompt не должны опередить её загрузку
+        if (!_mainVm.Chat.ChatsLoaded.IsCompleted)
+        {
+            _mainVm.Chat.ChatsLoaded.ContinueWith(_ => HandleArgs(args, fromOtherInstance), System.Threading.CancellationToken.None,
+                TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
             return;
         }
         if (fromOtherInstance) ShowMainWindow();

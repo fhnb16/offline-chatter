@@ -159,7 +159,9 @@ public sealed class MarkdownView : RichTextBox
             _stableLength = 0;
         }
 
-        var boundary = MarkdownText.StableBoundary(text);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        // _stableLength — прошлая граница (или 0): просматриваем только дописанное
+        var boundary = MarkdownText.StableBoundary(text, _stableLength);
         foreach (var b in _tail) Document.Blocks.Remove(b);
         _tail.Clear();
 
@@ -178,6 +180,10 @@ public sealed class MarkdownView : RichTextBox
             }
         }
         _rendered = text;
+        // Незакрытый хвост (длинный блок кода, таблица) перерисовывается целиком: если это дорого, рисуем реже,
+        // чтобы отрисовка занимала не больше трети времени и не отнимала UI-поток у ввода и прокрутки
+        var cost = watch.Elapsed.TotalMilliseconds;
+        _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(33, Math.Min(250, cost * 3)));
     }
 }
 

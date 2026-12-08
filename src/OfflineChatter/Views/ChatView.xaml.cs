@@ -15,18 +15,23 @@ public partial class ChatView : UserControl
     private ChatPageViewModel? _vm;
     private bool _stickToBottom = true;
 
+    /// <summary>Прокрутка ленты — часть шаблона виртуализирующего списка сообщений.</summary>
+    private readonly ScrollViewer _messagesScroll;
+
     public ChatView()
     {
         InitializeComponent();
+        MessagesList.ApplyTemplate();
+        _messagesScroll = (ScrollViewer)MessagesList.Template.FindName("MessagesScroll", MessagesList);
         DataContextChanged += OnDataContextChanged;
         Loaded += (_, _) => InputBox.Focus();
         SizeChanged += OnSizeChanged;
         CustomizePopup.Closed += (_, _) => _customizeClosedAt = DateTime.UtcNow;
-        MessagesScroll.ScrollChanged += (_, e) =>
+        _messagesScroll.ScrollChanged += (_, e) =>
         {
             // Пользователь прокрутил вверх — не дёргаем ленту; вернулся вниз — снова следуем за ответом
-            if (e.ExtentHeightChange == 0) _stickToBottom = MessagesScroll.VerticalOffset >= MessagesScroll.ScrollableHeight - 30;
-            else if (_stickToBottom) MessagesScroll.ScrollToEnd();
+            if (e.ExtentHeightChange == 0) _stickToBottom = _messagesScroll.VerticalOffset >= _messagesScroll.ScrollableHeight - 30;
+            else if (_stickToBottom) _messagesScroll.ScrollToEnd();
         };
     }
 
@@ -71,7 +76,7 @@ public partial class ChatView : UserControl
     }
 
     private void ScrollToEndLater() =>
-        Dispatcher.BeginInvoke(new Action(() => MessagesScroll.ScrollToEnd()), DispatcherPriority.Background);
+        Dispatcher.BeginInvoke(new Action(() => _messagesScroll.ScrollToEnd()), DispatcherPriority.Background);
 
     /// <summary>Ctrl+V с изображением или файлами — во вложения.</summary>
     private void OnInputPreviewKeyDown(object sender, KeyEventArgs e)

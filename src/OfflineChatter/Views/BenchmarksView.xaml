@@ -113,19 +113,23 @@
                     <Button Content="Markdown" Command="{Binding ExportCommand}" CommandParameter="md" Margin="4,0,0,0" />
                     <Button Content="CSV" Command="{Binding ExportCommand}" CommandParameter="csv" Margin="4,0,0,0" />
                     <Button Content="JSON" Command="{Binding ExportCommand}" CommandParameter="json" Margin="4,0,0,0" />
-                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenFolderCommand}" Margin="4,0,0,0" ToolTip="{l:Loc Settings_OpenData}">
+                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenFolderCommand}" Margin="4,0,0,0" ToolTip="{l:Loc Settings_OpenData}" AutomationProperties.Name="{l:Loc Settings_OpenData}">
                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                     </Button>
                 </WrapPanel>
                 <TextBlock Text="{l:Loc Bench_Reports}" Style="{StaticResource SubtitleText}" VerticalAlignment="Center" />
             </DockPanel>
-            <TextBlock Text="{l:Loc Bench_ReportsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
+            <TextBlock Text="{l:Loc Bench_ReportsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,6" Visibility="{DynamicResource UiHintVisibility}" />
+            <!-- Замеров ещё не было: спокойная подсказка вместо пустого списка -->
+            <Border Style="{StaticResource Card}" Visibility="{Binding HasReports, Converter={StaticResource InverseBoolToVisibility}}">
+                <c:EmptyState Icon="{StaticResource IconGauge}" Title="{l:Loc Bench_EmptyTitle}" Text="{l:Loc Bench_EmptyText}" />
+            </Border>
             <ItemsControl ItemsSource="{Binding Reports}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ReportItem}">
                         <Border Style="{StaticResource SettingCard}" Padding="12,8">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}"
+                                <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                         Command="{Binding DataContext.DeleteReportCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                 </Button>
@@ -141,9 +145,10 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Сравнение -->
-            <TextBlock Text="{l:Loc Bench_Compare}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
-            <Border Style="{StaticResource Card}">
+            <!-- Сравнение: появляется вместе с первым отчётом -->
+            <TextBlock Text="{l:Loc Bench_Compare}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8"
+                       Visibility="{Binding HasReports, Converter={StaticResource BoolToVisibility}}" />
+            <Border Style="{StaticResource Card}" Visibility="{Binding HasReports, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding CompareHeaders}">
                         <ItemsControl.ItemTemplate>

@@ -146,6 +146,41 @@ public class ServerLogFactsTests
     }
 
     [Fact]
+    public void Side_Slot_Uses_Two_Slots_On_Unified_Cache_Only_When_Supported()
+    {
+        var modern = FlagCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "llama-server-help-b12176.txt")));
+        var o = new ServerLaunchOptions { ModelPath = "m.gguf", Parallel = 1 };
+        var args = o.BuildArgs("127.0.0.1", 8080, null, modern);
+        Assert.True(o.SideSlotActive);
+        Assert.Equal("2", args[args.IndexOf("--parallel") + 1]);
+        Assert.Contains("--kv-unified", args);
+
+        // Старая сборка без общего кэша: два слота поделили бы контекст пополам — остаётся один
+        var old = FlagCatalog.Parse("--model FNAME  m\n--host H   h\n--port P   p\n-np, --parallel N   slots\n");
+        args = o.BuildArgs("127.0.0.1", 8080, null, old);
+        Assert.False(o.SideSlotActive);
+        Assert.Equal("1", args[args.IndexOf("--parallel") + 1]);
+
+        // Несколько слотов в профиле или ручные аргументы — как задал пользователь
+        o.Parallel = 4;
+        args = o.BuildArgs("127.0.0.1", 8080, null, modern);
+        Assert.False(o.SideSlotActive);
+        Assert.Equal("4", args[args.IndexOf("--parallel") + 1]);
+        Assert.DoesNotContain("--kv-unified", args);
+
+        o.Parallel = 1;
+        o.ExtraArgs = "--no-kv-unified";
+        o.BuildArgs("127.0.0.1", 8080, null, modern);
+        Assert.False(o.SideSlotActive);
+
+        o.ExtraArgs = null;
+        o.ReserveSideSlot = false;
+        o.BuildArgs("127.0.0.1", 8080, null, modern);
+        Assert.False(o.SideSlotActive);
+        Assert.DoesNotContain("--kv-unified", new ServerLaunchOptions().BuildArgs("127.0.0.1", 8080, null, null));
+    }
+
+    [Fact]
     public void Strict_Gpu_Disables_Fit_And_Requires_Full_Offload()
     {
         var resolved = Resolve(new LaunchProfile { GpuLayers = -1, StrictGpu = true, ContextSize = 4096 });

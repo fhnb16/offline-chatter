@@ -170,7 +170,7 @@
                             <!-- Модель и состояние генератора -->
                             <TextBlock Text="{l:Loc Img_Model}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="6,0,0,0" Command="{Binding OpenModelsCommand}" ToolTip="{l:Loc Img_GetModel}">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="6,0,0,0" Command="{Binding OpenModelsCommand}" ToolTip="{l:Loc Img_GetModel}" AutomationProperties.Name="{l:Loc Img_GetModel}">
                                     <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
                                 </Button>
                                 <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}">
@@ -274,12 +274,12 @@
                                                         <TextBlock Text="{Binding IndexText}" Style="{StaticResource StatText}" />
                                                     </Button>
                                                     <Button Style="{StaticResource IconButton}" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2"
-                                                            Background="{DynamicResource CardBackgroundBrush}" ToolTip="{l:Loc Common_Remove}"
+                                                            Background="{DynamicResource CardBackgroundBrush}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                                             Command="{Binding DataContext.RemoveRefCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                         <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" />
                                                     </Button>
                                                     <Button Style="{StaticResource IconButton}" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="2"
-                                                            Background="{DynamicResource CardBackgroundBrush}" ToolTip="{l:Loc Img_MakeFirst}"
+                                                            Background="{DynamicResource CardBackgroundBrush}" ToolTip="{l:Loc Img_MakeFirst}" AutomationProperties.Name="{l:Loc Img_MakeFirst}"
                                                             Command="{Binding DataContext.MakeFirstRefCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                         <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                                     </Button>
@@ -376,10 +376,8 @@
                             </StackPanel>
 
                             <!-- Размер -->
-                            <TextBlock Style="{StaticResource FieldLabel}">
-                                <Run Text="{l:Loc Img_Size}" /><Run Text="{Binding SizeText, Mode=OneWay, StringFormat=' {0}'}" Foreground="{DynamicResource TextPrimaryBrush}" />
-                            </TextBlock>
-                            <!-- Два списка вместо ряда кнопок: пропорции (с «по картинке» и своим размером) и масштаб -->
+                            <TextBlock Text="{l:Loc Img_Size}" Style="{StaticResource FieldLabel}" />
+                            <!-- Пропорции (с «по картинке» и своим размером) и длинная сторона: пересчёт на каждый символ -->
                             <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2" Spacing="8">
                                 <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding SelectedAspect}" Margin="0,0,0,4"
                                           ToolTip="{l:Loc Img_SizeFromRefHint}" AutomationProperties.Name="{l:Loc Img_Aspect}">
@@ -393,9 +391,36 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <ComboBox ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScale}" DisplayMemberPath="Title" Margin="0,0,0,4"
-                                          ToolTip="{l:Loc Img_Size2KHint}" AutomationProperties.Name="{l:Loc Img_Scale}" />
+                                <Grid Margin="0,0,0,4" Visibility="{Binding ShowLongSide, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBox x:Name="LongSideBox" Text="{Binding LongSideText, UpdateSourceTrigger=PropertyChanged}"
+                                             FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_LongSideHint}"
+                                             AutomationProperties.Name="{l:Loc Img_LongSide}">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding CommitLongSideCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <!-- Пустое поле — «Авто»; иначе единица измерения -->
+                                    <TextBlock Text="{Binding LongSideSuffix}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               IsHitTestVisible="False" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="{DynamicResource CaptionFontSize}" />
+                                </Grid>
                             </c:ResponsiveGrid>
+                            <!-- Готовые значения длинной стороны: один щелчок — и размер пересчитан -->
+                            <ItemsControl ItemsSource="{Binding LongSideOptions}" Focusable="False" Margin="0,0,0,4"
+                                          Visibility="{Binding ShowLongSide, Converter={StaticResource BoolToVisibility}}"
+                                          AutomationProperties.Name="{l:Loc Img_LongSide}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:LongSideOption}">
+                                        <Button Style="{StaticResource ChipButton}" Content="{Binding Label}" Margin="0,0,4,4" CommandParameter="{Binding}"
+                                                Command="{Binding DataContext.PickLongSideCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                AutomationProperties.Name="{Binding Label}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <Grid Margin="0,4,0,0" Visibility="{Binding IsCustomSize, Converter={StaticResource BoolToVisibility}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -424,10 +449,21 @@
                                 </ToggleButton>
                                 <TextBox Grid.Column="2" Text="{Binding EditHeight}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_Height}"
                                          AutomationProperties.Name="{l:Loc Img_Height}" />
-                                <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}">
+                                <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}" AutomationProperties.Name="{l:Loc Img_Swap}">
                                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                 </Button>
                             </Grid>
+                            <!-- Итог: рамка с пропорциями результата, размер и откуда он взят — меняется сразу при вводе -->
+                            <DockPanel Margin="0,4,0,0">
+                                <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Top" Margin="0,0,8,0">
+                                    <Border Width="{Binding SizePreviewWidth}" Height="{Binding SizePreviewHeight}" BorderThickness="1.5"
+                                            BorderBrush="{DynamicResource TextSecondaryBrush}" Background="{DynamicResource SubtleHoverBrush}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                                </Grid>
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding SizeText}" Style="{StaticResource StatText}" FontSize="{DynamicResource CaptionFontSize}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding SizeSummary}" Style="{StaticResource FieldHint}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
                             <TextBlock Text="{l:Loc Img_SizeHint}" Style="{StaticResource FieldHint}" />
 
                             <!-- Видеопамять: оценка до запуска; при нехватке — что поместится и кнопка уменьшения -->
@@ -482,7 +518,7 @@
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_Seed}" Style="{StaticResource FieldLabel}" />
                                             <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding RandomSeedCommand}" ToolTip="{l:Loc Img_RandomSeed}">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding RandomSeedCommand}" ToolTip="{l:Loc Img_RandomSeed}" AutomationProperties.Name="{l:Loc Img_RandomSeed}">
                                                     <Path Data="{StaticResource IconRetry}" Style="{StaticResource IconPath}" />
                                                 </Button>
                                                 <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_SeedHint}" />
@@ -615,19 +651,19 @@
                                        Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}" />
                             <StackPanel Visibility="{Binding ShowResultTools, Converter={StaticResource BoolToVisibility}}">
                                 <WrapPanel Margin="0,8,0,0">
-                                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_Open}">
+                                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_Open}" AutomationProperties.Name="{l:Loc Img_Open}">
                                         <Path Data="{StaticResource IconEye}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{StaticResource IconButton}" Command="{Binding CopyImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_Copy}">
+                                    <Button Style="{StaticResource IconButton}" Command="{Binding CopyImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_Copy}" AutomationProperties.Name="{l:Loc Img_Copy}">
                                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{StaticResource IconButton}" Command="{Binding SaveImageAsCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_SaveAs}">
+                                    <Button Style="{StaticResource IconButton}" Command="{Binding SaveImageAsCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_SaveAs}" AutomationProperties.Name="{l:Loc Img_SaveAs}">
                                         <Path Data="{StaticResource IconExport}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{StaticResource IconButton}" Command="{Binding ShowInFolderCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_ShowInFolder}">
+                                    <Button Style="{StaticResource IconButton}" Command="{Binding ShowInFolderCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_ShowInFolder}" AutomationProperties.Name="{l:Loc Img_ShowInFolder}">
                                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{StaticResource IconButton}" Command="{Binding DeleteImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Common_Remove}">
+                                    <Button Style="{StaticResource IconButton}" Command="{Binding DeleteImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}">
                                         <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                     </Button>
                                     <CheckBox IsChecked="{Binding IsComparing}" Content="{l:Loc Img_Compare}" Margin="12,0,0,0" VerticalAlignment="Center"

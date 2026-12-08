@@ -45,7 +45,7 @@
                         </ItemsControl>
 
                         <!-- Рассуждения -->
-                        <Expander x:Name="Think" Header="{Binding ReasoningHeader}" Margin="0,0,0,6"
+                        <Expander x:Name="Think" Header="{Binding ReasoningHeader}" Margin="0,0,0,6" IsExpanded="{Binding IsReasoningExpanded, Mode=TwoWay}"
                                   Visibility="{Binding HasReasoning, Converter={StaticResource BoolToVisibility}}">
                             <TextBox Text="{Binding Reasoning, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{DynamicResource ChatFontFamily}" FontSize="{DynamicResource ChatSmallFontSize}"
                                      Foreground="{DynamicResource TextSecondaryBrush}" Background="Transparent" BorderThickness="0" MinHeight="0" Padding="0"
@@ -77,7 +77,7 @@
                                 <DataTemplate DataType="{x:Type vm:ToolCallView}">
                                     <Border Margin="0,2" CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource CardBorderBrush}" Background="{DynamicResource CodeBackgroundBrush}" Padding="8,4">
                                         <StackPanel>
-                                            <Expander>
+                                            <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                                                 <Expander.Header>
                                                     <StackPanel Orientation="Horizontal">
                                                         <Path Data="{StaticResource IconTool}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -138,31 +138,31 @@
                 <!-- Действия и статистика: отдельной строкой под сообщением, в общем потоке вёрстки (без отрицательных отступов) -->
                 <WrapPanel x:Name="Actions" Grid.Row="1" HorizontalAlignment="Left" Margin="2,2,0,0" Opacity="0.0">
                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasVariants, Converter={StaticResource BoolToVisibility}}">
-                        <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_PrevVariant}" Command="{Binding DataContext.PrevVariantCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_PrevVariant}" AutomationProperties.Name="{l:Loc Chat_PrevVariant}" Command="{Binding DataContext.PrevVariantCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                             <Path Data="{StaticResource IconChevronLeft}" Style="{StaticResource IconPath}" />
                         </Button>
                         <TextBlock Text="{Binding VariantText}" Style="{StaticResource StatText}" VerticalAlignment="Center" />
-                        <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_NextVariant}" Command="{Binding DataContext.NextVariantCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_NextVariant}" AutomationProperties.Name="{l:Loc Chat_NextVariant}" Command="{Binding DataContext.NextVariantCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                             <Path Data="{StaticResource IconChevronRight}" Style="{StaticResource IconPath}" />
                         </Button>
                     </StackPanel>
-                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Copy}" Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Copy}" AutomationProperties.Name="{l:Loc Chat_Copy}" Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button x:Name="EditBtn" Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Edit}" Visibility="Collapsed" Click="OnEditingButtonClick"
+                    <Button x:Name="EditBtn" Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Edit}" AutomationProperties.Name="{l:Loc Chat_Edit}" Visibility="Collapsed" Click="OnEditingButtonClick"
                             Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconEdit}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Regenerate}" Command="{Binding DataContext.RegenerateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Regenerate}" AutomationProperties.Name="{l:Loc Chat_Regenerate}" Command="{Binding DataContext.RegenerateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconRetry}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button x:Name="SpeakBtn" Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Speak}" Command="{Binding DataContext.SpeakCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Button x:Name="SpeakBtn" Style="{StaticResource IconButton}" ToolTip="{l:Loc Chat_Speak}" AutomationProperties.Name="{l:Loc Chat_Speak}" Command="{Binding DataContext.SpeakCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconSpeak}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Export_Message}" Command="{Binding DataContext.ExportMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Export_Message}" AutomationProperties.Name="{l:Loc Export_Message}" Command="{Binding DataContext.ExportMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconExport}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Remove}" Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}" Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                         <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                     </Button>
                     <TextBlock Text="{Binding StatsText}" Style="{StaticResource StatText}" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap"
@@ -186,7 +186,15 @@
                 <DataTrigger Binding="{Binding IsAssistant}" Value="True">
                     <Setter TargetName="Actions" Property="Opacity" Value="0.85" />
                 </DataTrigger>
+                <!-- У сообщений пользователя действия слегка видны всегда: на сенсорном экране наведения нет -->
+                <DataTrigger Binding="{Binding IsUser}" Value="True">
+                    <Setter TargetName="Actions" Property="Opacity" Value="0.35" />
+                </DataTrigger>
                 <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Actions" Property="Opacity" Value="1" />
+                </Trigger>
+                <!-- Tab по кнопкам под сообщением: они не должны оставаться невидимыми -->
+                <Trigger SourceName="Actions" Property="IsKeyboardFocusWithin" Value="True">
                     <Setter TargetName="Actions" Property="Opacity" Value="1" />
                 </Trigger>
             </DataTemplate.Triggers>
@@ -225,25 +233,25 @@
                 </ComboBox.ItemTemplate>
             </ComboBox>
             <!-- Компактный режим: вместо боковой панели — только «Настройки» и «Новый чат» -->
-            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Nav_Settings}"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Nav_Settings}" AutomationProperties.Name="{l:Loc Nav_Settings}"
                     Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     Visibility="{Binding IsCompact, Converter={StaticResource BoolToVisibility}}">
                 <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}" />
             </Button>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Chat_New}"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Chat_New}" AutomationProperties.Name="{l:Loc Chat_New}"
                     Command="{Binding DataContext.NewChatCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     Visibility="{Binding IsCompact, Converter={StaticResource BoolToVisibility}}">
                 <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
             </Button>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ToggleInspectorCommand}" ToolTip="{l:Loc Chat_ToggleInspector}"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ToggleInspectorCommand}" ToolTip="{l:Loc Chat_ToggleInspector}" AutomationProperties.Name="{l:Loc Chat_ToggleInspector}"
                     Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVisibility}}">
                 <Path Data="{StaticResource IconPanel}" Style="{StaticResource IconPath}" />
             </Button>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding PrintCommand}" ToolTip="{l:Loc Export_Print}"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding PrintCommand}" ToolTip="{l:Loc Export_Print}" AutomationProperties.Name="{l:Loc Export_Print}"
                     Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVisibility}}">
                 <Path Data="M4,6 V2.5 H12 V6 M4,11.5 H2.5 V6 H13.5 V11.5 H12 M4,9 H12 V14 H4 Z" Style="{StaticResource IconPath}" />
             </Button>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ExportChatCommand}" ToolTip="{l:Loc Export_Chat}"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ExportChatCommand}" ToolTip="{l:Loc Export_Chat}" AutomationProperties.Name="{l:Loc Export_Chat}"
                     Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVisibility}}">
                 <Path Data="{StaticResource IconExport}" Style="{StaticResource IconPath}" />
             </Button>
@@ -264,9 +272,27 @@
         </Border>
 
         <!-- Сообщения -->
-        <ScrollViewer x:Name="MessagesScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,4,20,24">
-            <ItemsControl ItemsSource="{Binding Messages}" />
-        </ScrollViewer>
+        <!-- Виртуализация: в длинном чате создаются только видимые сообщения (и страница вокруг), а не сотни
+             MarkdownView сразу. Прокрутка по пикселям — сообщения бывают выше окна. Mode=Standard, а не Recycling:
+             контейнер с отрисованным Markdown не переиспользуется под другое сообщение. Состояние, которое должно
+             пережить прокрутку (раскрытые рассуждения и вызовы инструментов), хранится в модели сообщения -->
+        <ItemsControl x:Name="MessagesList" Grid.Row="1" ItemsSource="{Binding Messages}" Focusable="False"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard"
+                      VirtualizingPanel.ScrollUnit="Pixel">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Padding="20,4,20,24" CanContentScroll="True" Focusable="False">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
 
         <!-- Пустое состояние -->
         <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="640"
@@ -319,7 +345,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" Style="{DynamicResource SubtleButtonStyle}" VerticalAlignment="Bottom" Command="{Binding AttachCommand}" ToolTip="{l:Loc Chat_Attach}">
+                    <Button Grid.Column="0" Style="{DynamicResource SubtleButtonStyle}" VerticalAlignment="Bottom" Command="{Binding AttachCommand}" ToolTip="{l:Loc Chat_Attach}" AutomationProperties.Name="{l:Loc Chat_Attach}">
                         <Path Data="{StaticResource IconAttach}" Style="{StaticResource IconPath}" />
                     </Button>
                     <Grid Grid.Column="1" Margin="4,0">
@@ -330,11 +356,11 @@
                                    Foreground="{DynamicResource TextTertiaryBrush}" Visibility="{Binding Text, ElementName=InputBox, Converter={StaticResource EmptyToVisible}}" />
                     </Grid>
                     <Grid Grid.Column="2" VerticalAlignment="Bottom">
-                        <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding SendCommand}" ToolTip="{l:Loc Chat_Send}" Padding="10,6"
+                        <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding SendCommand}" ToolTip="{l:Loc Chat_Send}" AutomationProperties.Name="{l:Loc Chat_Send}" Padding="10,6"
                                 Visibility="{Binding IsGenerating, Converter={StaticResource InverseBoolToVisibility}}">
                             <Path Data="{StaticResource IconSend}" Style="{StaticResource IconPath}" />
                         </Button>
-                        <Button Command="{Binding StopCommand}" ToolTip="{l:Loc Chat_Stop}" Padding="10,6"
+                        <Button Command="{Binding StopCommand}" ToolTip="{l:Loc Chat_Stop}" AutomationProperties.Name="{l:Loc Chat_Stop}" Padding="10,6"
                                 Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}">
                             <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
                         </Button>
@@ -361,6 +387,12 @@
                 </StackPanel>
                 <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,12,0"
                            Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}" TextTrimming="CharacterEllipsis" />
+                <!-- Короткое уведомление о действии: «Скопировано», «Сообщение удалено · Отменить» -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,12,0" Visibility="{Binding Notice, Converter={StaticResource NullToCollapsed}}">
+                    <TextBlock Text="{Binding Notice}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <Button Style="{DynamicResource SubtleButtonStyle}" Content="{l:Loc Common_Undo}" Command="{Binding UndoNoticeCommand}" Padding="8,0" MinHeight="0" Margin="6,0,0,0"
+                            Visibility="{Binding CanUndoNotice, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
                 <TextBlock Text="{Binding LiveStats}" Style="{StaticResource StatText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </StackPanel>
@@ -455,7 +487,7 @@
                     <!-- llama-server: диагностика, сборка, нагрузка, скорость, запуск, модель — только выбранные группы -->
                     <StackPanel Visibility="{Binding Layout.ShowServerHeader, Converter={StaticResource BoolToVisibility}}">
                         <DockPanel Margin="0,4,0,8">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Server.CopyAllCommand}" ToolTip="{l:Loc Ins_Copy}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Server.CopyAllCommand}" ToolTip="{l:Loc Ins_Copy}" AutomationProperties.Name="{l:Loc Ins_Copy}">
                                 <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                             </Button>
                             <Ellipse DataContext="{Binding Server}" Style="{StaticResource ServerStateDot}" />

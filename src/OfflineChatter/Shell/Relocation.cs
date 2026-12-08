@@ -50,7 +50,7 @@ public static class Relocation
         string newExe;
         try
         {
-            services.Engine.Server.Stop();
+            await services.StopServerAsync();
             services.Settings.Current.Window.MoveOfferDismissed = true;
             services.Settings.Save();
             Mouse.OverrideCursor = Cursors.Wait;

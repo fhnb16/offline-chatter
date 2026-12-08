@@ -17,15 +17,15 @@
                         <StackPanel>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding PauseCommand}" ToolTip="{l:Loc Download_Pause}"
+                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding PauseCommand}" ToolTip="{l:Loc Download_Pause}" AutomationProperties.Name="{l:Loc Download_Pause}"
                                             Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}">
                                         <Path Data="M5,3 V13 M11,3 V13" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ResumeCommand}" ToolTip="{l:Loc Download_Resume}"
+                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding ResumeCommand}" ToolTip="{l:Loc Download_Resume}" AutomationProperties.Name="{l:Loc Download_Resume}"
                                             Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}">
                                         <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding CancelCommand}" ToolTip="{l:Loc Common_Cancel}"
+                                    <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding CancelCommand}" ToolTip="{l:Loc Common_Cancel}" AutomationProperties.Name="{l:Loc Common_Cancel}"
                                             Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}">
                                         <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" />
                                     </Button>

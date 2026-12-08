@@ -48,6 +48,25 @@ public sealed class ServerLaunchOptions
     public bool Metrics { get; set; } = true;
     public string? SlotSavePath { get; set; }
 
+    /// <summary>
+    /// Отдельный слот для служебных запросов (название чата). С одним слотом запрос названия вытесняет KV-кэш беседы,
+    /// и следующий ход заново обрабатывает весь промпт. При одном слоте в профиле и поддержке <c>--kv-unified</c>
+    /// сервер запускается с двумя слотами на общем KV-кэше: окно контекста не делится пополам, беседа идёт в слот 0
+    /// (<see cref="ChatSlot"/>), название — в слот 1 (<see cref="SideSlot"/>).
+    /// </summary>
+    public bool ReserveSideSlot { get; set; } = true;
+
+    /// <summary>Сервер запущен со служебным слотом (выставляется в <see cref="BuildArgs"/>).</summary>
+    public bool SideSlotActive { get; private set; }
+
+    public const int ChatSlot = 0;
+    public const int SideSlot = 1;
+
+    /// <summary>Служебный слот возможен: в профиле один слот, а сборка знает общий KV-кэш.</summary>
+    public static bool CanReserveSideSlot(int? parallel, FlagCatalog? flags) =>
+        (parallel ?? 1) == 1 && flags != null && (flags.Supports("--kv-unified") || flags.Supports("-kvu"))
+        && (flags.Supports("--parallel") || flags.Supports("-np"));
+
     /// <summary>Произвольные аргументы пользователя (строка как в командной строке).</summary>
     public string? ExtraArgs { get; set; }
 
@@ -88,7 +107,16 @@ public sealed class ServerLaunchOptions
         if (Threads is { } t) Add("--threads", I(t), "-t");
         if (BatchSize is { } b) Add("--batch-size", I(b), "-b");
         if (UBatchSize is { } ub) Add("--ubatch-size", I(ub), "-ub");
-        if (Parallel is { } np) Add("--parallel", I(np), "-np");
+        // Слоты или общий кэш заданы вручную в доп. аргументах — не вмешиваемся (они идут последними и перекрыли бы наши)
+        var extra = string.IsNullOrWhiteSpace(ExtraArgs) ? new List<string>() : SplitCommandLine(ExtraArgs!);
+        var manualSlots = extra.Any(a => a is "-np" or "--parallel" or "-kvu" or "--kv-unified" or "-no-kvu" or "--no-kv-unified");
+        SideSlotActive = ReserveSideSlot && !manualSlots && CanReserveSideSlot(Parallel, flags);
+        if (SideSlotActive)
+        {
+            Add("--parallel", "2", "-np");
+            Add("--kv-unified", null, "-kvu");
+        }
+        else if (Parallel is { } np) Add("--parallel", I(np), "-np");
         if (!string.IsNullOrEmpty(FlashAttention)) Add("--flash-attn", FlashAttention, "-fa");
         if (!string.IsNullOrEmpty(CacheTypeK)) Add("--cache-type-k", CacheTypeK, "-ctk");
         if (!string.IsNullOrEmpty(CacheTypeV)) Add("--cache-type-v", CacheTypeV, "-ctv");

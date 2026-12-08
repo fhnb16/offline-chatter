@@ -103,4 +103,91 @@ public static class QuantCatalog
     }
 
     public static IEnumerable<string> KnownNames => Known.Keys.OrderBy(k => Known[k].rank);
+
+    /// <summary>Выше Q8_0 (rank 24) рекомендовать не стоит: F16/BF16 почти не отличаются по качеству, а памяти просят вдвое больше.</summary>
+    public const int MaxRecommendedRank = 24;
+
+    /// <summary>Ниже этого ранга (IQ4_XS и грубее) ради полной загрузки на GPU качеством не жертвуем: лучше частично на CPU.</summary>
+    public const int MinGpuOnlyRank = 14;
+
+    /// <summary>
+    /// Оценка одного варианта (кванта): куда поместится и сколько памяти нужно при заданном контексте.
+    /// Целиком на GPU — если нужное в видеопамяти укладывается в 90 %; иначе вся память (ОЗУ + 90 % VRAM) и вердикт <see cref="MemoryEstimator.Verdict"/>.
+    /// </summary>
+    public static QuantFit Assess(HfQuantGroup group, GgufInfo? info, long availableRamBytes, long availableVramBytes,
+        int contextTokens = 8192, long mmprojBytes = 0)
+    {
+        var ctx = Math.Min(contextTokens, info?.ContextLength is > 0 and var c ? c : contextTokens);
+        if (availableVramBytes > 0)
+        {
+            var onGpu = MemoryEstimator.Estimate(info, group.Size, ctx, gpuLayers: -1, mmprojBytes: mmprojBytes);
+            if (onGpu.Vram <= availableVramBytes * 0.9)
+                return new QuantFit(FitVerdict.Fits, true, onGpu.Vram, ctx, availableVramBytes);
+        }
+        var cpu = MemoryEstimator.Estimate(info, group.Size, ctx, mmprojBytes: mmprojBytes);
+        var pool = availableRamBytes + (long)(availableVramBytes * 0.9);
+        return new QuantFit(MemoryEstimator.Verdict(cpu.Total, pool), false, cpu.Total, ctx, pool);
+    }
+
+    /// <summary>
+    /// Какой квант предложить по умолчанию: самый качественный из тех, что помещаются с запасом (не выше Q8_0).
+    /// Если есть вариант целиком на GPU не хуже <see cref="MinGpuOnlyRank"/>, берём лучший из них (быстрее частичной выгрузки).
+    /// При равном качестве — меньший файл. Если ничего не помещается — самый маленький.
+    /// Память неизвестна (обе величины ≤ 0) — Q4_K_M (или первый).
+    /// </summary>
+    public static QuantRecommendation? Recommend(IReadOnlyList<HfQuantGroup> groups, GgufInfo? info, long availableRamBytes,
+        long availableVramBytes, int contextTokens = 8192, long mmprojBytes = 0)
+    {
+        if (groups.Count == 0) return null;
+        if (availableRamBytes <= 0 && availableVramBytes <= 0)
+        {
+            var fallback = groups.FirstOrDefault(g => g.Quant?.IsRecommendedDefault == true) ?? groups[0];
+            return new QuantRecommendation(fallback, QuantRecommendationKind.Unknown, null);
+        }
+
+        var rated = groups.Select(g => (g, fit: Assess(g, info, availableRamBytes, availableVramBytes, contextTokens, mmprojBytes))).ToList();
+        static int Rank(HfQuantGroup g) => g.Quant?.QualityRank ?? 0;
+        static IOrderedEnumerable<(HfQuantGroup g, QuantFit fit)> Best(IEnumerable<(HfQuantGroup g, QuantFit fit)> items) =>
+            items.OrderByDescending(x => Rank(x.g)).ThenBy(x => x.g.Size);
+
+        var fitting = rated.Where(x => x.fit.Verdict == FitVerdict.Fits).ToList();
+        var capped = fitting.Where(x => Rank(x.g) <= MaxRecommendedRank).ToList();
+        var gpu = capped.Where(x => x.fit.OnGpu && Rank(x.g) >= MinGpuOnlyRank).ToList();
+        var pool = gpu.Count > 0 ? gpu : capped;
+        if (pool.Count > 0)
+        {
+            var pick = Best(pool).First();
+            return new QuantRecommendation(pick.g, pick.fit.OnGpu ? QuantRecommendationKind.FitsGpu : QuantRecommendationKind.FitsMemory, pick.fit);
+        }
+        if (fitting.Count > 0)
+        {
+            // Помещаются только F16/F32 и т. п. — берём самый маленький из них
+            var pick = fitting.OrderBy(x => x.g.Size).First();
+            return new QuantRecommendation(pick.g, pick.fit.OnGpu ? QuantRecommendationKind.FitsGpu : QuantRecommendationKind.FitsMemory, pick.fit);
+        }
+        var smallest = rated.OrderBy(x => x.g.Size).ThenByDescending(x => Rank(x.g)).First();
+        return new QuantRecommendation(smallest.g, QuantRecommendationKind.NothingFits, smallest.fit);
+    }
+}
+
+/// <summary>Оценка варианта: вердикт, целиком ли на GPU, сколько памяти нужно и из какого запаса (VRAM или ОЗУ + VRAM) взято сравнение.</summary>
+public sealed record QuantFit(FitVerdict Verdict, bool OnGpu, long NeededBytes, int Context, long AvailableBytes);
+
+public enum QuantRecommendationKind
+{
+    /// <summary>Железо неизвестно — значение по умолчанию (Q4_K_M).</summary>
+    Unknown,
+    /// <summary>Целиком в видеопамяти с запасом.</summary>
+    FitsGpu,
+    /// <summary>Помещается в общую память (ОЗУ + видеопамять) с запасом.</summary>
+    FitsMemory,
+    /// <summary>Ничего не помещается; предложен самый маленький.</summary>
+    NothingFits,
+}
+
+/// <summary>Предложенный вариант. <see cref="Fit"/> — null, если железо неизвестно.</summary>
+public sealed record QuantRecommendation(HfQuantGroup Group, QuantRecommendationKind Kind, QuantFit? Fit)
+{
+    /// <summary>Отмечать ли вариант меткой «Рекомендуется» (когда ничего не помещается — нет).</summary>
+    public bool ShowBadge => Kind != QuantRecommendationKind.NothingFits;
 }

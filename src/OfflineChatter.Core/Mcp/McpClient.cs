@@ -33,6 +33,7 @@ public sealed class McpClient : IDisposable
     private readonly IMcpTransport _transport;
     private readonly object _state = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JObject>> _pending = new();
+    private readonly CancellationTokenSource _lifetime = new();
     private long _nextId;
     private bool _closed;
     private bool _disposed;
@@ -181,10 +182,13 @@ public sealed class McpClient : IDisposable
             {
                 try
                 {
-                    await RefreshToolsAsync(CancellationToken.None).ConfigureAwait(false);
+                    // Отмена при Dispose и общий предел по времени: список страниц не должен висеть бесконечно
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+                    cts.CancelAfter(RefreshTimeout());
+                    await RefreshToolsAsync(cts.Token).ConfigureAwait(false);
                     StateChanged?.Invoke(this, EventArgs.Empty);
                 }
-                catch (Exception ex) when (ex is McpException or System.IO.IOException or OperationCanceledException)
+                catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     Log.Warn("MCP", "Tool list refresh failed", ex);
                 }
@@ -195,6 +199,8 @@ public sealed class McpClient : IDisposable
             Log.Debug("MCP", $"[{Name}] {msg["params"]?["data"]}");
         }
     }
+
+    private TimeSpan RefreshTimeout() => RequestTimeout > TimeSpan.Zero ? RequestTimeout + RequestTimeout : Timeout.InfiniteTimeSpan;
 
     private async Task SendReplyAsync(JObject reply)
     {
@@ -229,8 +235,22 @@ public sealed class McpClient : IDisposable
             if (_disposed) return;
             _disposed = true;
         }
+        try { _lifetime.Cancel(); }
+        catch (ObjectDisposedException) { }
         Close("disconnected");
         _transport.Dispose();
+    }
+
+    /// <summary>
+    /// Остановить несколько серверов параллельно (завершение программы): каждый получает свой срок на выход,
+    /// а не по очереди. Возвращается после <paramref name="cap"/> в любом случае — остальных добьёт закрытие Job.
+    /// </summary>
+    public static void DisposeAll(IEnumerable<McpClient> clients, TimeSpan cap)
+    {
+        var tasks = clients.Select(c => Task.Run(c.Dispose)).ToArray();
+        if (tasks.Length == 0) return;
+        try { Task.WaitAll(tasks, cap); }
+        catch (AggregateException ex) { Log.Warn("MCP", "Server shutdown failed", ex); }
     }
 }
 

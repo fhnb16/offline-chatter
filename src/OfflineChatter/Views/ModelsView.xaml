@@ -11,6 +11,7 @@
         <DataTemplate x:Key="EnumItemTemplate">
             <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
         </DataTemplate>
+        <DataTemplate x:Key="EmptyTemplate" />
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -28,7 +29,16 @@
             <!-- Загрузки — наверху: раньше список был в самом низу страницы, и прогресса не было видно -->
             <views:DownloadsView DataContext="{Binding Downloads}" Margin="0,0,0,16" />
 
+            <!-- Вкладки: свои модели, поиск на Hugging Face, модели изображений. Содержимое показывает сама страница -->
+            <TabControl Style="{DynamicResource TabStrip}" SelectedIndex="{Binding SelectedTabIndex}" ContentTemplate="{StaticResource EmptyTemplate}">
+                <TabItem Header="{l:Loc Models_Mine}" Style="{DynamicResource TabStripItem}" />
+                <TabItem Header="{l:Loc Models_TabSearch}" Style="{DynamicResource TabStripItem}" />
+                <TabItem Header="{l:Loc Nav_Images}" Style="{DynamicResource TabStripItem}" />
+            </TabControl>
+            <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4,0,12" />
+
             <!-- ===== Мои модели ===== -->
+            <StackPanel Visibility="{Binding SelectedTabIndex, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}">
             <c:AdaptiveRow Margin="0,0,0,8" Breakpoint="640">
                 <TextBlock Text="{l:Loc Models_Mine}" Style="{StaticResource SubtitleText}" />
                 <WrapPanel HorizontalAlignment="Right">
@@ -44,7 +54,8 @@
                             <TextBlock Text="{l:Loc Models_Scan}" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding AddScanFolderCommand}" Margin="0,0,0,4" ToolTip="{l:Loc Models_PickScanFolder}">
+                    <Button Command="{Binding AddScanFolderCommand}" Margin="0,0,0,4" ToolTip="{l:Loc Models_PickScanFolder}"
+                            AutomationProperties.Name="{l:Loc Models_PickScanFolder}">
                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                     </Button>
                 </WrapPanel>
@@ -62,11 +73,11 @@
                                     <Button Content="{l:Loc Models_Use}" Margin="0,0,6,0"
                                             Command="{Binding DataContext.UseModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                             IsEnabled="{Binding Exists}" />
-                                    <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Settings_OpenData}"
+                                    <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Settings_OpenData}" AutomationProperties.Name="{l:Loc Settings_OpenData}"
                                             Command="{Binding DataContext.OpenModelFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                                     </Button>
-                                    <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}"
+                                    <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                             Command="{Binding DataContext.RemoveModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                         <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                     </Button>
@@ -98,9 +109,11 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
 
             <!-- ===== Модели изображений ===== -->
-            <c:AdaptiveRow Margin="0,20,0,8" Breakpoint="640">
+            <StackPanel Visibility="{Binding SelectedTabIndex, Converter={StaticResource EqualsToVisibility}, ConverterParameter=2}">
+            <c:AdaptiveRow Margin="0,0,0,8" Breakpoint="640">
                 <TextBlock Text="{l:Loc Models_ImageMine}" Style="{StaticResource SubtitleText}" />
                 <WrapPanel HorizontalAlignment="Right">
                     <Button Command="{Binding AddImageFilesCommand}" Margin="0,0,0,4">
@@ -123,7 +136,7 @@
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                                         <Button Content="{l:Loc Models_Use}" Margin="0,0,6,0" IsEnabled="{Binding IsReady}"
                                                 Command="{Binding DataContext.UseImageModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                        <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}"
+                                        <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                                 Command="{Binding DataContext.RemoveImageModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                         </Button>
@@ -163,11 +176,11 @@
                                                         <TextBlock x:Name="P" Grid.Column="1" Text="{Binding PathText}" Style="{StaticResource CaptionText}" VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
                                                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                            <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Browse}"
+                                                            <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Browse}" AutomationProperties.Name="{l:Loc Common_Browse}"
                                                                     Command="{Binding DataContext.PickComponentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                                 <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                                                             </Button>
-                                                            <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Remove}"
+                                                            <Button Style="{StaticResource IconButton}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                                                     Command="{Binding DataContext.ClearComponentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                                 <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" />
                                                             </Button>
@@ -262,9 +275,11 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
 
             <!-- ===== Hugging Face ===== -->
-            <TextBlock Text="{l:Loc Models_HfTitle}" Style="{StaticResource SubtitleText}" Margin="0,20,0,8" />
+            <StackPanel Visibility="{Binding SelectedTabIndex, Converter={StaticResource EqualsToVisibility}, ConverterParameter=1}">
+            <TextBlock Text="{l:Loc Models_HfTitle}" Style="{StaticResource SubtitleText}" Margin="0,0,0,8" />
             <Border Style="{StaticResource SettingCard}">
                 <c:AdaptiveRow>
                     <StackPanel>
@@ -421,9 +436,9 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                                     <TextBlock Text="{Binding Tier}" Style="{StaticResource CaptionText}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                                    <Border Style="{StaticResource StatusPill}" Margin="8,0,0,0" Padding="6,0"
+                                                    <Border Style="{StaticResource StatusPill}" Margin="8,0,0,0" Padding="6,0" ToolTip="{Binding RecommendedHint}"
                                                             Visibility="{Binding Recommended, Converter={StaticResource BoolToVisibility}}">
-                                                        <TextBlock Text="{l:Loc Engine_Recommended}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource AccentTextBrush}" />
+                                                        <TextBlock Text="{l:Loc Models_Recommended}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock x:Name="Est" Text="{Binding Estimate}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusOkBrush}" />
@@ -459,10 +474,12 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0"
                                                 Visibility="{Binding IsSelectedDownloading, Converter={StaticResource BoolToVisibility}}">
-                                        <Button Style="{StaticResource IconButton}" Command="{Binding PauseSelectedDownloadCommand}" ToolTip="{l:Loc Download_PauseResume}">
+                                        <Button Style="{StaticResource IconButton}" Command="{Binding PauseSelectedDownloadCommand}" ToolTip="{l:Loc Download_PauseResume}"
+                                                AutomationProperties.Name="{l:Loc Download_PauseResume}">
                                             <Path Data="M5,3 V13 M11,3 V13" Style="{StaticResource IconPath}" />
                                         </Button>
-                                        <Button Style="{StaticResource IconButton}" Command="{Binding CancelSelectedDownloadCommand}" ToolTip="{l:Loc Common_Cancel}">
+                                        <Button Style="{StaticResource IconButton}" Command="{Binding CancelSelectedDownloadCommand}" ToolTip="{l:Loc Common_Cancel}"
+                                                AutomationProperties.Name="{l:Loc Common_Cancel}">
                                             <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" />
                                         </Button>
                                     </StackPanel>
@@ -513,6 +530,7 @@
                     <PasswordBox x:Name="HfToken" LostFocus="OnHfTokenLostFocus" />
                 </c:AdaptiveRow>
             </Border>
+            </StackPanel>
 
         </StackPanel>
     </ScrollViewer>

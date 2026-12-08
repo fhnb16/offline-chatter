@@ -63,8 +63,37 @@ public sealed class ChatDelta
 
 public sealed class ChatResult
 {
-    public string Content { get; set; } = string.Empty;
-    public string Reasoning { get; set; } = string.Empty;
+    // Текст копится в StringBuilder (дописывать к строке по токену — O(n²)); строка строится при чтении и кэшируется
+    private readonly StringBuilder _content = new();
+    private readonly StringBuilder _reasoning = new();
+    private string? _contentText, _reasoningText;
+    private readonly object _gate = new();
+
+    public string Content
+    {
+        get { lock (_gate) return _contentText ??= _content.ToString(); }
+        set { lock (_gate) { _content.Clear().Append(value); _contentText = value ?? string.Empty; } }
+    }
+
+    public string Reasoning
+    {
+        get { lock (_gate) return _reasoningText ??= _reasoning.ToString(); }
+        set { lock (_gate) { _reasoning.Clear().Append(value); _reasoningText = value ?? string.Empty; } }
+    }
+
+    internal int ContentLength { get { lock (_gate) return _content.Length; } }
+    internal int ReasoningLength { get { lock (_gate) return _reasoning.Length; } }
+
+    internal void AppendContent(string text)
+    {
+        lock (_gate) { _content.Append(text); _contentText = null; }
+    }
+
+    internal void AppendReasoning(string text)
+    {
+        lock (_gate) { _reasoning.Append(text); _reasoningText = null; }
+    }
+
     public List<ToolCall> ToolCalls { get; } = new();
     public GenerationStats Stats { get; } = new();
 }
@@ -85,6 +114,19 @@ public sealed class ChatClient
     private readonly Dictionary<string, JArray> _responsesToolSteps = new(StringComparer.Ordinal);
     public bool UsesResponsesApi => _chatGptToken != null;
     public Dictionary<string, string> ModelNames { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Сколько ждать очередную порцию потока, прежде чем считать соединение зависшим.</summary>
+    public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(120);
+
+    /// <summary>
+    /// Сколько ждать первую порцию. Для локального llama-server долгая обработка промпта — молчание: по умолчанию 600 с,
+    /// для облаков — как <see cref="IdleTimeout"/>.
+    /// </summary>
+    public TimeSpan? FirstChunkTimeout { get; set; }
+
+    private TimeSpan EffectiveFirstChunkTimeout => FirstChunkTimeout ?? (_quirks.IsLlamaCpp ? TimeSpan.FromSeconds(600) : IdleTimeout);
+
+    private Stream WithIdleTimeout(Stream stream) => new IdleTimeoutStream(stream, EffectiveFirstChunkTimeout, IdleTimeout);
 
     /// <param name="send">Отправка запроса: для облаков — через HttpService (прокси, TLS-уровни), для локального сервера — прямой HttpClient.</param>
     public ChatClient(Func<Func<HttpRequestMessage>, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> send,
@@ -280,7 +322,7 @@ public sealed class ChatClient
         using var registration = ct.Register(() => { try { stream.Dispose(); } catch (IOException) { } });
         try
         {
-            var reader = new SseReader(stream);
+            var reader = new SseReader(WithIdleTimeout(stream));
             while (await reader.ReadAsync(ct).ConfigureAwait(false) is { } next)
             {
                 if (TryParseObject(next.Data) is not { } evt) continue;
@@ -291,7 +333,7 @@ public sealed class ChatClient
                         var text = (string?)evt["delta"];
                         if (string.IsNullOrEmpty(text)) break;
                         timing.FirstToken ??= timing.Clock.Elapsed.TotalMilliseconds;
-                        result.Content += text;
+                        result.AppendContent(text!);
                         onDelta(new ChatDelta { Content = text });
                         break;
                     case "response.completed":
@@ -338,6 +380,13 @@ public sealed class ChatClient
                 (string?)item["type"] == "reasoning" && (string?)item["encrypted_content"] is { Length: > 0 }));
     }
 
+    /// <summary>Вызов инструмента в процессе сборки: аргументы приходят по кусочкам, копим в StringBuilder.</summary>
+    private sealed class ToolAcc
+    {
+        public readonly ToolCall Call = new() { Arguments = string.Empty };
+        public readonly StringBuilder Args = new();
+    }
+
     private sealed class StreamTiming
     {
         public readonly Stopwatch Clock = Stopwatch.StartNew();
@@ -377,7 +426,7 @@ public sealed class ChatClient
 
     private async Task StreamCoreAsync(string body, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, CancellationToken ct)
     {
-        var toolBuilders = new SortedDictionary<int, ToolCall>();
+        var toolBuilders = new SortedDictionary<int, ToolAcc>();
 
         using var response = await _send(() =>
         {
@@ -419,7 +468,7 @@ public sealed class ChatClient
             }
             else
             {
-                await ReadEventsAsync(new SseReader(stream), onDelta, result, timing, toolBuilders, ct).ConfigureAwait(false);
+                await ReadEventsAsync(new SseReader(WithIdleTimeout(stream)), onDelta, result, timing, toolBuilders, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ct.IsCancellationRequested && ex is IOException or ObjectDisposedException or HttpRequestException)
@@ -427,8 +476,10 @@ public sealed class ChatClient
             throw new OperationCanceledException(ct);
         }
 
-        foreach (var b in toolBuilders.Values)
+        foreach (var acc in toolBuilders.Values)
         {
+            var b = acc.Call;
+            b.Arguments = acc.Args.ToString();
             if (string.IsNullOrEmpty(b.Name)) continue; // обрывок без имени вызвать нельзя
             if (string.IsNullOrEmpty(b.Id)) b.Id = "call_" + Guid.NewGuid().ToString("N").Substring(0, 12);
             if (string.IsNullOrWhiteSpace(b.Arguments)) b.Arguments = "{}";
@@ -437,7 +488,7 @@ public sealed class ChatClient
     }
 
     private async Task ReadEventsAsync(SseReader sse, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing,
-        SortedDictionary<int, ToolCall> toolBuilders, CancellationToken ct)
+        SortedDictionary<int, ToolAcc> toolBuilders, CancellationToken ct)
     {
         while (true)
         {
@@ -466,7 +517,7 @@ public sealed class ChatClient
     /// Один чанк потока (или весь ответ без потока). Поля могут прийти как null или не того типа — разные
     /// «совместимые» серверы — поэтому всё читается без исключений: текст из delta, а если её нет — из message или text.
     /// </summary>
-    private void ApplyChunk(JObject chunk, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, SortedDictionary<int, ToolCall> toolBuilders)
+    private void ApplyChunk(JObject chunk, Action<ChatDelta> onDelta, ChatResult result, StreamTiming timing, SortedDictionary<int, ToolAcc> toolBuilders)
     {
         if (chunk["error"] is { Type: not JTokenType.Null } error)
             throw new HttpRequestException("Provider error: " + ((error as JObject)?["message"] ?? error));
@@ -490,30 +541,31 @@ public sealed class ChatClient
                     // Без index (весь ответ без потока, часть серверов) — по порядку в массиве, а не все в один вызов
                     var idx = Int(tc["index"]) ?? position;
                     position++;
-                    if (!toolBuilders.TryGetValue(idx, out var b)) toolBuilders[idx] = b = new ToolCall { Arguments = string.Empty };
+                    if (!toolBuilders.TryGetValue(idx, out var acc)) toolBuilders[idx] = acc = new ToolAcc();
+                    var b = acc.Call;
                     var fn = tc["function"] as JObject;
                     if (Str(tc["id"]) is { Length: > 0 } id) b.Id = id;
                     if (Str(fn?["name"]) is { Length: > 0 } name) b.Name = name;
                     // Аргументы обычно строка JSON, но бывают и объектом
-                    b.Arguments += fn?["arguments"] switch
+                    acc.Args.Append(fn?["arguments"] switch
                     {
                         JValue { Type: JTokenType.String } s => (string?)s,
                         JObject o => o.ToString(Formatting.None),
                         _ => null,
-                    } ?? string.Empty;
+                    });
                 }
             }
 
             if (!string.IsNullOrEmpty(d.Reasoning))
             {
                 timing.FirstToken ??= sw.Elapsed.TotalMilliseconds;
-                result.Reasoning += d.Reasoning;
+                result.AppendReasoning(d.Reasoning!);
             }
             if (!string.IsNullOrEmpty(d.Content))
             {
                 timing.FirstToken ??= sw.Elapsed.TotalMilliseconds;
-                if (result.Reasoning.Length > 0) timing.ReasoningEnd ??= sw.Elapsed.TotalMilliseconds;
-                result.Content += d.Content;
+                if (result.ReasoningLength > 0) timing.ReasoningEnd ??= sw.Elapsed.TotalMilliseconds;
+                result.AppendContent(d.Content!);
             }
             if (toolBuilders.Count > 0) timing.FirstToken ??= sw.Elapsed.TotalMilliseconds;
             if (d.Content != null || d.Reasoning != null) onDelta(d);
@@ -618,13 +670,7 @@ public sealed class ChatClient
         var sw = Stopwatch.StartNew();
         try
         {
-            var key = _chatGptToken == null ? _apiKey : await _chatGptToken(ct).ConfigureAwait(false);
-            using var response = await _send(() =>
-            {
-                var m = new HttpRequestMessage(HttpMethod.Get, _baseUrl + "/models");
-                if (!string.IsNullOrEmpty(key)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-                return m;
-            }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var response = await SendModelsRequestAsync(HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             var code = (int)response.StatusCode;
             var state = code switch
             {
@@ -670,16 +716,21 @@ public sealed class ChatClient
         }
     }
 
-    /// <summary>Список моделей провайдера (/models).</summary>
-    public async Task<List<string>> ListModelsAsync(CancellationToken ct)
+    private async Task<HttpResponseMessage> SendModelsRequestAsync(HttpCompletionOption completion, CancellationToken ct)
     {
         var key = _chatGptToken == null ? _apiKey : await _chatGptToken(ct).ConfigureAwait(false);
-        using var response = await _send(() =>
+        return await _send(() =>
         {
             var m = new HttpRequestMessage(HttpMethod.Get, _baseUrl + "/models");
             if (!string.IsNullOrEmpty(key)) m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             return m;
-        }, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        }, completion, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Список моделей провайдера (/models).</summary>
+    public async Task<List<string>> ListModelsAsync(CancellationToken ct)
+    {
+        using var response = await SendModelsRequestAsync(HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new HttpStatusException(response.StatusCode, _baseUrl + "/models", _chatGptToken == null ? ExtractError(text) : text);
         var o = JToken.Parse(text);

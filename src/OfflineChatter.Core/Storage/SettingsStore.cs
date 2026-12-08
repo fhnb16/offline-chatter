@@ -51,17 +51,33 @@ public sealed class SettingsStore
     public void Save()
     {
         if (Frozen) return;
+        lock (_gate) SaveLocked();
+    }
+
+    /// <summary>
+    /// Меняет настройки и (по умолчанию) сразу сохраняет под одним замком с Save: фоновые потоки не должны
+    /// менять словари и списки в тот момент, когда другой поток их сериализует.
+    /// </summary>
+    public void Update(Action<AppSettings> change, bool save = true)
+    {
         lock (_gate)
         {
-            try
-            {
-                Current.Version = AppSettings.CurrentVersion;
-                JsonFile.WriteAtomic(_path, Current);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Error("Settings", "Failed to save settings", ex);
-            }
+            change(Current);
+            if (save && !Frozen) SaveLocked();
+        }
+    }
+
+    private void SaveLocked()
+    {
+        try
+        {
+            Current.Version = AppSettings.CurrentVersion;
+            JsonFile.WriteAtomic(_path, Current);
+        }
+        // InvalidOperationException — коллекцию изменили во время сериализации мимо замка: не роняем программу
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+        {
+            Log.Error("Settings", "Failed to save settings", ex);
         }
     }
 

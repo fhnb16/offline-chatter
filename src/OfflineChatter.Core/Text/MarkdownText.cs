@@ -108,13 +108,21 @@ public static class MarkdownText
     /// Граница «устоявшейся» части текста при стриминге: позиция после последней пустой строки
     /// вне блока кода и вне $$-формулы. Всё до неё больше не изменится и рендерится один раз.
     /// </summary>
-    public static int StableBoundary(string md)
+    public static int StableBoundary(string md) => StableBoundary(md, 0);
+
+    /// <summary>
+    /// То же, но с места <paramref name="start"/> — прежнего результата для начала этого текста. Граница всегда стоит
+    /// сразу после пустой строки вне блока кода и формулы, поэтому разбор с неё даёт тот же итог, что и с нуля,
+    /// а при стриме просматривается только новый хвост, а не весь ответ 30 раз в секунду.
+    /// </summary>
+    public static int StableBoundary(string md, int start)
     {
         var inFence = false;
         var inDisplayMath = false;
-        var boundary = 0;
-        var pos = 0;
-        var prevBlank = false;
+        start = Math.Max(0, Math.Min(start, md.Length));
+        var boundary = start;
+        var pos = start;
+        var prevBlank = start > 0;
         while (pos < md.Length)
         {
             var nl = md.IndexOf('\n', pos);

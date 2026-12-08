@@ -101,11 +101,21 @@ public sealed class ToolRegistry : IDisposable
 
     private readonly WebTools _web;
 
-    public ToolRegistry(ToolsSettings settings, HttpService http)
+    private readonly Action<Action<ToolsSettings>>? _mutate;
+
+    /// <param name="mutate">Менять настройки под замком хранилища (SettingsStore.Update): вызовы идут и из фоновых потоков.</param>
+    public ToolRegistry(ToolsSettings settings, HttpService http, Action<Action<ToolsSettings>>? mutate = null)
     {
         _settings = settings;
         _http = http;
+        _mutate = mutate;
         _web = new WebTools(settings, http);
+    }
+
+    private void MutateSettings(Action<ToolsSettings> change)
+    {
+        if (_mutate != null) _mutate(change);
+        else lock (_settings) change(_settings);
     }
 
     public ToolsSettings Settings => _settings;
@@ -150,8 +160,13 @@ public sealed class ToolRegistry : IDisposable
             {
                 if (!_clients.TryGetValue(cfg.Name, out var current) || !ReferenceEquals(current, client))
                     throw new OperationCanceledException();
-                foreach (var t in cfg.AlwaysAllow ?? Enumerable.Empty<string>())
-                    if (!_settings.Consent.ContainsKey($"mcp:{cfg.Name}/{t}")) _settings.Consent[$"mcp:{cfg.Name}/{t}"] = ConsentMode.Always;
+                var allow = (cfg.AlwaysAllow ?? Enumerable.Empty<string>()).ToList();
+                if (allow.Count > 0)
+                    MutateSettings(s =>
+                    {
+                        foreach (var t in allow)
+                            if (!s.Consent.ContainsKey($"mcp:{cfg.Name}/{t}")) s.Consent[$"mcp:{cfg.Name}/{t}"] = ConsentMode.Always;
+                    });
             }
         }
         catch (Exception ex)

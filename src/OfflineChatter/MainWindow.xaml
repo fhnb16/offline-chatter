@@ -162,6 +162,12 @@
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}">
                             <Path Data="{StaticResource IconChevronLeft}" Style="{StaticResource IconPath}" />
                         </Button>
+                        <!-- Палитра команд: видимый вход в Ctrl+K для тех, кто не знает сочетания -->
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource SubtleButtonStyle}" Margin="4,0,0,0" Padding="8,6"
+                                Click="OnPaletteClick" ToolTip="{l:Loc Shortcuts_PaletteTip}" AutomationProperties.Name="{l:Loc Shortcuts_Palette}"
+                                Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Path Data="{StaticResource IconCommand}" Style="{StaticResource IconPath}" />
+                        </Button>
                         <Grid>
                             <Grid Style="{StaticResource TextFocusOnly}">
                                 <Button Command="{Binding NewChatCommand}" HorizontalContentAlignment="Left" Padding="10,6" ToolTip="Ctrl+N">
@@ -309,14 +315,26 @@
                 <!-- IsSynchronizedWithCurrentItem=False: иначе «текущий элемент» общего представления при уходе со страницы чата
                      уезжал на первый чат, и при возврате открывался не тот чат, где шла генерация -->
                 <Grid x:Name="ChatHistoryPanel" Style="{StaticResource ExpandedTextFocusOnly}">
-                    <ListBox ItemsSource="{Binding Chat.FilteredChats}" SelectedItem="{Binding Chat.SelectedChat}" IsSynchronizedWithCurrentItem="False"
+                    <ListBox x:Name="ChatHistoryList" ItemsSource="{Binding Chat.FilteredChats}" SelectedItem="{Binding Chat.SelectedChat}" IsSynchronizedWithCurrentItem="False"
                              Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             VirtualizingPanel.IsVirtualizing="True">
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                        <!-- Группы по дате: тихий заголовок, без рамок и цвета -->
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource SmallFontSize}" Foreground="{DynamicResource TextTertiaryBrush}"
+                                                   Margin="10,8,0,2" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ChatListItem}">
                                 <DockPanel Background="Transparent">
                                     <DockPanel.ContextMenu>
                                         <ContextMenu>
+                                            <MenuItem Header="{l:Loc Chat_Rename}" InputGestureText="F2" Command="{Binding PlacementTarget.Tag.RenameChatCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                             <MenuItem Header="{l:Loc Chat_Pin}" Command="{Binding PlacementTarget.Tag.TogglePinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                             <MenuItem Header="{l:Loc Common_Remove}" Command="{Binding PlacementTarget.Tag.DeleteChatCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                         </ContextMenu>
@@ -328,7 +346,20 @@
                                           TextElement.Foreground="{DynamicResource TextTertiaryBrush}"
                                           Visibility="{Binding Pinned, Converter={StaticResource BoolToVisibility}}" />
                                     <Path Data="{StaticResource IconChat}" Style="{StaticResource IconPath}" TextElement.Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <TextBlock Text="{Binding Title}" Margin="10,0,4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Grid Margin="10,0,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        <!-- Переименование: Enter — сохранить, Esc — отменить, уход фокуса — сохранить -->
+                                        <TextBox Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" Margin="-4,-3"
+                                                 AutomationProperties.Name="{l:Loc Chat_Rename}"
+                                                 Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}"
+                                                 IsVisibleChanged="OnRenameBoxVisible" LostKeyboardFocus="OnRenameBoxLostFocus">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding DataContext.Chat.CommitRenameCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                <KeyBinding Key="Escape" Command="{Binding DataContext.Chat.CancelRenameCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                    </Grid>
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

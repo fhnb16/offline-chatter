@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -207,7 +206,7 @@ public sealed class ImageServer : IDisposable
     private readonly HttpClient _local;
     private readonly LinkedList<string> _tail = new();
     private Process? _process;
-    private IntPtr _job;
+    private ProcessJob? _job;
 
     public ImageServer(string root)
     {
@@ -260,7 +259,7 @@ public sealed class ImageServer : IDisposable
     public async Task StartAsync(SdEngineInstall engine, ImageModel model, ImageServerOptions options, FlagCatalog? flags, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!Stop()) return;
+        if (!await StopAsync().ConfigureAwait(false)) return;
         lock (_tail) _tail.Clear();
         Engine = engine;
         Model = model;
@@ -301,11 +300,12 @@ public sealed class ImageServer : IDisposable
             Fail("Cannot start sd-server: " + ex.Message);
             return;
         }
+        var job = new ProcessJob(_pidFile, "ImageEngine");
         _process = p;
+        _job = job;
         StartedAt = DateTime.Now;
-        AttachToJob(p);
-        try { File.WriteAllText(_pidFile, p.Id.ToString(CultureInfo.InvariantCulture) + "\n" + engine.ServerExe); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("ImageEngine", "Cannot write pid file", ex); }
+        job.Attach(p);
+        job.WritePidFile(p, engine.ServerExe);
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
 
@@ -316,7 +316,7 @@ public sealed class ImageServer : IDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            Stop();
+            await StopAsync().ConfigureAwait(false);
             throw;
         }
     }
@@ -390,45 +390,88 @@ public sealed class ImageServer : IDisposable
         SetState(ServerState.Failed);
     }
 
+    /// <summary>Остановить сервер (блокирует поток до 5 секунд — для завершения программы; иначе <see cref="StopAsync"/>).</summary>
     public bool Stop()
     {
         var p = Interlocked.Exchange(ref _process, null);
+        KillProcess(p);
+        var job = Interlocked.Exchange(ref _job, null);
+        job?.Dispose();
         if (p != null)
         {
             try
             {
-                if (!p.HasExited) p.Kill();
+                if (!p.WaitForExit(5000)) return StopFailed(p, "sd-server did not stop within five seconds");
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                Log.Warn("ImageEngine", "Error while stopping sd-server", ex);
+                return StopFailed(p, "Could not verify that sd-server stopped: " + ex.Message);
             }
-        }
-        var job = Interlocked.Exchange(ref _job, IntPtr.Zero);
-        if (job != IntPtr.Zero) Native.CloseHandle(job);
-        if (p != null)
-        {
-            try
-            {
-                if (!p.WaitForExit(5000))
-                {
-                    _process = p;
-                    Fail("sd-server did not stop within five seconds");
-                    return false;
-                }
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-                _process = p;
-                Fail("Could not verify that sd-server stopped: " + ex.Message);
-                return false;
-            }
-            p.Dispose();
-            DeletePidFile();
-            Log.Info("ImageEngine", "sd-server stopped");
+            FinishStop(p);
         }
         if (State != ServerState.Stopped) SetState(ServerState.Stopped);
         return true;
+    }
+
+    /// <summary>То же, что <see cref="Stop"/>, но ожидание выхода процесса не занимает поток.</summary>
+    public async Task<bool> StopAsync()
+    {
+        var p = Interlocked.Exchange(ref _process, null);
+        var exitTask = p == null ? Task.CompletedTask : WaitExitAsync(p);
+        KillProcess(p);
+        var job = Interlocked.Exchange(ref _job, null);
+        job?.Dispose();
+        if (p != null)
+        {
+            if (await Task.WhenAny(exitTask, Task.Delay(5000)).ConfigureAwait(false) != exitTask)
+                return StopFailed(p, "sd-server did not stop within five seconds");
+            FinishStop(p);
+        }
+        if (State != ServerState.Stopped) SetState(ServerState.Stopped);
+        return true;
+    }
+
+    private static void KillProcess(Process? p)
+    {
+        if (p == null) return;
+        try
+        {
+            if (!p.HasExited) p.Kill();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Log.Warn("ImageEngine", "Error while stopping sd-server", ex);
+        }
+    }
+
+    private bool StopFailed(Process p, string message)
+    {
+        _process = p;
+        Fail(message);
+        return false;
+    }
+
+    private void FinishStop(Process p)
+    {
+        p.Dispose();
+        DeletePidFile();
+        Log.Info("ImageEngine", "sd-server stopped");
+    }
+
+    private static Task WaitExitAsync(Process p)
+    {
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            p.EnableRaisingEvents = true;
+            p.Exited += (_, _) => tcs.TrySetResult(true);
+            if (p.HasExited) tcs.TrySetResult(true);
+        }
+        catch (InvalidOperationException)
+        {
+            tcs.TrySetResult(true);
+        }
+        return tcs.Task;
     }
 
     public bool IsRunning => State is ServerState.Starting or ServerState.Loading or ServerState.Ready;
@@ -469,87 +512,9 @@ public sealed class ImageServer : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private void AttachToJob(Process p)
-    {
-        try
-        {
-            _job = Native.CreateJobObject(IntPtr.Zero, null);
-            if (_job == IntPtr.Zero) return;
-            var info = new Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
-            info.BasicLimitInformation.LimitFlags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            var size = Marshal.SizeOf(info);
-            var ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(info, ptr, false);
-                Native.SetInformationJobObject(_job, 9, ptr, (uint)size);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(ptr);
-            }
-            // Win7: вложенные Job не поддерживаются — остаётся PID-файл и очистка «сирот»
-            if (!Native.AssignProcessToJobObject(_job, p.Handle))
-                Log.Warn("ImageEngine", "AssignProcessToJobObject failed: " + Marshal.GetLastWin32Error());
-        }
-        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
-        {
-            Log.Warn("ImageEngine", "Job objects unavailable", ex);
-        }
-    }
-
     public void Dispose()
     {
         Stop();
         _local.Dispose();
-    }
-
-    private static class Native
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        public struct JOBOBJECT_BASIC_LIMIT_INFORMATION
-        {
-            public long PerProcessUserTimeLimit;
-            public long PerJobUserTimeLimit;
-            public uint LimitFlags;
-            public UIntPtr MinimumWorkingSetSize;
-            public UIntPtr MaximumWorkingSetSize;
-            public uint ActiveProcessLimit;
-            public UIntPtr Affinity;
-            public uint PriorityClass;
-            public uint SchedulingClass;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct IO_COUNTERS
-        {
-            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-        {
-            public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
-            public IO_COUNTERS IoInfo;
-            public UIntPtr ProcessMemoryLimit;
-            public UIntPtr JobMemoryLimit;
-            public UIntPtr PeakProcessMemoryUsed;
-            public UIntPtr PeakJobMemoryUsed;
-        }
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        public static extern IntPtr CreateJobObject(IntPtr attrs, string? name);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, uint length);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool CloseHandle(IntPtr h);
     }
 }

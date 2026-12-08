@@ -580,7 +580,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
         if (model == null || Selected == null) return;
         model.ProfileId = Selected.Id;
         _s.Models.AddOrUpdate(model);
-        _s.Engine.Server.Stop();
+        await _s.StopServerAsync();
         await _s.EnsureServerAsync(model, CancellationToken.None);
     }
 }

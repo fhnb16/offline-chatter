@@ -26,6 +26,12 @@ public sealed partial class WelcomeViewModel : PageViewModel
     private EngineVariant? _recommended;
     private HfRepoFiles? _files;
     private string? _engineSourceRepo;
+    private HfQuantGroup? _quant;
+    private bool _gpuPreselected;
+    private CancellationTokenSource? _cts;
+
+    /// <summary>Контекст, под который подбирается квант стартовой модели.</summary>
+    private const int QuantContext = 8192;
 
     public WelcomeViewModel(AppServices services, MainViewModel main)
     {
@@ -52,9 +58,44 @@ public sealed partial class WelcomeViewModel : PageViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallAllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     private bool _isBusy;
 
     [ObservableProperty] private string? _status;
+
+    /// <summary>«Будет скачано: 1,2 ГБ» — суммарно для того, что ещё не установлено (null — скачивать нечего).</summary>
+    [ObservableProperty] private string? _totalSizeText;
+
+    /// <summary>Шаг не удался (нет сети, ошибка установки, загрузка не завершилась) — показываем «Повторить».</summary>
+    [ObservableProperty] private bool _hasFailed;
+
+    partial void OnUseRecommendedGpuChanged(bool value) => UpdateTotalSize();
+    partial void OnEngineReadyChanged(bool value) => UpdateTotalSize();
+    partial void OnModelReadyChanged(bool value) => UpdateTotalSize();
+
+    private void UpdateTotalSize()
+    {
+        long total = 0;
+        if (!EngineReady && _release != null)
+        {
+            var variant = UseRecommendedGpu && _recommended != null ? _recommended : _cpu;
+            total += variant?.TotalSize ?? 0;
+        }
+        if (!ModelReady && _quant != null) total += _quant.Size + (_files?.PreferredMmproj?.Size ?? 0);
+        TotalSizeText = total > 0 ? L.F("Welcome_TotalSize", Units.FormatBytes(total)) : null;
+    }
+
+    /// <summary>Квант стартовой модели: лучший из помещающихся в память (Core), без данных о железе — Q4_K_M.</summary>
+    private HfQuantGroup? PickQuant()
+    {
+        if (_files == null || _files.Quants.Count == 0) return null;
+        var vram = _hw?.BestGpu?.DedicatedMemory ?? 0;
+        var ram = _hw == null ? 0 : _hw.AvailableRam > 0 ? _hw.AvailableRam : _hw.TotalRam;
+        return QuantCatalog.Recommend(_files.Quants, null, ram, vram, QuantContext, _files.PreferredMmproj?.Size ?? 0)?.Group
+               ?? _files.Quants.FirstOrDefault(x => x.Quant?.IsRecommendedDefault == true)
+               ?? _files.Quants[0];
+    }
 
     public bool IsDone => EngineReady && ModelReady;
 
@@ -62,6 +103,7 @@ public sealed partial class WelcomeViewModel : PageViewModel
 
     private async Task PrepareAsync()
     {
+        if (!IsBusy) HasFailed = false;
         EngineReady = _s.Engine.Registry.Active != null;
         ModelReady = _s.ActiveModel is { Exists: true };
         OnPropertyChanged(nameof(IsDone));
@@ -112,16 +154,25 @@ public sealed partial class WelcomeViewModel : PageViewModel
                     GpuOptionText = HasGpuOption
                         ? L.F("Welcome_GpuOption", L.Get("Enum_EngineBackend_" + _recommended!.Backend) + (_recommended.BackendVersion != null ? " " + _recommended.BackendVersion : string.Empty), Units.FormatBytes(_recommended.TotalSize))
                         : null;
+                    // Сборку для видеокарты отмечаем сразу, если по железу её советует AssetMatcher; выбор пользователя потом не перетираем
+                    if (HasGpuOption && !_gpuPreselected)
+                    {
+                        _gpuPreselected = true;
+                        UseRecommendedGpu = true;
+                    }
                     EngineText = _cpu != null ? L.F("Welcome_EngineCpu", _release.Tag, Units.FormatBytes(_cpu.TotalSize)) : L.Get("Welcome_EngineUnavailable");
                 }
+                UpdateTotalSize();
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or OperationCanceledException or Newtonsoft.Json.JsonException)
             {
                 EngineText = L.F("Engine_ReleasesError", ex.GetBaseException().Message);
+                HasFailed = true;
             }
             catch (InvalidOperationException ex)
             {
                 EngineText = ex.Message;
+                HasFailed = true;
             }
         }
 
@@ -134,24 +185,58 @@ public sealed partial class WelcomeViewModel : PageViewModel
             try
             {
                 _files = await _s.Hf.GetFilesAsync(HfClient.DefaultModelRepo, CancellationToken.None);
-                var q = _files.Quants.FirstOrDefault(x => x.Quant?.IsRecommendedDefault == true) ?? _files.Quants.FirstOrDefault();
-                var size = (q?.Size ?? 0) + (_files.PreferredMmproj?.Size ?? 0);
-                ModelText = L.F("Welcome_ModelDefault", HfClient.DefaultModelRepo, q?.Quant?.Name ?? "?", Units.FormatBytes(size));
+                _quant = PickQuant();
+                var size = (_quant?.Size ?? 0) + (_files.PreferredMmproj?.Size ?? 0);
+                ModelText = L.F("Welcome_ModelDefault", HfClient.DefaultModelRepo, _quant?.Quant?.Name ?? "?", Units.FormatBytes(size));
+                UpdateTotalSize();
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or OperationCanceledException or Newtonsoft.Json.JsonException)
             {
                 ModelText = L.F("Models_SearchError", ex.GetBaseException().Message);
+                HasFailed = true;
             }
         }
+        UpdateTotalSize();
     }
 
     private bool CanInstall() => !IsBusy;
+
+    private bool CanCancel() => IsBusy;
+
+    /// <summary>Остановить установку: прерывает установку движка и отменяет загрузки модели (частично скачанное удаляется).</summary>
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void Cancel()
+    {
+        if (_cts is not { IsCancellationRequested: false } cts) return;
+        Status = L.Get("Welcome_Cancelling");
+        cts.Cancel();
+    }
+
+    /// <summary>Повторить неудавшийся шаг: заново получить списки (если их не удалось загрузить) и установить то, чего ещё нет.</summary>
+    [RelayCommand(CanExecute = nameof(CanInstall))]
+    private async Task RetryAsync()
+    {
+        HasFailed = false;
+        var needPrepare = (!EngineReady && (_release == null || (_cpu == null && _recommended == null))) || (!ModelReady && _files == null);
+        if (needPrepare)
+        {
+            IsBusy = true;
+            Status = L.Get("Welcome_Loading");
+            try { await PrepareAsync(); }
+            finally { IsBusy = false; }
+            if (HasFailed) return;
+        }
+        await InstallAllAsync();
+    }
 
     /// <summary>Скачать и установить движок (если нет) и модель по умолчанию (если нет).</summary>
     [RelayCommand(CanExecute = nameof(CanInstall))]
     private async Task InstallAllAsync()
     {
         IsBusy = true;
+        HasFailed = false;
+        var cts = _cts = new CancellationTokenSource();
+        var ct = cts.Token;
         try
         {
             if (!EngineReady && _release != null)
@@ -160,7 +245,7 @@ public sealed partial class WelcomeViewModel : PageViewModel
                 if (variant != null)
                 {
                     var progress = new Progress<InstallStage>(st => Status = L.Get("Welcome_Step_Engine") + ": " + L.Get("Enum_InstallStage_" + st));
-                    var (install, smoke) = await _s.EngineInstaller.InstallAsync(_release, variant, progress, CancellationToken.None);
+                    var (install, smoke) = await _s.EngineInstaller.InstallAsync(_release, variant, progress, ct);
                     if (_engineSourceRepo != null)
                     {
                         install.Manifest.SourceRepo = _engineSourceRepo;
@@ -177,20 +262,26 @@ public sealed partial class WelcomeViewModel : PageViewModel
             if (!ModelReady && _files != null)
             {
                 Status = L.Get("Welcome_Step_Model");
-                var q = _files.Quants.FirstOrDefault(x => x.Quant?.IsRecommendedDefault == true) ?? _files.Quants.First();
+                var q = _quant ?? PickQuant() ?? _files.Quants.First();
+                var group = "model:" + HfClient.DefaultModelRepo;
                 var folder = Path.Combine(_s.ModelsFolder, HfClient.DefaultModelRepo.Replace('/', Path.DirectorySeparatorChar));
                 var jobs = q.Files.Concat(_files.PreferredMmproj != null ? new[] { _files.PreferredMmproj } : Array.Empty<HfFile>())
                     .Select(f => _s.Downloads.Enqueue(new DownloadJob(_s.Hf.FileUrl(HfClient.DefaultModelRepo, f.Path), Path.Combine(folder, Path.GetFileName(f.Path)), Path.GetFileName(f.Path))
                     {
                         ExpectedSize = f.Size > 0 ? f.Size : null,
                         ExpectedSha256 = f.Sha256,
-                        Group = "model:" + HfClient.DefaultModelRepo,
+                        Group = group,
+                        Resumable = true,
                     })).ToList();
+                // «Отмена» отменяет и загрузки этой модели
+                using var reg = ct.Register(() => Downloads.CancelGroup(group));
                 var ok = await Task.WhenAll(jobs.Select(j => j.WhenFinished));
-                if (ok[0])
+                ct.ThrowIfCancellationRequested();
+                var hasMmproj = jobs.Count > q.Files.Count;
+                if (ok.Take(q.Files.Count).All(x => x))
                 {
                     var model = ModelRegistry.Describe(jobs[0].TargetPath, ModelSource.HuggingFace, HfClient.DefaultModelRepo);
-                    if (jobs.Count > 1 && ok[jobs.Count - 1]) model.MmprojPath = jobs[jobs.Count - 1].TargetPath;
+                    if (hasMmproj && ok[jobs.Count - 1]) model.MmprojPath = jobs[jobs.Count - 1].TargetPath;
                     model = _s.Models.AddOrUpdate(model);
                     _s.Settings.Current.Models.ActiveModelId = model.Id;
                     _s.Settings.Save();
@@ -200,14 +291,22 @@ public sealed partial class WelcomeViewModel : PageViewModel
                 }
             }
             Status = IsDone ? L.Get("Welcome_AllDone") : L.Get("Welcome_Partial");
+            HasFailed = !IsDone;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Status = L.Get("Welcome_Cancelled");
         }
         catch (Exception ex) when (ex is IOException or System.Net.Http.HttpRequestException or InvalidDataException or UnauthorizedAccessException)
         {
             Status = L.F("Engine_InstallFailed", ex.Message);
+            HasFailed = true;
             Log.Error("Welcome", "Setup failed", ex);
         }
         finally
         {
+            _cts = null;
+            cts.Dispose();
             IsBusy = false;
             OnPropertyChanged(nameof(IsDone));
         }

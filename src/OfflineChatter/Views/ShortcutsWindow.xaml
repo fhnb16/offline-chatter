@@ -1,0 +1,34 @@
+<Window x:Class="OfflineChatter.Views.ShortcutsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:OfflineChatter.Localization"
+        Width="460" SizeToContent="Height" MaxHeight="640" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource PopupBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{DynamicResource AppFontFamily}" FontSize="{DynamicResource AppFontSize}"
+        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Deactivated="OnDeactivated" PreviewKeyDown="OnKey"
+        AutomationProperties.Name="{l:Loc Shortcuts_Title}">
+    <DockPanel Margin="16,12,16,16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnClose" ToolTip="{l:Loc Common_Close}" AutomationProperties.Name="{l:Loc Common_Close}">
+                <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" />
+            </Button>
+            <TextBlock Text="{l:Loc Shortcuts_Title}" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
+        </DockPanel>
+        <ItemsControl x:Name="ShortcutList" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <!-- Колонка клавиш одной ширины: подписи стоят ровно -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Keys}" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Text="{Binding Action}" TextWrapping="Wrap" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DockPanel>
+</Window>

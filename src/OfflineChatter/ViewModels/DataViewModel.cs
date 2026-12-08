@@ -46,7 +46,7 @@ public sealed partial class DataViewModel : ObservableObject
             Status = L.Get("Chat_SaveFailed");
             return;
         }
-        var chats = _s.Chats.LoadAll().Where(c => c.Messages.Count > 0).ToList();
+        var chats = (await _s.Chats.LoadAllAsync()).Where(c => c.Messages.Count > 0).ToList();
         if (chats.Count == 0)
         {
             Status = L.Get("Data_NoChats");
@@ -146,7 +146,7 @@ public sealed partial class DataViewModel : ObservableObject
                 Status = L.Get("Chat_SaveFailed");
                 return;
             }
-            _s.Engine.Server.Stop();
+            await _s.StopServerAsync();
             string? safety = null;
             await Run(() => safety = Backup.Restore(_s.Paths, dlg.FileName, restoreChats: info.ChatFiles > 0, _s.Version), "Data_RestoringBackup");
             if (safety == null) return;

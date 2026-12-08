@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:OfflineChatter.ViewModels"
              xmlns:r="clr-namespace:OfflineChatter.Rendering"
+             xmlns:c="clr-namespace:OfflineChatter.Controls"
              xmlns:l="clr-namespace:OfflineChatter.Localization">
     <UserControl.Resources>
         <DataTemplate x:Key="ModelItem" DataType="{x:Type vm:ModelOption}">
@@ -11,7 +12,7 @@
             </TextBlock>
         </DataTemplate>
         <DataTemplate x:Key="Side" DataType="{x:Type vm:CompareSide}">
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}" MinHeight="220">
                 <DockPanel>
                     <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding DataContext.Models, RelativeSource={RelativeSource AncestorType=UserControl}}"
                               SelectedItem="{Binding Model}" ItemTemplate="{StaticResource ModelItem}" />
@@ -20,9 +21,15 @@
                         <TextBlock Text="{l:Loc Compare_Responding}" Style="{StaticResource CaptionText}" Margin="0,0,0,4" TextWrapping="Wrap" />
                         <ProgressBar Style="{DynamicResource ProgressBarStyle}" IsIndeterminate="True" AutomationProperties.Name="{l:Loc Compare_Responding}" />
                     </StackPanel>
-                    <ScrollViewer Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <r:MarkdownView Markdown="{Binding Answer}" IsStreaming="{Binding IsStreaming}" />
-                    </ScrollViewer>
+                    <Grid Margin="0,10,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding DataContext.HasCompared, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}">
+                            <r:MarkdownView Markdown="{Binding Answer}" IsStreaming="{Binding IsStreaming}" />
+                        </ScrollViewer>
+                        <!-- Пока ничего не сравнивали: спокойная подсказка вместо пустой карточки -->
+                        <c:EmptyState Icon="{StaticResource IconChat}" Title="{l:Loc Compare_EmptyTitle}" Text="{l:Loc Compare_EmptyText}"
+                                      Visibility="{Binding DataContext.HasCompared, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </Grid>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -34,26 +41,52 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="6" Margin="0,0,0,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <Button Command="{Binding StopCommand}" Padding="10,6" ToolTip="{l:Loc Chat_Stop}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                    <Button Command="{Binding StopCommand}" Padding="10,6" ToolTip="{l:Loc Chat_Stop}" AutomationProperties.Name="{l:Loc Chat_Stop}"
+                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
                         <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" />
                     </Button>
-                    <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding RunCommand}" Padding="10,6" Margin="6,0,0,0" ToolTip="{l:Loc Chat_Send}">
+                    <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding RunCommand}" Padding="10,6" Margin="6,0,0,0" ToolTip="{l:Loc Chat_Send}"
+                            AutomationProperties.Name="{l:Loc Chat_Send}">
                         <Path Data="{StaticResource IconSend}" Style="{StaticResource IconPath}" />
                     </Button>
                 </StackPanel>
-                <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="34" MaxHeight="160"
-                         Background="Transparent" BorderThickness="0" FontFamily="{DynamicResource ChatFontFamily}" FontSize="{DynamicResource ChatFontSize}" VerticalScrollBarVisibility="Auto" />
+                <Grid>
+                    <TextBox x:Name="PromptBox" Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="34" MaxHeight="160" Padding="8,6"
+                             Background="Transparent" BorderThickness="0" FontFamily="{DynamicResource ChatFontFamily}" FontSize="{DynamicResource ChatFontSize}" VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="{l:Loc Compare_PromptHint}" />
+                    <!-- Подсказка в пустом поле: не перехватывает мышь, исчезает при вводе -->
+                    <TextBlock Text="{l:Loc Compare_PromptHint}" IsHitTestVisible="False" Margin="8,6,8,0" VerticalAlignment="Top"
+                               FontFamily="{DynamicResource ChatFontFamily}" FontSize="{DynamicResource ChatFontSize}" Foreground="{DynamicResource TextTertiaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text.Length, ElementName=PromptBox}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </DockPanel>
         </Border>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" Style="{StaticResource CaptionText}" Margin="0,8,0,0" />
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <ContentPresenter Content="{Binding Left}" ContentTemplate="{StaticResource Side}" />
-            <ContentPresenter Grid.Column="2" Content="{Binding Right}" ContentTemplate="{StaticResource Side}" />
-        </Grid>
+        <!-- Две колонки рядом; в узком окне (см. code-behind) вторая уходит под первую, и страница прокручивается -->
+        <ScrollViewer x:Name="Host" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" SizeChanged="OnHostSizeChanged">
+            <Grid x:Name="Columns">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="Col0" Width="*" />
+                    <ColumnDefinition x:Name="Col1" Width="12" />
+                    <ColumnDefinition x:Name="Col2" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="Row0" Height="*" />
+                    <RowDefinition x:Name="Row1" Height="Auto" />
+                </Grid.RowDefinitions>
+                <ContentPresenter Content="{Binding Left}" ContentTemplate="{StaticResource Side}" />
+                <ContentPresenter x:Name="RightSide" Grid.Column="2" Content="{Binding Right}" ContentTemplate="{StaticResource Side}" />
+            </Grid>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

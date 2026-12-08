@@ -113,11 +113,11 @@
                                 <Button Content="{l:Loc Engine_MakeActive}" Margin="0,0,6,0"
                                         Command="{Binding DataContext.SetActiveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                         Visibility="{Binding IsActive, Converter={StaticResource InverseBoolToVisibility}}" />
-                                <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Settings_OpenData}"
+                                <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Settings_OpenData}" AutomationProperties.Name="{l:Loc Settings_OpenData}"
                                         Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                                 </Button>
-                                <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}"
+                                <Button Style="{DynamicResource SubtleButtonStyle}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}"
                                         Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                     <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                 </Button>
@@ -194,7 +194,7 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                             <ComboBox Grid.Column="2" ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}" DisplayMemberPath="Title" />
-                            <Button Grid.Column="3" Style="{DynamicResource SubtleButtonStyle}" Margin="6,0,0,0" ToolTip="{l:Loc Common_Refresh}"
+                            <Button Grid.Column="3" Style="{DynamicResource SubtleButtonStyle}" Margin="6,0,0,0" ToolTip="{l:Loc Common_Refresh}" AutomationProperties.Name="{l:Loc Common_Refresh}"
                                     Command="{Binding RefreshReleasesCommand}">
                                 <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                             </Button>

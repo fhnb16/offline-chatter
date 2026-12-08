@@ -12,6 +12,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OfflineChatter.Core.Chat;
 using OfflineChatter.Core.Diagnostics;
+using OfflineChatter.Core.Engine;
 using OfflineChatter.Core.Net;
 
 namespace OfflineChatter.Core.Mcp;
@@ -31,11 +32,22 @@ public sealed class StdioTransport : IMcpTransport
     private readonly McpServerConfig _cfg;
     private readonly object _lifetime = new();
     private Process? _p;
+    private ProcessJob? _job;
     private bool _disposed;
     private readonly SemaphoreSlim _write = new(1, 1);
 
+    /// <summary>Сколько сервер получает на выход после закрытия stdin, прежде чем его убьют вместе с потомками.</summary>
+    internal TimeSpan GracePeriod { get; set; } = TimeSpan.FromMilliseconds(1500);
+
     public StdioTransport(McpServerConfig cfg) => _cfg = cfg;
     internal string? WorkingDirectory => _cfg.Cwd;
+    internal int? ProcessId
+    {
+        get
+        {
+            lock (_lifetime) return _p?.Id;
+        }
+    }
 
     public event EventHandler<JObject>? MessageReceived;
     public event EventHandler<string>? Closed;
@@ -61,11 +73,28 @@ public sealed class StdioTransport : IMcpTransport
                     return;
                 }
                 if (string.IsNullOrWhiteSpace(e.Data)) return;
-                try { MessageReceived?.Invoke(this, JObject.Parse(e.Data)); }
-                catch (JsonException) { Log.Debug("MCP", $"[{_cfg.Name}] non-JSON stdout"); }
+                JObject message;
+                try { message = JObject.Parse(e.Data); }
+                catch (JsonException)
+                {
+                    // Сервер печатает в stdout обычные логи: пропускаем строку, читатель не должен падать
+                    Log.Debug("MCP", $"[{_cfg.Name}] non-JSON stdout line skipped ({e.Data.Length} chars)");
+                    return;
+                }
+                try { MessageReceived?.Invoke(this, message); }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // Исключение в обработчике на потоке чтения процесса иначе завершило бы программу
+                    Log.Warn("MCP", $"[{_cfg.Name}] message handler failed", ex);
+                }
             };
             process.ErrorDataReceived += (_, e) => { if (e.Data != null) Log.Debug("MCP", $"[{_cfg.Name}] {e.Data}"); };
             process.Start();
+            // Job: сервер и его потомки (npx → node) умирают вместе с программой. Без Job (вложенные Job на Win7) —
+            // запасной taskkill /T при остановке.
+            var job = new ProcessJob(null, "MCP");
+            job.Attach(process);
+            _job = job;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
         }
@@ -150,24 +179,43 @@ public sealed class StdioTransport : IMcpTransport
     public void Dispose()
     {
         Process? process;
+        ProcessJob? job;
         lock (_lifetime)
         {
             _disposed = true;
             process = _p;
             _p = null;
+            job = _job;
+            _job = null;
         }
-        if (process == null) return;
-        using (process)
-        try
+        if (process == null)
         {
-            if (!process.HasExited)
+            job?.Dispose();
+            return;
+        }
+        using (process)
+        {
+            try
             {
-                var pid = process.Id;
-                try { process.StandardInput.BaseStream.Close(); }
-                finally { if (!process.WaitForExit(1500)) KillTree(pid); }
+                if (!process.HasExited)
+                {
+                    var pid = process.Id;
+                    // По спецификации MCP stdio: закрыть stdin и дать серверу время выйти самому
+                    try { process.StandardInput.BaseStream.Close(); }
+                    finally
+                    {
+                        // Без Job остаётся только taskkill /T
+                        if (!process.WaitForExit((int)GracePeriod.TotalMilliseconds) && job is not { IsAssigned: true }) KillTree(pid);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
+            finally
+            {
+                // Закрытие Job убивает сервер, если он не вышел, и потомков, пережившие его (npx → node)
+                job?.Dispose();
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
     }
 
     private static void KillTree(int pid)
@@ -240,10 +288,22 @@ public sealed class StreamableHttpTransport : IMcpTransport
 
     private void Dispatch(string json)
     {
-        if (string.IsNullOrWhiteSpace(json)) return;
-        var token = JToken.Parse(json);
-        if (token is JArray batch) foreach (var m in batch.OfType<JObject>()) MessageReceived?.Invoke(this, m);
-        else if (token is JObject o) MessageReceived?.Invoke(this, o);
+        foreach (var m in ParseMessages(json, _cfg.Name)) MessageReceived?.Invoke(this, m);
+    }
+
+    /// <summary>JSON-RPC сообщение или пакет из ответа. Не JSON (страница ошибки прокси, мусор) — в журнал и пропуск.</summary>
+    internal static IReadOnlyList<JObject> ParseMessages(string json, string? serverName)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<JObject>();
+        JToken token;
+        try { token = JToken.Parse(json); }
+        catch (JsonException)
+        {
+            Log.Debug("MCP", $"[{serverName}] non-JSON response skipped ({json.Length} chars)");
+            return Array.Empty<JObject>();
+        }
+        if (token is JArray batch) return batch.OfType<JObject>().ToList();
+        return token is JObject o ? new[] { o } : Array.Empty<JObject>();
     }
 
     public void Dispose() { }
@@ -296,12 +356,12 @@ public sealed class LegacySseTransport : IMcpTransport
                     _endpoint.TrySetResult(new Uri(new Uri(_cfg.Url!), ev.Data.Trim()).ToString());
                     continue;
                 }
-                try { MessageReceived?.Invoke(this, JObject.Parse(ev.Data)); }
-                catch (JsonException) { }
+                foreach (var m in StreamableHttpTransport.ParseMessages(ev.Data, _cfg.Name)) MessageReceived?.Invoke(this, m);
             }
+            _endpoint.TrySetException(new IOException("SSE stream ended before the endpoint event"));
             Closed?.Invoke(this, "stream ended");
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or UriFormatException)
         {
             _endpoint.TrySetException(ex);
             if (!ct.IsCancellationRequested) Closed?.Invoke(this, ex.Message);
@@ -310,7 +370,7 @@ public sealed class LegacySseTransport : IMcpTransport
 
     public async Task SendAsync(JObject message, CancellationToken ct)
     {
-        var endpoint = await _endpoint.Task.ConfigureAwait(false);
+        var endpoint = await WaitEndpointAsync(ct).ConfigureAwait(false);
         var body = message.ToString(Formatting.None);
         using var resp = await _http.SendAsync(() => new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
@@ -320,5 +380,22 @@ public sealed class LegacySseTransport : IMcpTransport
             throw new HttpStatusException(resp.StatusCode, endpoint, await resp.Content.ReadAsStringAsync().ConfigureAwait(false));
     }
 
-    public void Dispose() => _cts.Cancel();
+    /// <summary>Адрес для POST: ждёт событие endpoint, но не дольше отмены вызывающего.</summary>
+    private async Task<string> WaitEndpointAsync(CancellationToken ct)
+    {
+        if (_endpoint.Task.IsCompleted || !ct.CanBeCanceled) return await _endpoint.Task.ConfigureAwait(false);
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (ct.Register(() => cancelled.TrySetCanceled(ct)))
+        {
+            if (await Task.WhenAny(_endpoint.Task, cancelled.Task).ConfigureAwait(false) == cancelled.Task)
+                await cancelled.Task.ConfigureAwait(false); // бросит OperationCanceledException
+            return await _endpoint.Task.ConfigureAwait(false);
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _endpoint.TrySetCanceled();
+    }
 }

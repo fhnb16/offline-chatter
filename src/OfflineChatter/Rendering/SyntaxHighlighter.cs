@@ -23,9 +23,23 @@ public static class SyntaxHighlighter
         [Family.Json] = Set("true false null"),
     };
 
-    private static readonly Regex Token = new(
-        @"(?<comment>//[^\n]*|/\*[\s\S]*?\*/|#[^\n]*|--[^\n]*|<!--[\s\S]*?-->)|(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(?<number>\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(?<word>\b[A-Za-z_][A-Za-z0-9_]*\b)",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private const string Rest =
+        @"(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(?<number>\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(?<word>\b[A-Za-z_][A-Za-z0-9_]*\b)";
+
+    // Комментарии — свои у каждого семейства. Один общий шаблон с последующим отбрасыванием «чужих» не годится:
+    // совпадение «-- x» в C или «#include …» уже съело остаток строки, и строки с числами в нём не подсвечивались.
+    private static readonly Dictionary<Family, Regex> Tokens = new()
+    {
+        [Family.CLike] = Make(@"//[^\n]*|/\*[\s\S]*?\*/"),
+        [Family.Python] = Make(@"#[^\n]*"),
+        [Family.Shell] = Make(@"#[^\n]*"),
+        [Family.Sql] = Make(@"--[^\n]*|/\*[\s\S]*?\*/"),
+        [Family.Json] = Make(null),
+        [Family.Markup] = Make(@"<!--[\s\S]*?-->"),
+    };
+
+    private static Regex Make(string? comment) =>
+        new((comment == null ? string.Empty : "(?<comment>" + comment + ")|") + Rest, RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static HashSet<string> Set(string s) => new(s.Split(' '), StringComparer.Ordinal);
 
@@ -52,19 +66,10 @@ public static class SyntaxHighlighter
         Keywords.TryGetValue(family, out var keywords);
         var caseInsensitive = family == Family.Sql;
         var pos = 0;
-        foreach (Match m in Token.Matches(code))
+        foreach (Match m in Tokens[family].Matches(code))
         {
             string? key = null;
-            if (m.Groups["comment"].Success)
-            {
-                var c = m.Value;
-                // '#' — комментарий только в python/shell; '--' — только в SQL
-                if ((c.StartsWith("#", StringComparison.Ordinal) && family is not (Family.Python or Family.Shell)) ||
-                    (c.StartsWith("--", StringComparison.Ordinal) && family != Family.Sql) ||
-                    (c.StartsWith("<!--", StringComparison.Ordinal) && family != Family.Markup))
-                    continue;
-                key = ThemeKeys.CodeComment;
-            }
+            if (m.Groups["comment"].Success) key = ThemeKeys.CodeComment;
             else if (m.Groups["string"].Success) key = ThemeKeys.CodeString;
             else if (m.Groups["number"].Success) key = ThemeKeys.CodeNumber;
             else if (m.Groups["word"].Success && keywords != null &&

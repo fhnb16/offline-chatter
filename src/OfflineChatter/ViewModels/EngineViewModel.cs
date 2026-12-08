@@ -571,7 +571,7 @@ public sealed partial class EngineViewModel : PageViewModel
     private bool CanStop() => IsServerRunning;
 
     [RelayCommand(CanExecute = nameof(CanStop))]
-    private void StopServer() => _s.Engine.Server.Stop();
+    private Task StopServer() => _s.StopServerAsync();
 
     public static void OpenUrl(string url)
     {

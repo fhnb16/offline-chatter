@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Markdig;
 using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.Tables;
@@ -294,22 +295,37 @@ public static class CodeBlockView
 {
     public static FrameworkElement Create(string code, string? language)
     {
-        var border = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
+        var border = new Border { BorderThickness = new Thickness(1) };
+        border.SetResourceReference(Border.CornerRadiusProperty, ThemeKeys.ControlCornerRadius);
         border.SetResourceReference(Border.BackgroundProperty, ThemeKeys.CodeBackground);
         border.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.CardBorder);
 
         var dock = new DockPanel();
         var header = new DockPanel { Margin = new Thickness(10, 4, 4, 0) };
-        var lang = new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "code" : language!.Trim(), VerticalAlignment = VerticalAlignment.Center };
+        var lang = new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? L.Get("Chat_CodeBlock") : language!.Trim(), VerticalAlignment = VerticalAlignment.Center };
         lang.SetResourceReference(TextBlock.FontSizeProperty, ThemeKeys.SmallFontSize);
         lang.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextTertiary);
         var copy = new Button { Content = L.Get("Chat_Copy"), Padding = new Thickness(8, 2, 8, 2), MinHeight = 0 };
         copy.SetResourceReference(Control.FontSizeProperty, ThemeKeys.SmallFontSize);
         copy.SetResourceReference(FrameworkElement.StyleProperty, "SubtleButtonStyle");
+        DispatcherTimer? reset = null;
         copy.Click += (_, _) =>
         {
-            try { Clipboard.SetText(code); copy.Content = L.Get("Chat_Copied"); }
-            catch (System.Runtime.InteropServices.COMException) { }
+            try { Clipboard.SetText(code); }
+            catch (System.Runtime.InteropServices.COMException) { return; }
+            copy.Content = L.Get("Chat_Copied");
+            // Через 2 с кнопка снова «Копировать»: иначе после первого раза уже не видно, сработало ли повторное копирование
+            if (reset == null)
+            {
+                reset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                reset.Tick += (_, _) =>
+                {
+                    reset.Stop();
+                    copy.Content = L.Get("Chat_Copy");
+                };
+            }
+            reset.Stop();
+            reset.Start();
         };
         DockPanel.SetDock(copy, Dock.Right);
         header.Children.Add(copy);

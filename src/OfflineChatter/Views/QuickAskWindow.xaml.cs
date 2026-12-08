@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using OfflineChatter.Core.Chat;
-using OfflineChatter.Core.Net;
+using OfflineChatter.Core.Diagnostics;
 using OfflineChatter.Localization;
 using OfflineChatter.Theming;
 using OfflineChatter.ViewModels;
@@ -86,9 +86,9 @@ public partial class QuickAskWindow : Window
             OpenInChat.IsEnabled = true;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or System.IO.IOException or InvalidOperationException)
+        catch (Exception ex) when (ExpectedErrors.IsRemote(ex))
         {
-            Status.Text = ex is HttpStatusException hs ? $"HTTP {(int)hs.Status}: {hs.Body}" : ex.GetBaseException().Message;
+            if (!cts.IsCancellationRequested) Status.Text = ExpectedErrors.Describe(ex);
         }
         finally
         {

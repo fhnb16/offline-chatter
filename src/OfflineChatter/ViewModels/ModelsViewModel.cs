@@ -50,13 +50,17 @@ public sealed partial class LocalModelItem : ObservableObject
 
 public sealed class QuantItem
 {
-    public QuantItem(HfQuantGroup group, string estimate, FitVerdict verdict, bool recommended)
+    public QuantItem(HfQuantGroup group, string estimate, FitVerdict verdict, bool recommended, string? recommendedHint = null)
     {
         Group = group;
         Estimate = estimate;
         Verdict = verdict;
         Recommended = recommended;
+        RecommendedHint = recommendedHint;
     }
+
+    /// <summary>Почему этот квант предложен: помещается в N памяти с запасом на контекст.</summary>
+    public string? RecommendedHint { get; }
 
     public HfQuantGroup Group { get; }
     public string Name => Group.Quant?.Name ?? System.IO.Path.GetFileName(Group.Primary.Path);
@@ -140,6 +144,9 @@ public sealed partial class ModelsViewModel : PageViewModel
     public bool HasLocalModels => LocalModels.Count > 0;
     public string DownloadFolder => _s.ModelsFolder;
     public bool HasHfToken => !string.IsNullOrEmpty(_s.Settings.Current.Models.HfTokenProtected);
+
+    /// <summary>Вкладка страницы: 0 — мои модели, 1 — поиск, 2 — изображения.</summary>
+    [ObservableProperty] private int _selectedTabIndex;
 
     [ObservableProperty] private string _searchText = string.Empty;
 
@@ -266,13 +273,13 @@ public sealed partial class ModelsViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void RemoveModel(LocalModelItem item)
+    private async Task RemoveModel(LocalModelItem item)
     {
         var res = MessageBox.Show(L.F("Models_ConfirmRemove", item.Title, item.Path), "Offline Chatter",
             MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (res == MessageBoxResult.Cancel) return;
         // «Да» — удалить файлы, «Нет» — только убрать из списка
-        if (_s.Engine.Server.Options?.ModelPath == item.Model.Path) _s.Engine.Server.Stop();
+        if (_s.Engine.Server.Options?.ModelPath == item.Model.Path) await _s.StopServerAsync();
         _s.Models.Remove(item.Model, deleteFiles: res == MessageBoxResult.Yes);
     }
 
@@ -445,40 +452,28 @@ public sealed partial class ModelsViewModel : PageViewModel
         var vram = hw.BestGpu?.DedicatedMemory ?? 0;
         var ram = hw.AvailableRam > 0 ? hw.AvailableRam : hw.TotalRam;
 
+        // Рекомендация (Core): лучший по качеству квант, который помещается с запасом, но не выше Q8
+        var rec = QuantCatalog.Recommend(files.Quants, info, ram, vram, EstimateContext, mmSize);
         QuantItem? best = null;
-        var items = new List<QuantItem>();
         foreach (var g in files.Quants)
         {
-            var ctx = Math.Min(EstimateContext, info?.ContextLength ?? EstimateContext);
-            var onGpu = vram > 0 ? MemoryEstimator.Estimate(info, g.Size, ctx, gpuLayers: -1, mmprojBytes: mmSize) : null;
-            var cpu = MemoryEstimator.Estimate(info, g.Size, ctx, mmprojBytes: mmSize);
-            FitVerdict verdict;
-            string text;
-            if (onGpu != null && onGpu.Vram <= vram * 0.9)
-            {
-                verdict = FitVerdict.Fits;
-                text = L.F("Models_EstimateGpu", Units.FormatBytes(onGpu.Vram), ctx / 1024 + "K");
-            }
-            else
-            {
-                verdict = MemoryEstimator.Verdict(cpu.Total, ram + (long)(vram * 0.9));
-                text = L.F("Models_EstimateCpu", Units.FormatBytes(cpu.Total), ctx / 1024 + "K");
-            }
-            items.Add(new QuantItem(g, text, verdict, false));
-        }
-
-        // Рекомендация: лучший по качеству квант, который точно помещается, но не выше Q8 (F16 редко оправдан)
-        var candidate = items.Where(i => i.Verdict == FitVerdict.Fits && (i.Group.Quant?.QualityRank ?? 0) <= 24)
-                             .OrderByDescending(i => i.Group.Quant?.QualityRank ?? 0).FirstOrDefault()
-                        ?? items.FirstOrDefault(i => i.Group.Quant?.IsRecommendedDefault == true);
-        foreach (var i in items)
-        {
-            var item = ReferenceEquals(i, candidate) ? new QuantItem(i.Group, i.Estimate, i.Verdict, true) : i;
+            var fit = QuantCatalog.Assess(g, info, ram, vram, EstimateContext, mmSize);
+            var text = L.F(fit.OnGpu ? "Models_EstimateGpu" : "Models_EstimateCpu", Units.FormatBytes(fit.NeededBytes), fit.Context / 1024 + "K");
+            var isPick = rec != null && ReferenceEquals(rec.Group, g);
+            var badge = isPick && rec!.ShowBadge;
+            var item = new QuantItem(g, text, fit.Verdict, badge, badge ? RecommendedHint(rec!) : null);
             Quants.Add(item);
-            if (item.Recommended) best = item;
+            if (isPick) best = item;
         }
         SelectedQuant = best ?? Quants.FirstOrDefault();
     }
+
+    private static string RecommendedHint(QuantRecommendation rec) => rec.Kind switch
+    {
+        QuantRecommendationKind.FitsGpu => L.F("Models_RecommendedGpu", Units.FormatBytes(rec.Fit!.AvailableBytes)),
+        QuantRecommendationKind.FitsMemory => L.F("Models_RecommendedRam", Units.FormatBytes(rec.Fit!.AvailableBytes)),
+        _ => L.Get("Models_RecommendedUnknown"),
+    };
 
     private bool CanDownload() => SelectedQuant != null && !IsSelectedDownloading;
 
@@ -497,6 +492,7 @@ public sealed partial class ModelsViewModel : PageViewModel
             ExpectedSize = f.Size > 0 ? f.Size : null,
             ExpectedSha256 = f.Sha256,
             Group = "model:" + repo,
+            Resumable = true,
         }, headers));
 
         var jobs = SelectedQuant.Group.Files.Select(Enqueue).ToList();

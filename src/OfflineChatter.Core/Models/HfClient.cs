@@ -187,12 +187,19 @@ public sealed class HfClient
     /// <summary>Все файлы весов репозитория (gguf, safetensors…), без частей формата diffusers — для моделей изображений.</summary>
     public async Task<IReadOnlyList<HfFile>> GetWeightFilesAsync(string repo, CancellationToken ct)
     {
+        return (await GetTreeFilesAsync(repo, ct).ConfigureAwait(false))
+            .Where(f => Images.ImagePresets.IsWeightFile(f.Path) && !Images.ImagePresets.IsDiffusersPart(f.Path))
+            .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Все файлы репозитория (без папок) из дерева ветки main.</summary>
+    private async Task<List<HfFile>> GetTreeFilesAsync(string repo, CancellationToken ct)
+    {
         var json = await _http.GetJsonAsync($"{Endpoint}/api/models/{repo}/tree/main?recursive=true", ct, Authorize).ConfigureAwait(false);
         return ((JArray)json)
             .Where(t => (string?)t["type"] == "file")
             .Select(t => new HfFile((string)t["path"]!, (long?)t["lfs"]?["size"] ?? (long?)t["size"] ?? 0, (string?)t["lfs"]?["oid"]))
-            .Where(f => Images.ImagePresets.IsWeightFile(f.Path) && !Images.ImagePresets.IsDiffusersPart(f.Path))
-            .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -222,10 +229,7 @@ public sealed class HfClient
 
     public async Task<HfRepoFiles> GetFilesAsync(string repo, CancellationToken ct)
     {
-        var json = await _http.GetJsonAsync($"{Endpoint}/api/models/{repo}/tree/main?recursive=true", ct, Authorize).ConfigureAwait(false);
-        var files = ((JArray)json)
-            .Where(t => (string?)t["type"] == "file")
-            .Select(t => new HfFile((string)t["path"]!, (long?)t["lfs"]?["size"] ?? (long?)t["size"] ?? 0, (string?)t["lfs"]?["oid"]))
+        var files = (await GetTreeFilesAsync(repo, ct).ConfigureAwait(false))
             .Where(f => f.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
             .ToList();
         return GroupFiles(files);

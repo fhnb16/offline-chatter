@@ -23,6 +23,7 @@
   <data name="Common_Retry" xml:space="preserve"><value>Повторить</value></data>
   <data name="Common_Browse" xml:space="preserve"><value>Обзор…</value></data>
   <data name="Common_Remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Отменить</value></data>
   <data name="Common_Refresh" xml:space="preserve"><value>Обновить</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Common_Save" xml:space="preserve"><value>Сохранить</value></data>
@@ -62,6 +63,8 @@
   <data name="Settings_DataPortable" xml:space="preserve"><value>Портативный режим: {0}</value></data>
   <data name="Settings_DataLocal" xml:space="preserve"><value>Папка данных: {0}</value></data>
   <data name="Settings_OpenData" xml:space="preserve"><value>Открыть папку данных</value></data>
+  <data name="Settings_Search" xml:space="preserve"><value>Поиск по настройкам</value></data>
+  <data name="Settings_SearchEmpty" xml:space="preserve"><value>Нет настроек, подходящих под запрос</value></data>
   <data name="Settings_OpenLogs" xml:space="preserve"><value>Открыть папку журналов</value></data>
   <data name="Appearance_Skin" xml:space="preserve"><value>Стиль элементов</value></data>
   <data name="Appearance_SkinHint" xml:space="preserve"><value>Родные темы WPF разных версий Windows работают на любой ОС</value></data>
@@ -206,7 +209,7 @@
   <data name="Models_Searching" xml:space="preserve"><value>Ищем модели на Hugging Face</value></data>
   <data name="Models_LoadingDetails" xml:space="preserve"><value>Загружаем сведения о модели</value></data>
   <data name="Models_ScanDone" xml:space="preserve"><value>Найдено моделей: {0}, новых: {1}</value></data>
-  <data name="Models_NoneYet" xml:space="preserve"><value>Моделей пока нет. Скачайте рекомендуемую ниже, найдите на Hugging Face или добавьте GGUF-файл с любого диска.</value></data>
+  <data name="Models_NoneYet" xml:space="preserve"><value>Моделей пока нет. Скачайте рекомендуемую на вкладке «Поиск» или добавьте GGUF-файл с любого диска.</value></data>
   <data name="Models_Use" xml:space="preserve"><value>Использовать</value></data>
   <data name="Models_Missing" xml:space="preserve"><value>Файл не найден — возможно, диск отключён</value></data>
   <data name="Models_ConfirmRemove" xml:space="preserve"><value>Удалить {0}?
@@ -236,6 +239,11 @@
   <data name="Models_HfToken" xml:space="preserve"><value>Токен Hugging Face</value></data>
   <data name="Models_HfTokenHint" xml:space="preserve"><value>Нужен только для закрытых моделей. Хранится зашифрованным (DPAPI).</value></data>
   <data name="Models_HfTokenSaved" xml:space="preserve"><value>Токен сохранён</value></data>
+  <data name="Models_TabSearch" xml:space="preserve"><value>Поиск</value></data>
+  <data name="Models_Recommended" xml:space="preserve"><value>Рекомендуется</value></data>
+  <data name="Models_RecommendedGpu" xml:space="preserve"><value>Помещается в {0} видеопамяти с запасом на контекст</value></data>
+  <data name="Models_RecommendedRam" xml:space="preserve"><value>Помещается в {0} свободной памяти с запасом на контекст</value></data>
+  <data name="Models_RecommendedUnknown" xml:space="preserve"><value>Баланс качества и размера; объём памяти определить не удалось</value></data>
   <data name="Quant_Tier_lossless" xml:space="preserve"><value>без потерь</value></data>
   <data name="Quant_Tier_high" xml:space="preserve"><value>высокое качество</value></data>
   <data name="Quant_Tier_balanced" xml:space="preserve"><value>баланс</value></data>
@@ -283,6 +291,7 @@
   <data name="Enum_FitVerdict_DoesNotFit" xml:space="preserve"><value>не помещается — уменьшите контекст или выберите квант меньше</value></data>
   <data name="Chat_Copy" xml:space="preserve"><value>Копировать</value></data>
   <data name="Chat_Copied" xml:space="preserve"><value>Скопировано</value></data>
+  <data name="Chat_CodeBlock" xml:space="preserve"><value>код</value></data>
   <data name="Chat_CopyLatex" xml:space="preserve"><value>Копировать LaTeX</value></data>
   <data name="Chat_Edit" xml:space="preserve"><value>Изменить</value></data>
   <data name="Chat_Regenerate" xml:space="preserve"><value>Сгенерировать заново</value></data>
@@ -303,6 +312,15 @@
   <data name="Chat_ModelPicker" xml:space="preserve"><value>Модель: локальная GGUF или подключённый API</value></data>
   <data name="Chat_LocalModels" xml:space="preserve"><value>локальная</value></data>
   <data name="Chat_Pin" xml:space="preserve"><value>Закрепить / открепить</value></data>
+  <data name="Chat_Rename" xml:space="preserve"><value>Переименовать</value></data>
+  <data name="Chat_MessageDeleted" xml:space="preserve"><value>Сообщение удалено</value></data>
+  <data name="Chat_RenameCurrent" xml:space="preserve"><value>Переименовать чат</value></data>
+  <data name="History_Pinned" xml:space="preserve"><value>Закреплённые</value></data>
+  <data name="History_Today" xml:space="preserve"><value>Сегодня</value></data>
+  <data name="History_Yesterday" xml:space="preserve"><value>Вчера</value></data>
+  <data name="History_Week" xml:space="preserve"><value>Последние 7 дней</value></data>
+  <data name="History_Month" xml:space="preserve"><value>Последние 30 дней</value></data>
+  <data name="History_Earlier" xml:space="preserve"><value>Раньше</value></data>
   <data name="Chat_ConfirmDelete" xml:space="preserve"><value>Удалить чат «{0}»?</value></data>
   <data name="Chat_AttachFilter" xml:space="preserve"><value>Изображения, текст, код, DOCX</value></data>
   <data name="Chat_AttachUnsupported" xml:space="preserve"><value>Неподдерживаемый файл: {0}</value></data>
@@ -312,6 +330,7 @@
   <data name="Chat_NoEngine" xml:space="preserve"><value>llama.cpp не установлен — откройте раздел «Движок»</value></data>
   <data name="Chat_StartingModel" xml:space="preserve"><value>Загрузка {0}…</value></data>
   <data name="Chat_ServerFailed" xml:space="preserve"><value>llama-server не запустился: {0}</value></data>
+  <data name="Error_NoDetails" xml:space="preserve"><value>сервер не сообщил причину, подробности — в журнале</value></data>
   <data name="Chat_ProviderMissing" xml:space="preserve"><value>API-провайдер удалён</value></data>
   <data name="Chat_LiveStats" xml:space="preserve"><value>Генерация: {0} ток · {1} ток/с · первый токен {2}</value></data>
   <data name="Chat_Context" xml:space="preserve"><value>Контекст {0} / {1}</value></data>
@@ -386,6 +405,8 @@
   <data name="Bench_NoBenchExe" xml:space="preserve"><value>Рядом с активным движком нет llama-bench.exe</value></data>
   <data name="Bench_Output" xml:space="preserve"><value>Вывод</value></data>
   <data name="Bench_Reports" xml:space="preserve"><value>Отчёты</value></data>
+  <data name="Bench_EmptyTitle" xml:space="preserve"><value>Отчётов пока нет</value></data>
+  <data name="Bench_EmptyText" xml:space="preserve"><value>Запустите llama-bench или chat-bench выше: отчёт сохранится здесь</value></data>
   <data name="Bench_ReportsHint" xml:space="preserve"><value>Отметьте отчёты, чтобы сравнить их и экспортировать только их</value></data>
   <data name="Bench_Compare" xml:space="preserve"><value>Сравнение</value></data>
   <data name="Bench_Exported" xml:space="preserve"><value>Сохранено: {0}</value></data>
@@ -506,6 +527,8 @@
   <data name="Enum_ConsentMode_Always" xml:space="preserve"><value>Разрешено всегда</value></data>
   <data name="Enum_ConsentMode_Disabled" xml:space="preserve"><value>Выключен</value></data>
   <data name="Mcp_Servers" xml:space="preserve"><value>Серверы MCP</value></data>
+  <data name="Mcp_EmptyTitle" xml:space="preserve"><value>Серверов MCP нет</value></data>
+  <data name="Mcp_EmptyText" xml:space="preserve"><value>Добавьте сервер ниже, импортируйте из Claude Desktop или отредактируйте mcp.json</value></data>
   <data name="Mcp_None" xml:space="preserve"><value>Серверов нет. Добавьте ниже, импортируйте из Claude Desktop или отредактируйте mcp.json (тот же формат «mcpServers»).</value></data>
   <data name="Mcp_Import" xml:space="preserve"><value>Импорт из Claude Desktop</value></data>
   <data name="Mcp_ImportTitle" xml:space="preserve"><value>Выберите claude_desktop_config.json</value></data>
@@ -532,6 +555,9 @@
   <data name="Nav_Compare" xml:space="preserve"><value>Сравнение моделей</value></data>
   <data name="Compare_Hint" xml:space="preserve"><value>Один промпт — две модели рядом (локальные или API). Две локальные модели отвечают по очереди.</value></data>
   <data name="Compare_Responding" xml:space="preserve"><value>Модель готовит ответ</value></data>
+  <data name="Compare_PromptHint" xml:space="preserve"><value>Задайте обеим моделям один вопрос</value></data>
+  <data name="Compare_EmptyTitle" xml:space="preserve"><value>Ответов пока нет</value></data>
+  <data name="Compare_EmptyText" xml:space="preserve"><value>Напишите вопрос выше и отправьте: модель ответит здесь</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Открыть Offline Chatter</value></data>
   <data name="Tray_QuickAsk" xml:space="preserve"><value>Быстрый вопрос</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Выход</value></data>
@@ -547,6 +573,18 @@
   <data name="Palette_Section" xml:space="preserve"><value>раздел</value></data>
   <data name="Palette_ToggleTheme" xml:space="preserve"><value>Переключить светлую / тёмную тему</value></data>
   <data name="Palette_StopServer" xml:space="preserve"><value>Остановить llama-server</value></data>
+  <data name="Shortcuts_Title" xml:space="preserve"><value>Горячие клавиши</value></data>
+  <data name="Shortcuts_Palette" xml:space="preserve"><value>Палитра команд</value></data>
+  <data name="Shortcuts_PaletteTip" xml:space="preserve"><value>Палитра команд (Ctrl+K): разделы, действия и чаты по названию</value></data>
+  <data name="Shortcuts_Search" xml:space="preserve"><value>Поиск по чатам</value></data>
+  <data name="Shortcuts_Send" xml:space="preserve"><value>Отправить сообщение</value></data>
+  <data name="Shortcuts_NewLine" xml:space="preserve"><value>Новая строка в сообщении</value></data>
+  <data name="Shortcuts_EditLast" xml:space="preserve"><value>Изменить последнее своё сообщение (в пустом поле ввода)</value></data>
+  <data name="Shortcuts_Stop" xml:space="preserve"><value>Остановить ответ</value></data>
+  <data name="Shortcuts_Paste" xml:space="preserve"><value>Вставить текст, картинку или файлы</value></data>
+  <data name="Shortcuts_Sidebar" xml:space="preserve"><value>Показать или скрыть боковую панель</value></data>
+  <data name="Shortcuts_Compact" xml:space="preserve"><value>Компактное окно</value></data>
+  <data name="Shortcuts_QuickAsk" xml:space="preserve"><value>Быстрый вопрос из любого места Windows</value></data>
   <data name="Settings_CloseToTray" xml:space="preserve"><value>Закрытие окна оставляет приложение в области уведомлений</value></data>
   <data name="Settings_QuickAskHotkey" xml:space="preserve"><value>Быстрый вопрос из любого места</value></data>
   <data name="Settings_Security" xml:space="preserve"><value>Безопасность</value></data>
@@ -583,6 +621,9 @@
   <data name="Welcome_UseApi" xml:space="preserve"><value>Подключить онлайн-API</value></data>
   <data name="Welcome_InstallAll" xml:space="preserve"><value>Установить всё</value></data>
   <data name="Welcome_Finish" xml:space="preserve"><value>Перейти в чат</value></data>
+  <data name="Welcome_TotalSize" xml:space="preserve"><value>Будет скачано: {0}</value></data>
+  <data name="Welcome_Cancelling" xml:space="preserve"><value>Отменяю…</value></data>
+  <data name="Welcome_Cancelled" xml:space="preserve"><value>Отменено — можно начать заново в любой момент</value></data>
   <data name="Welcome_AllDone" xml:space="preserve"><value>Всё готово — нажмите «Перейти в чат»</value></data>
   <data name="Welcome_Partial" xml:space="preserve"><value>Установлено не всё — см. сообщения выше.</value></data>
   <data name="Welcome_FirstPrompt" xml:space="preserve"><value>Привет! Коротко расскажи, что ты умеешь.</value></data>
@@ -1304,7 +1345,7 @@
   <data name="Img_Strength" xml:space="preserve"><value>Сила изменения</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0,3 сохраняет композицию и цвета, 0,8 — только общее расположение</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Размер</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера; пропорции сохраняют число пикселей</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера; «Авто» сохраняет родное для модели число пикселей</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Ширина</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Высота</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Поменять ширину и высоту</value></data>
@@ -1470,8 +1511,6 @@
   <data name="Img_TransparentHint" xml:space="preserve"><value>Промпт оборачивается в форму, рекомендованную авторами; PNG сохраняет альфа-канал</value></data>
   <data name="Img_SizeFromRef" xml:space="preserve"><value>По картинке</value></data>
   <data name="Img_SizeFromRefHint" xml:space="preserve"><value>Пропорции первого референса или исходника, размер кратен шагу модели</value></data>
-  <data name="Img_Size2K" xml:space="preserve"><value>2K</value></data>
-  <data name="Img_Size2KHint" xml:space="preserve"><value>Площадь вчетверо больше: родной размер правки Qwen-Image 2.1, примерно в 3–4 раза медленнее; плитки VAE включаются сами</value></data>
   <data name="Img_StepCache" xml:space="preserve"><value>Кэш шагов</value></data>
   <data name="Img_StepCacheHint" xml:space="preserve"><value>Пропускает похожие шаги: быстрее при 20 шагах и больше, портит модели на 4–8 шагов</value></data>
   <data name="Img_CacheOff" xml:space="preserve"><value>Выключен</value></data>
@@ -1569,10 +1608,18 @@
   <data name="Img_FinalReducedStatus" xml:space="preserve"><value>2K не помещается в видеопамять: финал в {0} × {1}</value></data>
   <data name="Img_RefsReducedForVram" xml:space="preserve"><value>Референсы уменьшены до {0} px, чтобы хватило видеопамяти</value></data>
   <data name="Img_Aspect" xml:space="preserve"><value>Пропорции</value></data>
-  <data name="Img_Scale" xml:space="preserve"><value>Масштаб</value></data>
-  <data name="Img_Scale1K" xml:space="preserve"><value>1K · быстро</value></data>
-  <data name="Img_Scale2K" xml:space="preserve"><value>2K · детальнее, дольше</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Свой размер</value></data>
+  <data name="Img_LongSide" xml:space="preserve"><value>Длинная сторона</value></data>
+  <data name="Img_LongSideHint" xml:space="preserve"><value>Длинная сторона результата в пикселях. Ширина это или высота — решают пропорции: первый референс, исходник или выбранное соотношение. Пустое поле — «Авто»</value></data>
+  <data name="Img_LongSideAuto" xml:space="preserve"><value>Авто</value></data>
+  <data name="Img_LongSideAutoNote" xml:space="preserve"><value>родной размер модели</value></data>
+  <data name="Img_LongSideAligned" xml:space="preserve"><value>округлено до кратного {0}</value></data>
+  <data name="Img_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Img_OrientLandscape" xml:space="preserve"><value>альбомная</value></data>
+  <data name="Img_OrientPortrait" xml:space="preserve"><value>книжная</value></data>
+  <data name="Img_OrientSquare" xml:space="preserve"><value>квадрат</value></data>
+  <data name="Img_SizeFromFirstRef" xml:space="preserve"><value>пропорции первого референса {0}</value></data>
+  <data name="Img_SizeFromSourceAt" xml:space="preserve"><value>пропорции исходника {0}</value></data>
   <data name="Img_KeepAspect" xml:space="preserve"><value>Сохранять пропорции</value></data>
   <data name="Img_KeepAspectHint" xml:space="preserve"><value>Замок закрыт: при правке ширины пересчитывается высота и наоборот, с округлением до шага модели</value></data>
 </root>

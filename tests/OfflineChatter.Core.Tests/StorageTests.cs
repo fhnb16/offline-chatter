@@ -107,6 +107,37 @@ public class SettingsStoreTests
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task ParallelUpdateAndSave_DoNotThrow_AndFileParses()
+    {
+        using var tmp = new TempDir();
+        var path = tmp.Combine("settings.json");
+        var store = new SettingsStore(path);
+        store.Load();
+
+        var errors = new System.Collections.Concurrent.ConcurrentBag<System.Exception>();
+        var workers = Enumerable.Range(0, 4).Select(w => System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                for (var i = 0; i < 150; i++)
+                {
+                    store.Update(s => s.Tools.Consent[$"mcp:s{w}/t{i}"] = OfflineChatter.Core.Tools.ConsentMode.Always, save: i % 3 == 0);
+                    store.Update(s => s.Models.ScanFolders.Add("p" + i), save: false);
+                    store.Save();
+                }
+            }
+            catch (System.Exception ex) { errors.Add(ex); }
+        })).ToArray();
+        await System.Threading.Tasks.Task.WhenAll(workers);
+
+        Assert.Empty(errors);
+        store.Save();
+        var back = new SettingsStore(path).Load();
+        Assert.Equal(600, back.Tools.Consent.Count);
+        Assert.Equal(600, back.Models.ScanFolders.Count);
+    }
+
+    [Fact]
     public void Load_CorruptFile_IsQuarantined_AndDefaultsUsed()
     {
         using var tmp = new TempDir();

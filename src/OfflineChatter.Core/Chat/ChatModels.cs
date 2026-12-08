@@ -191,10 +191,45 @@ public sealed class ChatSession
         copy.Tags = Tags.ToList();
         copy.ToolIds = ToolIds?.ToList();
         copy.Messages = Messages.Select(m => m.Snapshot()).ToList();
+        copy._index = null; // индекс указывает на сообщения оригинала
         return copy;
     }
 
-    public ChatMessage? Find(string? id) => id == null ? null : Messages.FirstOrDefault(m => m.Id == id);
+    // Индекс Id → сообщение: ActivePath/Siblings иначе квадратичны. Не сериализуется. Публикуется одним объектом,
+    // поэтому гонка двух потоков безвредна. Messages — обычный List, который меняют снаружи, поэтому индекс привязан
+    // к самому списку и его длине, а найденное сообщение сверяется по Id.
+    [Newtonsoft.Json.JsonIgnore]
+    private MessageIndex? _index;
+
+    private sealed class MessageIndex
+    {
+        public MessageIndex(List<ChatMessage> source)
+        {
+            Source = source;
+            Count = source.Count;
+            ById = new Dictionary<string, ChatMessage>(Count, StringComparer.Ordinal);
+            foreach (var m in source)
+                if (m.Id != null && !ById.ContainsKey(m.Id)) ById[m.Id] = m; // при повторе Id побеждает первое — как при линейном поиске
+        }
+
+        public readonly List<ChatMessage> Source;
+        public readonly int Count;
+        public readonly Dictionary<string, ChatMessage> ById;
+    }
+
+    public ChatMessage? Find(string? id)
+    {
+        if (id == null) return null;
+        var messages = Messages;
+        var index = _index;
+        if (index == null || !ReferenceEquals(index.Source, messages) || index.Count != messages.Count)
+            _index = index = new MessageIndex(messages);
+        if (index.ById.TryGetValue(id, out var found) && found.Id == id) return found;
+        // Промах: сообщение могли добавить/переименовать без изменения длины — проверяем честным поиском
+        var linear = messages.FirstOrDefault(m => m.Id == id);
+        if (linear != null) _index = null;
+        return linear;
+    }
 
     /// <summary>Сообщения активной ветки от корня к листу.</summary>
     public List<ChatMessage> ActivePath()

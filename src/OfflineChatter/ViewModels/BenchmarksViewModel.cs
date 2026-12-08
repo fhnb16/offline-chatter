@@ -42,6 +42,7 @@ public sealed partial class BenchmarksViewModel : PageViewModel
         _s = services;
         _main = main;
         _store = new ReportStore(services.Paths.Reports);
+        Reports.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasReports));
         _chatPrompts = string.Join(Environment.NewLine, ChatBench.DefaultPrompts);
         Reload();
     }
@@ -49,6 +50,7 @@ public sealed partial class BenchmarksViewModel : PageViewModel
     public override PageKind Kind => PageKind.Benchmarks;
 
     public ObservableCollection<ReportItem> Reports { get; } = new();
+    public bool HasReports => Reports.Count > 0;
     public ObservableCollection<CompareRow> Comparison { get; } = new();
     public ObservableCollection<string> CompareHeaders { get; } = new();
     public ObservableCollection<ModelOption> Targets => _main.Chat.ModelOptions;
@@ -122,7 +124,7 @@ public sealed partial class BenchmarksViewModel : PageViewModel
             engine.Manifest.Backend == Core.Engine.EngineBackend.Cpu ? null : I(GpuLayers) ?? 99, FlashAttention);
 
         // Сервер держит модель в памяти — на время замера останавливаем, чтобы цифры были честными
-        if (_s.Engine.Server.State != Core.Engine.ServerState.Stopped) _s.Engine.Server.Stop();
+        if (_s.Engine.Server.State != Core.Engine.ServerState.Stopped) await _s.StopServerAsync();
 
         await RunAsync(async ct =>
         {

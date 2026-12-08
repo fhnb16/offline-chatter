@@ -52,13 +52,34 @@ public partial class MainWindow : Window
         Title = native && !string.IsNullOrWhiteSpace(page) ? page + " - " + app : app;
     }
 
-    /// <summary>Ctrl+K — палитра команд, Ctrl+F — поиск по чатам.</summary>
+    /// <summary>Окно со списком горячих клавиш (F1, палитра команд).</summary>
+    public void ShowShortcuts() => new Views.ShortcutsWindow { Owner = this }.Show();
+
+    /// <summary>Палитра команд (Ctrl+K, кнопка в боковой панели).</summary>
+    public void ShowPalette() => new Views.CommandPalette(_vm) { Owner = this }.Show();
+
+    private void OnPaletteClick(object sender, RoutedEventArgs e) => ShowPalette();
+
+    /// <summary>Ctrl+K — палитра команд, Ctrl+F — поиск по чатам, F2 — переименовать чат, F1 — горячие клавиши.</summary>
     private void OnShortcut(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None && e.Key == System.Windows.Input.Key.F1)
+        {
+            ShowShortcuts();
+            e.Handled = true;
+            return;
+        }
+        if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None && e.Key == System.Windows.Input.Key.F2
+            && !_vm.IsCompact && !_vm.IsSidebarCollapsed && _vm.Chat.SelectedChat != null)
+        {
+            _vm.Chat.RenameChatCommand.Execute(_vm.Chat.SelectedChat);
+            e.Handled = true;
+            return;
+        }
         if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
         if (e.Key == System.Windows.Input.Key.K)
         {
-            new Views.CommandPalette(_vm) { Owner = this }.Show();
+            ShowPalette();
             e.Handled = true;
         }
         else if (e.Key == System.Windows.Input.Key.F)
@@ -75,6 +96,24 @@ public partial class MainWindow : Window
             SearchBox.SelectAll();
             e.Handled = true;
         }
+    }
+
+    // ---------- Переименование чата в списке ----------
+
+    /// <summary>Поле переименования появилось — сразу фокус и выделение, чтобы можно было печатать новое название.</summary>
+    private void OnRenameBoxVisible(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox box || !box.IsVisible) return;
+        box.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            box.Focus();
+            box.SelectAll();
+        }), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void OnRenameBoxLostFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox { DataContext: ChatListItem item }) _vm.Chat.CommitRenameCommand.Execute(item);
     }
 
     protected override void OnSourceInitialized(EventArgs e)

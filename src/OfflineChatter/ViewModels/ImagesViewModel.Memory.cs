@@ -256,7 +256,7 @@ public sealed partial class ImagesViewModel
     // ---------------- Пропорции и масштаб: два списка вместо ряда кнопок ----------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomSize))]
+    [NotifyPropertyChangedFor(nameof(IsCustomSize), nameof(ShowLongSide))]
     private AspectOption? _selectedAspect;
 
     private bool _syncingAspect;
@@ -279,6 +279,7 @@ public sealed partial class ImagesViewModel
         else if (value.IsCustom) SizeFromRef = false;
         else SetAspect(value);
         SyncAspect();
+        UpdateSizeSummary();
     }
 
     /// <summary>Выбрать в списке пропорций то, что соответствует текущему размеру.</summary>
@@ -298,21 +299,4 @@ public sealed partial class ImagesViewModel
         }
     }
 
-    public IReadOnlyList<ScaleOption> Scales { get; } = new[]
-    {
-        new ScaleOption(false, L.Get("Img_Scale1K")),
-        new ScaleOption(true, L.Get("Img_Scale2K")),
-    };
-
-    public ScaleOption SelectedScale
-    {
-        get => Scales[Is2K ? 1 : 0];
-        set
-        {
-            if (value != null) Is2K = value.Is2K;
-        }
-    }
 }
-
-/// <summary>Масштаб размера: 1K (быстро) или 2K (площадь ×4).</summary>
-public sealed record ScaleOption(bool Is2K, string Title);

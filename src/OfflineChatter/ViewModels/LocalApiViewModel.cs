@@ -234,9 +234,9 @@ public sealed partial class LocalApiViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void StopServer()
+    private async Task StopServer()
     {
-        _s.Engine.Server.Stop();
+        await _s.StopServerAsync();
         Message = L.Get("Api_Stopped");
     }
 

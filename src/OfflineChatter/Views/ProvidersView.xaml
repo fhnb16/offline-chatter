@@ -32,7 +32,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                         <CheckBox Content="{l:Loc Providers_Enabled}" IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding RemoveCommand}" ToolTip="{l:Loc Common_Remove}">
+                                        <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding RemoveCommand}" ToolTip="{l:Loc Common_Remove}" AutomationProperties.Name="{l:Loc Common_Remove}">
                                             <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}" />
                                         </Button>
                                     </StackPanel>

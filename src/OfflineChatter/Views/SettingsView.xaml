@@ -28,14 +28,19 @@
         <!-- Заголовок и вкладки: остаются на месте при прокрутке -->
         <StackPanel DockPanel.Dock="Top" Margin="24,20,24,0">
             <TextBlock Text="{l:Loc Nav_Settings}" Style="{StaticResource PageTitleText}" Margin="0,0,0,12" />
+            <!-- Поиск по подписям настроек во всех вкладках (логика в code-behind); Esc очищает, Ctrl+F — фокус -->
+            <TextBox x:Name="SearchInput" Style="{DynamicResource SearchBox}" Tag="{l:Loc Settings_Search}" Margin="0,0,0,8"
+                     AutomationProperties.Name="{l:Loc Settings_Search}" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" />
             <!-- Вкладки: во Fluent — плоская полоса, в системных скинах — родные вкладки Windows -->
-            <TabControl Style="{DynamicResource TabStrip}" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+            <TabControl x:Name="SectionTabs" Style="{DynamicResource TabStrip}" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
                         ItemTemplate="{StaticResource EnumItemTemplate}" ContentTemplate="{StaticResource EmptyTemplate}" />
             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4,0,0" />
         </StackPanel>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="24,8,24,32">
+        <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,8,24,32">
+            <TextBlock x:Name="NoResults" Text="{l:Loc Settings_SearchEmpty}" Style="{StaticResource CaptionText}" TextAlignment="Center" Margin="0,24" Visibility="Collapsed" />
+            <Grid x:Name="SectionsHost">
 
                 <!-- ================= Общие ================= -->
                 <StackPanel Visibility="{Binding SelectedSection, Converter={StaticResource EqualsToVisibility}, ConverterParameter=General}">
@@ -72,7 +77,7 @@
                         <CheckBox IsChecked="{Binding SendWithCtrlEnter}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_SendCtrlEnter}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_SendCtrlEnterHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_SendCtrlEnterHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -80,7 +85,7 @@
                         <CheckBox IsChecked="{Binding AutoTitle}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_AutoTitle}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_AutoTitleHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_AutoTitleHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -93,7 +98,7 @@
                         <CheckBox IsChecked="{Binding QuickAskHotkey}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_QuickAskHotkey}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{Binding QuickAskHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{Binding QuickAskHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -103,7 +108,7 @@
                         <CheckBox IsChecked="{Binding IsCompact}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_Compact}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_CompactHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_CompactHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -111,7 +116,7 @@
                         <CheckBox IsChecked="{Binding IsSidebarCollapsed}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_SidebarCollapsed}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_SidebarCollapsedHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_SidebarCollapsedHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -169,7 +174,7 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Appearance_Skin}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Appearance_SkinHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Appearance_SkinHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <ComboBox ItemsSource="{Binding SkinOptions}" SelectedItem="{Binding Skin}" ItemTemplate="{StaticResource EnumItemTemplate}" />
                         </c:AdaptiveRow>
@@ -184,7 +189,7 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Appearance_Backdrop}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Appearance_BackdropHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Appearance_BackdropHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <ComboBox ItemsSource="{Binding BackdropOptions}" SelectedItem="{Binding Backdrop}" ItemTemplate="{StaticResource EnumItemTemplate}" />
                         </c:AdaptiveRow>
@@ -203,7 +208,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource SwatchButton}" Background="{Binding}" ToolTip="{Binding}"
+                                        <Button Style="{StaticResource SwatchButton}" Background="{Binding}" ToolTip="{Binding}" AutomationProperties.Name="{Binding}"
                                                 Command="{Binding DataContext.PickSwatchCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}" />
                                     </DataTemplate>
@@ -220,7 +225,7 @@
                         </Expander.Header>
                         <Border Style="{StaticResource SettingCard}" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="{l:Loc Appearance_DiagnosticsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                <TextBlock Text="{l:Loc Appearance_DiagnosticsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" Visibility="{DynamicResource UiHintVisibility}" />
                                 <TextBox Text="{Binding BackdropDiagnostics, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                          FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" />
                                 <Button Content="{l:Loc Appearance_CopyDiagnostics}" Command="{Binding CopyBackdropDiagnosticsCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
@@ -247,7 +252,7 @@
                                 <c:AdaptiveRow Style="{StaticResource Row}" Margin="0,8,0,0">
                                     <StackPanel>
                                         <TextBlock Text="{l:Loc Fonts_Size}" Style="{StaticResource SettingLabel}" />
-                                        <TextBlock Text="{l:Loc Fonts_UiSizeHint}" Style="{StaticResource CaptionText}" />
+                                        <TextBlock Text="{l:Loc Fonts_UiSizeHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                     </StackPanel>
                                     <ComboBox ItemsSource="{Binding UiSizes}" SelectedItem="{Binding UiSize}" DisplayMemberPath="Title" VerticalAlignment="Center" />
                                 </c:AdaptiveRow>
@@ -279,7 +284,7 @@
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Fonts_Code}" Style="{StaticResource SectionHeaderText}" Margin="0,0,0,2" />
-                                <TextBlock Text="{l:Loc Fonts_CodeHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                <TextBlock Text="{l:Loc Fonts_CodeHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" Visibility="{DynamicResource UiHintVisibility}" />
                                 <c:AdaptiveRow Style="{StaticResource Row}">
                                     <TextBlock Text="{l:Loc Fonts_Family}" Style="{StaticResource SettingLabel}" VerticalAlignment="Center" />
                                     <ComboBox ItemsSource="{Binding CodeFamilies}" SelectedItem="{Binding CodeFamily}" DisplayMemberPath="Title" />
@@ -296,25 +301,27 @@
                             </StackPanel>
                         </Border>
 
+                        <StackPanel Visibility="{DynamicResource UiAdvancedVisibility}">
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Fonts_Rendering}" Style="{StaticResource SectionHeaderText}" Margin="0,0,0,8" />
                                 <c:AdaptiveRow Style="{StaticResource Row}">
                                     <StackPanel>
                                         <TextBlock Text="{l:Loc Fonts_Sharpness}" Style="{StaticResource SettingLabel}" />
-                                        <TextBlock Text="{Binding SharpnessHint}" Style="{StaticResource CaptionText}" />
+                                        <TextBlock Text="{Binding SharpnessHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                     </StackPanel>
                                     <ComboBox ItemsSource="{Binding SharpnessOptions}" SelectedItem="{Binding Sharpness}" ItemTemplate="{StaticResource EnumItemTemplate}" VerticalAlignment="Center" />
                                 </c:AdaptiveRow>
                                 <c:AdaptiveRow Style="{StaticResource Row}" Margin="0,8,0,0">
                                     <StackPanel>
                                         <TextBlock Text="{l:Loc Fonts_Smoothing}" Style="{StaticResource SettingLabel}" />
-                                        <TextBlock Text="{l:Loc Fonts_SmoothingHint}" Style="{StaticResource CaptionText}" />
+                                        <TextBlock Text="{l:Loc Fonts_SmoothingHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                     </StackPanel>
                                     <ComboBox ItemsSource="{Binding SmoothingOptions}" SelectedItem="{Binding Smoothing}" ItemTemplate="{StaticResource EnumItemTemplate}" VerticalAlignment="Center" />
                                 </c:AdaptiveRow>
                             </StackPanel>
                         </Border>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
 
@@ -363,7 +370,7 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_ImageMaxSide}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_ImageMaxSideHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_ImageMaxSideHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <ComboBox ItemsSource="{Binding ImageSizeOptions}" SelectedItem="{Binding ImageMaxSide}" DisplayMemberPath="Title" />
                         </c:AdaptiveRow>
@@ -378,7 +385,7 @@
                         <CheckBox IsChecked="{Binding KeepPngWithAlpha}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_ImageKeepPng}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_ImageKeepPngHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_ImageKeepPngHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -388,7 +395,7 @@
                         <CheckBox IsChecked="{Binding ToolsByDefault}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_ToolsByDefault}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_ToolsByDefaultHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_ToolsByDefaultHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -409,11 +416,11 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Net_Interface}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Net_InterfaceHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Net_InterfaceHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="6,0,0,0" Height="32" Width="32"
-                                        Command="{Binding RefreshAdaptersCommand}" ToolTip="{l:Loc Common_Refresh}">
+                                        Command="{Binding RefreshAdaptersCommand}" ToolTip="{l:Loc Common_Refresh}" AutomationProperties.Name="{l:Loc Common_Refresh}">
                                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                 </Button>
                                 <ComboBox ItemsSource="{Binding Adapters}" SelectedItem="{Binding SelectedInterface}" DisplayMemberPath="Title" />
@@ -453,9 +460,10 @@
                                     <PasswordBox x:Name="ProxyPassword" LostFocus="OnProxyPasswordLostFocus" />
                                 </c:AdaptiveRow>
 
+                                <StackPanel Visibility="{DynamicResource UiAdvancedVisibility}">
                                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,14,0,12" />
                                 <TextBlock Text="{l:Loc Net_ProxyLink}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Net_ProxyLinkHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
+                                <TextBlock Text="{l:Loc Net_ProxyLinkHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,6" Visibility="{DynamicResource UiHintVisibility}" />
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="{l:Loc Net_ProxyLinkApply}" Command="{Binding ApplyProxyLinkCommand}" Margin="8,0,0,0" />
                                     <TextBox Text="{Binding ProxyLink, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}"
@@ -463,18 +471,20 @@
                                 </DockPanel>
                                 <TextBlock Text="{Binding ProxyLinkStatus}" Style="{StaticResource CaptionText}" Margin="0,6,0,0"
                                            Visibility="{Binding ProxyLinkStatus, Converter={StaticResource NullToCollapsed}}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="{l:Loc Net_ManagedStackNote}" Style="{StaticResource CaptionText}" Margin="4,0,0,8"
                                Visibility="{Binding UsesManagedStack, Converter={StaticResource BoolToVisibility}}" />
 
+                    <StackPanel Visibility="{DynamicResource UiAdvancedVisibility}">
                     <TextBlock Text="{l:Loc Net_SecurityTitle}" Style="{StaticResource GroupTitle}" />
                     <Border Style="{StaticResource SettingCard}">
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Net_Tls}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Net_TlsHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Net_TlsHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                 <TextBlock Text="{Binding RootsInfo}" Style="{StaticResource CaptionText}" />
                             </StackPanel>
                             <ComboBox ItemsSource="{Binding TlsModes}" SelectedItem="{Binding TlsMode}" ItemTemplate="{StaticResource EnumItemTemplate}" />
@@ -486,8 +496,9 @@
                             <ComboBox ItemsSource="{Binding TimeoutOptions}" SelectedItem="{Binding TimeoutSeconds}" />
                         </c:AdaptiveRow>
                     </Border>
+                    </StackPanel>
 
-                    <TextBlock Text="{l:Loc Net_DownloadsTitle}" Style="{StaticResource GroupTitle}" />
+<TextBlock Text="{l:Loc Net_DownloadsTitle}" Style="{StaticResource GroupTitle}" />
                     <Border Style="{StaticResource SettingCard}">
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <TextBlock Text="{l:Loc Net_Concurrent}" Style="{StaticResource SettingLabel}" />
@@ -498,15 +509,16 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Net_SpeedLimit}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Net_SpeedLimitHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Net_SpeedLimitHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <TextBox Text="{Binding SpeedLimitKBps}" />
                         </c:AdaptiveRow>
                     </Border>
+                    <StackPanel Visibility="{DynamicResource UiAdvancedVisibility}">
                     <Border Style="{StaticResource SettingCard}">
                         <StackPanel>
                             <TextBlock Text="{l:Loc Net_Mirrors}" Style="{StaticResource SettingLabel}" />
-                            <TextBlock Text="{l:Loc Net_MirrorsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                            <TextBlock Text="{l:Loc Net_MirrorsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" Visibility="{DynamicResource UiHintVisibility}" />
                             <c:AdaptiveRow Style="{StaticResource Row}">
                                 <TextBlock Text="{l:Loc Net_HfMirror}" Style="{StaticResource CaptionText}" />
                                 <TextBox Text="{Binding HfEndpoint}" />
@@ -521,6 +533,7 @@
                             </c:AdaptiveRow>
                         </StackPanel>
                     </Border>
+                    </StackPanel>
 
                     <Border Style="{StaticResource SettingCard}" Margin="0,16,0,8">
                         <StackPanel>
@@ -569,7 +582,7 @@
                             <CheckBox IsChecked="{Binding ExposeApi}">
                                 <StackPanel>
                                     <TextBlock Text="{l:Loc Api_Enable}" Style="{StaticResource SettingLabel}" />
-                                    <TextBlock Text="{l:Loc Api_EnableHint}" Style="{StaticResource CaptionText}" />
+                                    <TextBlock Text="{l:Loc Api_EnableHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                 </StackPanel>
                             </CheckBox>
                         </Border>
@@ -583,7 +596,7 @@
                             <Border Style="{StaticResource SettingCard}">
                                 <StackPanel>
                                     <TextBlock Text="{l:Loc Api_Key}" Style="{StaticResource SettingLabel}" />
-                                    <TextBlock Text="{l:Loc Api_KeyHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                    <TextBlock Text="{l:Loc Api_KeyHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" Visibility="{DynamicResource UiHintVisibility}" />
                                     <Grid>
                                         <TextBox Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged, Delay=600}" FontFamily="{DynamicResource MonoFontFamily}"
                                                  Visibility="{Binding IsKeyVisible, Converter={StaticResource BoolToVisibility}}" />
@@ -620,7 +633,7 @@
                                     <c:AdaptiveRow Style="{StaticResource Row}">
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Api_Listen}" Style="{StaticResource SettingLabel}" />
-                                            <TextBlock Text="{l:Loc Api_ListenHint}" Style="{StaticResource CaptionText}" />
+                                            <TextBlock Text="{l:Loc Api_ListenHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                                         </StackPanel>
                                         <ComboBox ItemsSource="{Binding ListenOptions}" SelectedItem="{Binding Listen}" DisplayMemberPath="Title" />
                                     </c:AdaptiveRow>
@@ -633,7 +646,7 @@
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Api_Url}" Style="{StaticResource SettingLabel}" />
                                 <DockPanel Margin="0,6,0,0">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}">
                                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                     </Button>
                                     <StackPanel>
@@ -646,15 +659,15 @@
                                 </DockPanel>
                                 <TextBlock Text="{l:Loc Api_ModelId}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelIdCommand}" ToolTip="{l:Loc Api_Copy}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelIdCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}">
                                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                     </Button>
                                     <TextBox Text="{Binding ModelId, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
                                 </DockPanel>
-                                <TextBlock Text="{l:Loc Api_ModelIdHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
+                                <TextBlock Text="{l:Loc Api_ModelIdHint}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" Visibility="{DynamicResource UiHintVisibility}" />
                                 <TextBlock Text="{l:Loc Api_ModelsExample}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelsExampleCommand}" ToolTip="{l:Loc Api_Copy}"
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyModelsExampleCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}"
                                             VerticalAlignment="Top">
                                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                     </Button>
@@ -665,7 +678,7 @@
                                 </DockPanel>
                                 <TextBlock Text="{l:Loc Api_Example}" Style="{StaticResource CaptionText}" Margin="0,12,0,4" />
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}"
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}"
                                             VerticalAlignment="Top">
                                         <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                     </Button>
@@ -709,7 +722,7 @@
                                 <CheckBox IsChecked="{Binding ExposeApi}">
                                     <StackPanel>
                                         <TextBlock Text="{l:Loc ImgApi_Expose}" Style="{StaticResource BodyText}" />
-                                        <TextBlock Text="{l:Loc ImgApi_ExposeHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{l:Loc ImgApi_ExposeHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Visibility="{DynamicResource UiHintVisibility}" />
                                     </StackPanel>
                                 </CheckBox>
                                 <StackPanel Visibility="{Binding ExposeApi, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
@@ -757,7 +770,7 @@
                                     </WrapPanel>
                                     <TextBlock Text="{Binding ApiStatus}" Style="{StaticResource CaptionText}" Margin="0,10,0,0" TextWrapping="Wrap" />
                                     <DockPanel Margin="0,8,0,0">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyUrlCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}">
                                             <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                         </Button>
                                         <TextBlock Style="{StaticResource StatText}" FontSize="{DynamicResource CaptionFontSize}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center">
@@ -767,13 +780,13 @@
                                     <TextBlock Text="{l:Loc ImgApi_Endpoints}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     <TextBlock Text="{l:Loc ImgApi_ExampleTitle}" Style="{StaticResource SettingLabel}" />
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}" VerticalAlignment="Top">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyExampleCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}" VerticalAlignment="Top">
                                             <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                         </Button>
                                         <TextBox Text="{Binding Example, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" />
                                     </DockPanel>
                                     <DockPanel Margin="0,6,0,0">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyEditExampleCommand}" ToolTip="{l:Loc Api_Copy}" VerticalAlignment="Top">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyEditExampleCommand}" ToolTip="{l:Loc Api_Copy}" AutomationProperties.Name="{l:Loc Api_Copy}" VerticalAlignment="Top">
                                             <Path Data="{StaticResource IconCopy}" Style="{StaticResource IconPath}" />
                                         </Button>
                                         <TextBox Text="{Binding EditExample, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFontFamily}" FontSize="{DynamicResource CaptionFontSize}" />
@@ -793,7 +806,7 @@
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <CheckBox IsChecked="{Binding Enabled}" Content="{l:Loc Api_RelayEnable}" />
-                                <TextBlock Text="{l:Loc Api_RelayHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBlock Text="{l:Loc Api_RelayHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{DynamicResource UiHintVisibility}" />
                                 <StackPanel IsEnabled="{Binding Enabled}" Margin="0,8,0,0">
                                     <c:AdaptiveRow Style="{StaticResource Row}">
                                         <TextBlock Text="{l:Loc Api_RelayProvider}" Style="{StaticResource SettingLabel}" />
@@ -822,7 +835,7 @@
                         <CheckBox IsChecked="{Binding OfflineMode}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Net_Offline}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Net_OfflineHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Net_OfflineHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -830,7 +843,7 @@
                         <CheckBox IsChecked="{Binding CheckUpdates}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Update_AutoCheck}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Update_AutoCheckHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Update_AutoCheckHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -838,7 +851,7 @@
                         <CheckBox IsChecked="{Binding LogMessageContent}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_LogContent}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Settings_LogContentHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Settings_LogContentHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                         </CheckBox>
                     </Border>
@@ -847,7 +860,7 @@
                     <Border Style="{StaticResource SettingCard}">
                         <StackPanel>
                             <TextBlock Text="{Binding SecurityState}" Style="{StaticResource BodyText}" />
-                            <TextBlock Text="{l:Loc Security_Hint}" Style="{StaticResource CaptionText}" Margin="0,2,0,10" />
+                            <TextBlock Text="{l:Loc Security_Hint}" Style="{StaticResource CaptionText}" Margin="0,2,0,10" Visibility="{DynamicResource UiHintVisibility}" />
                             <c:AdaptiveRow Style="{StaticResource Row}">
                                 <TextBlock Text="{l:Loc Security_NewPassword}" Style="{StaticResource CaptionText}" />
                                 <PasswordBox x:Name="MasterPwd" />
@@ -873,7 +886,7 @@
                     <TextBlock Text="{l:Loc Data_ChatsTitle}" Style="{StaticResource GroupTitle}" />
                     <Border Style="{StaticResource SettingCard}">
                         <StackPanel>
-                            <TextBlock Text="{l:Loc Data_ChatsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,10" />
+                            <TextBlock Text="{l:Loc Data_ChatsHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,10" Visibility="{DynamicResource UiHintVisibility}" />
                             <WrapPanel>
                                 <Button Command="{Binding ExportChatsCommand}" Margin="0,0,8,4">
                                     <StackPanel Orientation="Horizontal">
@@ -894,7 +907,7 @@
                     <TextBlock Text="{l:Loc Data_BackupTitle}" Style="{StaticResource GroupTitle}" />
                     <Border Style="{StaticResource SettingCard}">
                         <StackPanel>
-                            <TextBlock Text="{l:Loc Data_BackupHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                            <TextBlock Text="{l:Loc Data_BackupHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" Visibility="{DynamicResource UiHintVisibility}" />
                             <CheckBox IsChecked="{Binding IncludeChats}" Margin="0,0,0,10">
                                 <TextBlock Text="{l:Loc Data_IncludeChats}" Style="{StaticResource SettingLabel}" />
                             </CheckBox>
@@ -977,7 +990,7 @@
                         <c:AdaptiveRow Style="{StaticResource Row}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Update_Repo}" Style="{StaticResource SettingLabel}" />
-                                <TextBlock Text="{l:Loc Update_RepoHint}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{l:Loc Update_RepoHint}" Style="{StaticResource CaptionText}" Visibility="{DynamicResource UiHintVisibility}" />
                             </StackPanel>
                             <TextBlock Text="{Binding ReleasesSource}" FontFamily="{DynamicResource MonoFontFamily}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
@@ -985,6 +998,7 @@
                     </Border>
                 </StackPanel>
             </Grid>
+            </StackPanel>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

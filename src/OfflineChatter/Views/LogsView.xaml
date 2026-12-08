@@ -23,7 +23,7 @@
                 <CheckBox Content="{l:Loc Logs_Auto}" IsChecked="{Binding AutoRefresh}" VerticalAlignment="Center" Margin="0,0,10,4" />
                 <Button Content="{l:Loc Logs_Copy}" Command="{Binding CopyAllCommand}" Margin="0,0,6,4" />
                 <Button Content="{l:Loc Logs_Bundle}" Command="{Binding BundleCommand}" Margin="0,0,6,4" />
-                <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenFolderCommand}" Margin="0,0,0,4" ToolTip="{l:Loc Settings_OpenLogs}">
+                <Button Style="{DynamicResource SubtleButtonStyle}" Command="{Binding OpenFolderCommand}" Margin="0,0,0,4" ToolTip="{l:Loc Settings_OpenLogs}" AutomationProperties.Name="{l:Loc Settings_OpenLogs}">
                     <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" />
                 </Button>
             </WrapPanel>

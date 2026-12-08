@@ -31,6 +31,7 @@ public sealed partial class ChatListItem : ObservableObject
         Session = session;
         _title = string.IsNullOrWhiteSpace(session.Title) ? L.Get("Chat_NewTitle") : session.Title;
         _pinned = session.Pinned;
+        _group = HistoryGroups.For(session.Pinned, session.UpdatedAt, DateTime.Now);
     }
 
     public ChatSession Session { get; }
@@ -38,8 +39,37 @@ public sealed partial class ChatListItem : ObservableObject
     [ObservableProperty] private string _title;
     [ObservableProperty] private bool _pinned;
 
+    /// <summary>Группа в боковой панели: закреплённые, сегодня, вчера, неделя, месяц, раньше.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupTitle))]
+    private HistoryGroup _group;
+
+    public string GroupTitle => L.Get("History_" + Group);
+
+    /// <summary>Для сортировки внутри группы: новые сверху.</summary>
+    public DateTime UpdatedAt => Session.UpdatedAt;
+
+    // ----- Переименование прямо в списке (F2, контекстное меню, палитра) -----
+
+    [ObservableProperty] private bool _isEditing;
+    [ObservableProperty] private string _editTitle = string.Empty;
+
     partial void OnTitleChanged(string value) => Session.Title = value;
-    partial void OnPinnedChanged(bool value) => Session.Pinned = value;
+
+    partial void OnPinnedChanged(bool value)
+    {
+        Session.Pinned = value;
+        RefreshGroup();
+    }
+
+    /// <summary>Пересчитать группу по дате; true — группа сменилась и список нужно перегруппировать.</summary>
+    public bool RefreshGroup()
+    {
+        var g = HistoryGroups.For(Session.Pinned, Session.UpdatedAt, DateTime.Now);
+        if (g == Group) return false;
+        Group = g;
+        return true;
+    }
 }
 
 public sealed class AttachmentView
@@ -108,6 +138,9 @@ public sealed partial class MessageViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsThinking), nameof(ReasoningHeader), nameof(ReasoningTail))]
     private bool _isStreaming;
+
+    /// <summary>Блок рассуждений раскрыт: хранится здесь, а не в Expander — лента виртуализирована, и контрол пересоздаётся при прокрутке.</summary>
+    [ObservableProperty] private bool _isReasoningExpanded;
 
     [ObservableProperty] private bool _isPreparing;
     [ObservableProperty] private string? _preparingText;
@@ -196,6 +229,8 @@ public sealed class ToolCallView
         Images = call.Images?.Select(a => new AttachmentView(a)).ToList() ?? new List<AttachmentView>();
     }
     public ToolCall Call { get; }
+    /// <summary>Карточка раскрыта (переживает прокрутку виртуализированной ленты).</summary>
+    public bool IsExpanded { get; set; }
     public string Header => Call.Name + (Call.Result == null ? " …" : Call.IsError ? " — " + L.Get("Download_Failed") : string.Empty);
     public string Arguments => Call.Arguments;
     public string Result => Call.Result == null ? string.Empty : Call.Result.Length > 3000 ? Call.Result.Substring(0, 3000) + "…" : Call.Result;
@@ -240,10 +275,12 @@ public sealed partial class ChatPageViewModel : PageViewModel
             if (e.PropertyName == nameof(ServerInsightViewModel.State)) RefreshTokens();
         };
         _isInspectorVisible = services.Settings.Current.Window.InspectorVisible;
-        foreach (var c in services.Chats.LoadAll()) Chats.Add(new ChatListItem(c));
         _filtered = CollectionViewSource.GetDefaultView(Chats);
         _filtered.Filter = o => o is ChatListItem c && ChatStore.Matches(c.Session, SearchText);
-        _filtered.SortDescriptions.Add(new SortDescription(nameof(ChatListItem.Pinned), ListSortDirection.Descending));
+        // Группы по дате (закреплённые, сегодня, вчера…); внутри группы — новые сверху
+        _filtered.SortDescriptions.Add(new SortDescription(nameof(ChatListItem.Group), ListSortDirection.Ascending));
+        _filtered.SortDescriptions.Add(new SortDescription(nameof(ChatListItem.UpdatedAt), ListSortDirection.Descending));
+        _filtered.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ChatListItem.GroupTitle)));
         RefreshModels();
         _s.Providers.Changed += (_, _) => RefreshModels();
         _s.Prompts.Changed += (_, _) =>
@@ -252,8 +289,43 @@ public sealed partial class ChatPageViewModel : PageViewModel
             SyncPreset();
         };
 
-        if (Chats.Count == 0) NewChat();
-        else SelectedChat = Chats[0];
+        // Чаты читаются в фоне: окно появляется сразу, история — по готовности
+        ChatsLoaded = LoadChatsAsync();
+    }
+
+    /// <summary>Завершается, когда история чатов прочитана с диска (аргументы --chat/--prompt и Jump List ждут её).</summary>
+    public Task ChatsLoaded { get; }
+
+    private async Task LoadChatsAsync()
+    {
+        IReadOnlyList<ChatSession> loaded;
+        try
+        {
+            loaded = await _s.Chats.LoadAllAsync();
+        }
+        catch (Exception ex)
+        {
+            // Папка чатов недоступна — работаем с пустой историей, а не падаем при запуске
+            Log.Error("Chats", "Cannot load chats", ex);
+            loaded = Array.Empty<ChatSession>();
+        }
+        // Пока шло чтение, пользователь мог начать новый чат — он остаётся, загруженные добавляются
+        var known = new HashSet<string>(Chats.Select(c => c.Session.Id));
+        ChatListItem? first = null;
+        // Одна пересортировка и перегруппировка списка вместо сотни
+        using (_filtered.DeferRefresh())
+        {
+            foreach (var c in loaded)
+            {
+                if (!known.Add(c.Id)) continue;
+                var item = new ChatListItem(c);
+                first ??= item;
+                Chats.Add(item);
+            }
+        }
+        if (SelectedChat != null) return;
+        if (first != null) SelectedChat = first;
+        else if (Chats.Count == 0) NewChat();
     }
 
     /// <summary>Состояние llama-server, сборка и модель (шапка и правая панель).</summary>
@@ -507,21 +579,49 @@ public sealed partial class ChatPageViewModel : PageViewModel
     /// <summary>Сообщения, которые сейчас генерируются (по id): переживают пересборку ленты.</summary>
     private readonly Dictionary<string, MessageViewModel> _live = new();
 
+    /// <summary>
+    /// Лента = активная ветка. Общее начало со старой лентой (смена варианта, удаление, новый ответ) остаётся
+    /// на месте — пересоздаётся только хвост: в длинном чате не перерисовываются все пузыри с Markdown.
+    /// </summary>
     private void RebuildMessages()
     {
-        Messages.Clear();
         var s = SelectedChat?.Session;
-        if (s != null)
+        var path = s == null
+            ? new List<ChatMessage>()
+            : s.ActivePath().Where(m => m.Role is ChatRole.User or ChatRole.Assistant).ToList();
+
+        MessageViewModel Create(ChatMessage m)
         {
-            foreach (var m in s.ActivePath().Where(m => m.Role is ChatRole.User or ChatRole.Assistant))
-            {
-                var siblings = s.Siblings(m);
-                // Ответ, который ещё генерируется, — тот же объект, что обновляет поток: иначе после возврата
-                // из настроек или другого чата пузырь оставался пустым до конца генерации
-                Messages.Add(_live.TryGetValue(m.Id, out var live) ? live : new MessageViewModel(m, Math.Max(0, siblings.ToList().IndexOf(m)), siblings.Count));
-            }
+            // Ответ, который ещё генерируется, — тот же объект, что обновляет поток: иначе после возврата
+            // из настроек или другого чата пузырь оставался пустым до конца генерации
+            if (_live.TryGetValue(m.Id, out var live)) return live;
+            var siblings = s!.Siblings(m);
+            return new MessageViewModel(m, Math.Max(0, siblings.ToList().IndexOf(m)), siblings.Count);
         }
+
+        var keep = 0;
+        while (keep < path.Count && keep < Messages.Count && CanReuse(Messages[keep], path[keep], s!)) keep++;
+        if (keep == 0)
+        {
+            Messages.Clear();
+        }
+        else
+        {
+            for (var i = Messages.Count - 1; i >= keep; i--) Messages.RemoveAt(i);
+            // Статистика могла обновиться (ответ дописан, остановлен) — строка под пузырём без пересоздания
+            for (var i = 0; i < keep; i++) Messages[i].UpdateStats();
+        }
+        for (var i = keep; i < path.Count; i++) Messages.Add(Create(path[i]));
         OnPropertyChanged(nameof(HasMessages));
+    }
+
+    /// <summary>Пузырь можно оставить: то же сообщение с тем же текстом, ошибкой, вызовами и числом вариантов.</summary>
+    private bool CanReuse(MessageViewModel vm, ChatMessage m, ChatSession s)
+    {
+        if (!ReferenceEquals(vm.Message, m)) return false;
+        if (_live.TryGetValue(m.Id, out var live)) return ReferenceEquals(live, vm);
+        return vm.Content == m.Content && vm.Reasoning == (m.Reasoning ?? string.Empty) && vm.Error == m.Error
+            && vm.ToolCalls.Count == m.ToolCalls.Count && vm.VariantCount == s.Siblings(m).Count;
     }
 
     private void SaveChat()
@@ -586,6 +686,43 @@ public sealed partial class ChatPageViewModel : PageViewModel
         item.Pinned = !item.Pinned;
         _ = PersistAsync(item.Session);
         _filtered.Refresh();
+    }
+
+    /// <summary>Начать переименование в списке (F2, контекстное меню, палитра команд).</summary>
+    [RelayCommand]
+    private void RenameChat(ChatListItem? item)
+    {
+        item ??= SelectedChat;
+        if (item == null) return;
+        foreach (var other in Chats) other.IsEditing = false;
+        item.EditTitle = item.Title;
+        item.IsEditing = true;
+    }
+
+    /// <summary>Enter или уход фокуса: пустое название не принимается, автозаголовок больше не перезапишет ручное.</summary>
+    [RelayCommand]
+    private void CommitRename(ChatListItem? item)
+    {
+        if (item is not { IsEditing: true }) return;
+        item.IsEditing = false;
+        var title = (item.EditTitle ?? string.Empty).Trim();
+        if (title.Length == 0 || title == item.Title) return;
+        item.Title = title;
+        item.Session.TitlePending = false;
+        if (ReferenceEquals(SelectedChat, item)) OnPropertyChanged(nameof(Title));
+        _ = PersistAsync(item.Session);
+    }
+
+    [RelayCommand]
+    private void CancelRename(ChatListItem? item)
+    {
+        if (item != null) item.IsEditing = false;
+    }
+
+    /// <summary>Чат изменился (новое сообщение): если он перешёл в другую группу дат — перегруппировать список.</summary>
+    private void RegroupIfNeeded(ChatSession session)
+    {
+        if (Chats.FirstOrDefault(c => ReferenceEquals(c.Session, session)) is { } item && item.RefreshGroup()) _filtered.Refresh();
     }
 
     [RelayCommand]
@@ -774,17 +911,23 @@ public sealed partial class ChatPageViewModel : PageViewModel
                 if (step == maxSteps - 1) SetGenerationStatus(L.Get("Tools_MaxSteps"));
             }
             if (chat.TitlePending && !cts.IsCancellationRequested && !PreparingForShutdown)
-                _ = RequestTitleAsync(item, client, model);
+                _ = RequestTitleAsync(item, client, model, local: modelRef?.StartsWith("provider:", StringComparison.Ordinal) != true);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             SetGenerationStatus(L.Get("Chat_Stopped"));
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or InvalidOperationException
-                                       or Newtonsoft.Json.JsonException or OperationCanceledException)
+        catch (Exception ex) when (ExpectedErrors.IsRemote(ex))
         {
-            SetGenerationStatus(L.F("Chat_GenerationFailed", ex.GetBaseException().Message));
+            SetGenerationStatus(L.F("Chat_GenerationFailed", ExpectedErrors.Describe(ex)));
             Log.Error("Chat", "Cannot complete chat turn", ex);
+        }
+        catch (Exception ex)
+        {
+            // Генерация запускается без ожидания: непойманная ошибка молча оборвала бы ответ и оставила
+            // «идёт генерация». Пишем в журнал и показываем причину; finally ниже приводит состояние в порядок.
+            SetGenerationStatus(L.F("Chat_GenerationFailed", ex.GetBaseException().Message));
+            Log.Error("Chat", "Unexpected error in chat turn", ex);
         }
         finally
         {
@@ -793,6 +936,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
                 if (savedQuestion)
                 {
                     chat.UpdatedAt = DateTime.UtcNow;
+                    RegroupIfNeeded(chat);
                     await PersistAsync(chat);
                 }
             }
@@ -813,7 +957,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
     /// Название чата от выбранной модели: вопрос и начало ответа → 2–6 слов. Не вышло (ошибка, пустой или странный ответ,
     /// модель застряла в размышлениях) — остаётся название из первых слов. Пробуем один раз, после удачного ответа.
     /// </summary>
-    private async Task RequestTitleAsync(ChatListItem item, ChatClient client, string? model)
+    private async Task RequestTitleAsync(ChatListItem item, ChatClient client, string? model, bool local)
     {
         var chat = item.Session;
         var path = chat.ActivePath().ToList();
@@ -831,12 +975,14 @@ public sealed partial class ChatPageViewModel : PageViewModel
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
             cts.CancelAfter(TimeSpan.FromSeconds(45));
-            var result = await client.StreamAsync(ChatTitles.BuildRequest(question!, answer, model), _ => { }, cts.Token);
+            var titleRequest = ChatTitles.BuildRequest(question!, answer, model);
+            // Свой слот llama-server: запрос названия не вытесняет KV-кэш беседы (ServerLaunchOptions.ReserveSideSlot)
+            if (local) titleRequest.SlotId = _s.LocalSlot(side: true);
+            var result = await client.StreamAsync(titleRequest, _ => { }, cts.Token);
             var recovered = AnswerRecovery.Finish(result.Reasoning, result.Content, result.ToolCalls, result.Stats.FinishReason, null);
             title = ChatTitles.Clean(recovered.Content);
         }
-        catch (Exception ex) when (ex is OperationCanceledException or System.Net.Http.HttpRequestException or IOException
-                                       or InvalidOperationException or Newtonsoft.Json.JsonException)
+        catch (Exception ex) when (ExpectedErrors.IsRemote(ex))
         {
             if (!cancellation.IsCancellationRequested)
                 Log.Info("Chat", "Title request failed: " + ex.GetBaseException().Message);
@@ -949,7 +1095,10 @@ public sealed partial class ChatPageViewModel : PageViewModel
                 Tools = enabledTools != null ? _s.Tools.ToOpenAiTools(enabledTools) : null,
             };
             if (modelRef?.StartsWith("provider:", StringComparison.Ordinal) != true)
+            {
                 request.ChatTemplate = await _s.GetLocalChatTemplateAsync(ct);
+                request.SlotId = _s.LocalSlot(side: false);
+            }
             if (!string.IsNullOrWhiteSpace(chat.SystemPrompt))
                 request.Messages.Add(new ChatMessage { Role = ChatRole.System, Content = chat.SystemPrompt! });
             var history = Core.Tools.ToolHistory.ForRequest(chat.ActivePath(), answer.Id);
@@ -1005,15 +1154,13 @@ public sealed partial class ChatPageViewModel : PageViewModel
             answer.Stats = live.Stats;
             answer.Stats.FinishReason = "cancelled";
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or InvalidOperationException
-                                       or Newtonsoft.Json.JsonException or OperationCanceledException)
+        catch (Exception ex) when (ExpectedErrors.IsRemote(ex))
         {
             var message = ex switch
             {
-                HttpStatusException hs => $"HTTP {(int)hs.Status}: {hs.Body}",
                 EndOfStreamException => L.Get("Chat_StreamInterrupted"),
-                OperationCanceledException => L.Get("Chat_ResponseTimeout"),
-                _ => ex.GetBaseException().Message,
+                OperationCanceledException or TimeoutException => L.Get("Chat_ResponseTimeout"),
+                _ => ExpectedErrors.Describe(ex),
             };
             var (r, c) = AnswerRecovery.Separate(live.Reasoning, live.Content);
             answer.Content = c;
@@ -1065,8 +1212,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
             if (answer == Views.ConsentAnswer.Deny) return Failure("The user denied this tool call");
             if (answer == Views.ConsentAnswer.Always)
             {
-                _s.Settings.Current.Tools.Consent[tool.Id] = Core.Tools.ConsentMode.Always;
-                _s.Settings.Save();
+                _s.Settings.Update(s => s.Tools.Consent[tool.Id] = Core.Tools.ConsentMode.Always);
             }
         }
         SetGenerationStatus(L.F("Tools_Running", tool.Name));
@@ -1194,7 +1340,50 @@ public sealed partial class ChatPageViewModel : PageViewModel
     private void Copy(MessageViewModel m)
     {
         try { Clipboard.SetText(m.Content); }
-        catch (System.Runtime.InteropServices.COMException) { }
+        catch (System.Runtime.InteropServices.COMException) { return; }
+        ShowNotice(L.Get("Chat_Copied"));
+    }
+
+    // ---------------- короткое уведомление под полем ввода («Скопировано», «Сообщение удалено · Отменить») ----------------
+
+    [ObservableProperty] private string? _notice;
+    [ObservableProperty] private bool _canUndoNotice;
+
+    private DispatcherTimer? _noticeTimer;
+    private Action? _noticeUndo;
+
+    private void ShowNotice(string text, Action? undo = null, double seconds = 2)
+    {
+        _noticeUndo = undo;
+        CanUndoNotice = undo != null;
+        Notice = text;
+        _noticeTimer ??= CreateNoticeTimer();
+        _noticeTimer.Stop();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _noticeTimer.Start();
+    }
+
+    private DispatcherTimer CreateNoticeTimer()
+    {
+        var t = new DispatcherTimer();
+        t.Tick += (_, _) => ClearNotice();
+        return t;
+    }
+
+    private void ClearNotice()
+    {
+        _noticeTimer?.Stop();
+        _noticeUndo = null;
+        CanUndoNotice = false;
+        Notice = null;
+    }
+
+    [RelayCommand]
+    private void UndoNotice()
+    {
+        var undo = _noticeUndo;
+        ClearNotice();
+        undo?.Invoke();
     }
 
     [RelayCommand]
@@ -1231,9 +1420,25 @@ public sealed partial class ChatPageViewModel : PageViewModel
     private void Delete(MessageViewModel m)
     {
         if (IsGenerating || SelectedChat == null) return;
-        SelectedChat.Session.Remove(m.Message);
+        var item = SelectedChat;
+        var session = item.Session;
+        // Удаляются и все ответы ниже по ветке — поэтому без подтверждения, но с «Отменить» несколько секунд
+        var before = session.Messages.ToList();
+        var leaf = session.ActiveLeafId;
+        session.Remove(m.Message);
+        var after = session.Messages.Count;
         SaveChat();
         RebuildMessages();
+        ShowNotice(L.Get("Chat_MessageDeleted"), () =>
+        {
+            // Пока висело уведомление, чат могли поменять — тогда не трогаем
+            if (IsGenerating || session.Messages.Count != after) return;
+            session.Messages.Clear();
+            session.Messages.AddRange(before);
+            session.ActiveLeafId = leaf;
+            _ = PersistAsync(session);
+            if (ReferenceEquals(SelectedChat, item)) RebuildMessages();
+        }, seconds: 6);
     }
 
     [RelayCommand]

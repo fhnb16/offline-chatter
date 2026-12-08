@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -61,7 +62,7 @@ public static class UpdateChecker
     {
         var page = $"https://github.com/{repo}/releases";
         var best = releases.OfType<JObject>()
-            .Where(r => (bool?)r["draft"] != true)
+            .Where(r => (bool?)r["draft"] != true && (bool?)r["prerelease"] != true)
             .Select(r => (r, tag: (string?)r["tag_name"] ?? string.Empty))
             .Where(x => !x.tag.StartsWith("llama-", StringComparison.OrdinalIgnoreCase))
             .Select(x => (x.r, x.tag, ver: ParseVersion(x.tag)))
@@ -95,7 +96,14 @@ public static class UpdateChecker
     {
         var m = Regex.Match(tag, @"(\d+)\.(\d+)(?:\.(\d+))?");
         if (!m.Success) return null;
-        return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0);
+        // Огромные числа в теге (дата, хэш) не должны ронять проверку обновлений
+        if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var major)
+            || !int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minor))
+            return null;
+        var patch = 0;
+        if (m.Groups[3].Success && !int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out patch))
+            return null;
+        return new Version(major, minor, patch);
     }
 
     /// <summary>Скачивает новую версию в cache/update. Возвращает пути к exe и конфигу или бросает исключение.</summary>

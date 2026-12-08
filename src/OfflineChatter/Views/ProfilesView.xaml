@@ -67,7 +67,7 @@
                         <!-- Перенос видеопамяти в ОЗУ драйвером NVIDIA: главный тихий убийца скорости на картах с 8 ГБ -->
                         <DockPanel Margin="0,8,0,0" Visibility="{Binding SysmemText, Converter={StaticResource NullToCollapsed}}">
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding RefreshSysmemCommand}"
-                                    ToolTip="{l:Loc Profiles_SysmemRefresh}" VerticalAlignment="Top">
+                                    ToolTip="{l:Loc Profiles_SysmemRefresh}" AutomationProperties.Name="{l:Loc Profiles_SysmemRefresh}" VerticalAlignment="Top">
                                 <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                             </Button>
                             <TextBlock x:Name="Sysmem" Text="{Binding SysmemText}" Style="{StaticResource CaptionText}" VerticalAlignment="Center"

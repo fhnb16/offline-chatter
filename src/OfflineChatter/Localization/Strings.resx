@@ -23,6 +23,7 @@
   <data name="Common_Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Common_Browse" xml:space="preserve"><value>Browse…</value></data>
   <data name="Common_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="Common_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
@@ -62,6 +63,8 @@
   <data name="Settings_DataPortable" xml:space="preserve"><value>Portable mode: {0}</value></data>
   <data name="Settings_DataLocal" xml:space="preserve"><value>Data folder: {0}</value></data>
   <data name="Settings_OpenData" xml:space="preserve"><value>Open data folder</value></data>
+  <data name="Settings_Search" xml:space="preserve"><value>Search settings</value></data>
+  <data name="Settings_SearchEmpty" xml:space="preserve"><value>No settings match the query</value></data>
   <data name="Settings_OpenLogs" xml:space="preserve"><value>Open logs folder</value></data>
   <data name="Appearance_Skin" xml:space="preserve"><value>Control style</value></data>
   <data name="Appearance_SkinHint" xml:space="preserve"><value>Native WPF themes of different Windows versions work on any OS</value></data>
@@ -206,7 +209,7 @@
   <data name="Models_Searching" xml:space="preserve"><value>Searching for models on Hugging Face</value></data>
   <data name="Models_LoadingDetails" xml:space="preserve"><value>Loading model details</value></data>
   <data name="Models_ScanDone" xml:space="preserve"><value>Found {0} models, {1} new</value></data>
-  <data name="Models_NoneYet" xml:space="preserve"><value>No models yet. Download the recommended one below, search Hugging Face or add a GGUF file from any disk.</value></data>
+  <data name="Models_NoneYet" xml:space="preserve"><value>No models yet. Download the recommended one in the Search tab or add a GGUF file from any disk.</value></data>
   <data name="Models_Use" xml:space="preserve"><value>Use</value></data>
   <data name="Models_Missing" xml:space="preserve"><value>File not found — the disk may be disconnected</value></data>
   <data name="Models_ConfirmRemove" xml:space="preserve"><value>Remove {0}?
@@ -236,6 +239,11 @@ No — only remove from the list</value></data>
   <data name="Models_HfToken" xml:space="preserve"><value>Hugging Face token</value></data>
   <data name="Models_HfTokenHint" xml:space="preserve"><value>Only for gated models. Stored encrypted (DPAPI).</value></data>
   <data name="Models_HfTokenSaved" xml:space="preserve"><value>Token saved</value></data>
+  <data name="Models_TabSearch" xml:space="preserve"><value>Search</value></data>
+  <data name="Models_Recommended" xml:space="preserve"><value>Recommended</value></data>
+  <data name="Models_RecommendedGpu" xml:space="preserve"><value>Fits in {0} of video memory with room for context</value></data>
+  <data name="Models_RecommendedRam" xml:space="preserve"><value>Fits in {0} of free memory with room for context</value></data>
+  <data name="Models_RecommendedUnknown" xml:space="preserve"><value>Good balance of quality and size; memory size could not be detected</value></data>
   <data name="Quant_Tier_lossless" xml:space="preserve"><value>lossless</value></data>
   <data name="Quant_Tier_high" xml:space="preserve"><value>high quality</value></data>
   <data name="Quant_Tier_balanced" xml:space="preserve"><value>balanced</value></data>
@@ -283,6 +291,7 @@ No — only remove from the list</value></data>
   <data name="Enum_FitVerdict_DoesNotFit" xml:space="preserve"><value>does not fit — reduce context or pick a smaller quant</value></data>
   <data name="Chat_Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="Chat_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Chat_CodeBlock" xml:space="preserve"><value>code</value></data>
   <data name="Chat_CopyLatex" xml:space="preserve"><value>Copy LaTeX</value></data>
   <data name="Chat_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Chat_Regenerate" xml:space="preserve"><value>Regenerate</value></data>
@@ -303,6 +312,15 @@ No — only remove from the list</value></data>
   <data name="Chat_ModelPicker" xml:space="preserve"><value>Model: local GGUF or connected API</value></data>
   <data name="Chat_LocalModels" xml:space="preserve"><value>local</value></data>
   <data name="Chat_Pin" xml:space="preserve"><value>Pin / unpin</value></data>
+  <data name="Chat_Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Chat_MessageDeleted" xml:space="preserve"><value>Message deleted</value></data>
+  <data name="Chat_RenameCurrent" xml:space="preserve"><value>Rename chat</value></data>
+  <data name="History_Pinned" xml:space="preserve"><value>Pinned</value></data>
+  <data name="History_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="History_Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="History_Week" xml:space="preserve"><value>Previous 7 days</value></data>
+  <data name="History_Month" xml:space="preserve"><value>Previous 30 days</value></data>
+  <data name="History_Earlier" xml:space="preserve"><value>Earlier</value></data>
   <data name="Chat_ConfirmDelete" xml:space="preserve"><value>Delete the chat «{0}»?</value></data>
   <data name="Chat_AttachFilter" xml:space="preserve"><value>Images, text, code, DOCX</value></data>
   <data name="Chat_AttachUnsupported" xml:space="preserve"><value>Unsupported file: {0}</value></data>
@@ -312,6 +330,7 @@ No — only remove from the list</value></data>
   <data name="Chat_NoEngine" xml:space="preserve"><value>llama.cpp is not installed — open «Engine»</value></data>
   <data name="Chat_StartingModel" xml:space="preserve"><value>Loading {0}…</value></data>
   <data name="Chat_ServerFailed" xml:space="preserve"><value>llama-server did not start: {0}</value></data>
+  <data name="Error_NoDetails" xml:space="preserve"><value>the server gave no reason, details are in Logs</value></data>
   <data name="Chat_ProviderMissing" xml:space="preserve"><value>The API provider was removed</value></data>
   <data name="Chat_LiveStats" xml:space="preserve"><value>Generating: {0} tok · {1} tok/s · first token {2}</value></data>
   <data name="Chat_Context" xml:space="preserve"><value>Context {0} / {1}</value></data>
@@ -386,6 +405,8 @@ No — only remove from the list</value></data>
   <data name="Bench_NoBenchExe" xml:space="preserve"><value>llama-bench.exe was not found next to the active engine</value></data>
   <data name="Bench_Output" xml:space="preserve"><value>Output</value></data>
   <data name="Bench_Reports" xml:space="preserve"><value>Reports</value></data>
+  <data name="Bench_EmptyTitle" xml:space="preserve"><value>No reports yet</value></data>
+  <data name="Bench_EmptyText" xml:space="preserve"><value>Run llama-bench or chat-bench above: the report is saved here</value></data>
   <data name="Bench_ReportsHint" xml:space="preserve"><value>Check reports to compare them and to export only them</value></data>
   <data name="Bench_Compare" xml:space="preserve"><value>Comparison</value></data>
   <data name="Bench_Exported" xml:space="preserve"><value>Saved: {0}</value></data>
@@ -506,6 +527,8 @@ No — only remove from the list</value></data>
   <data name="Enum_ConsentMode_Always" xml:space="preserve"><value>Always allow</value></data>
   <data name="Enum_ConsentMode_Disabled" xml:space="preserve"><value>Off</value></data>
   <data name="Mcp_Servers" xml:space="preserve"><value>MCP servers</value></data>
+  <data name="Mcp_EmptyTitle" xml:space="preserve"><value>No MCP servers</value></data>
+  <data name="Mcp_EmptyText" xml:space="preserve"><value>Add a server below, import from Claude Desktop or edit mcp.json</value></data>
   <data name="Mcp_None" xml:space="preserve"><value>No servers. Add one below, import from Claude Desktop or edit mcp.json (same «mcpServers» format).</value></data>
   <data name="Mcp_Import" xml:space="preserve"><value>Import from Claude Desktop</value></data>
   <data name="Mcp_ImportTitle" xml:space="preserve"><value>Select claude_desktop_config.json</value></data>
@@ -532,6 +555,9 @@ No — only remove from the list</value></data>
   <data name="Nav_Compare" xml:space="preserve"><value>Compare models</value></data>
   <data name="Compare_Hint" xml:space="preserve"><value>One prompt — two models side by side (local or API). Two local models run one after another.</value></data>
   <data name="Compare_Responding" xml:space="preserve"><value>Generating a response</value></data>
+  <data name="Compare_PromptHint" xml:space="preserve"><value>Ask both models the same question</value></data>
+  <data name="Compare_EmptyTitle" xml:space="preserve"><value>No answers yet</value></data>
+  <data name="Compare_EmptyText" xml:space="preserve"><value>Write a question above and send it: the model answers here</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Open Offline Chatter</value></data>
   <data name="Tray_QuickAsk" xml:space="preserve"><value>Quick question</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Exit</value></data>
@@ -547,6 +573,18 @@ No — only remove from the list</value></data>
   <data name="Palette_Section" xml:space="preserve"><value>section</value></data>
   <data name="Palette_ToggleTheme" xml:space="preserve"><value>Switch light / dark theme</value></data>
   <data name="Palette_StopServer" xml:space="preserve"><value>Stop llama-server</value></data>
+  <data name="Shortcuts_Title" xml:space="preserve"><value>Keyboard shortcuts</value></data>
+  <data name="Shortcuts_Palette" xml:space="preserve"><value>Command palette</value></data>
+  <data name="Shortcuts_PaletteTip" xml:space="preserve"><value>Command palette (Ctrl+K): sections, actions and chats by name</value></data>
+  <data name="Shortcuts_Search" xml:space="preserve"><value>Search chats</value></data>
+  <data name="Shortcuts_Send" xml:space="preserve"><value>Send the message</value></data>
+  <data name="Shortcuts_NewLine" xml:space="preserve"><value>New line in the message</value></data>
+  <data name="Shortcuts_EditLast" xml:space="preserve"><value>Edit your last message (in an empty input box)</value></data>
+  <data name="Shortcuts_Stop" xml:space="preserve"><value>Stop the answer</value></data>
+  <data name="Shortcuts_Paste" xml:space="preserve"><value>Paste text, a picture or files</value></data>
+  <data name="Shortcuts_Sidebar" xml:space="preserve"><value>Show or hide the sidebar</value></data>
+  <data name="Shortcuts_Compact" xml:space="preserve"><value>Compact window</value></data>
+  <data name="Shortcuts_QuickAsk" xml:space="preserve"><value>Quick question from anywhere in Windows</value></data>
   <data name="Settings_CloseToTray" xml:space="preserve"><value>Closing the window keeps the app in the notification area</value></data>
   <data name="Settings_QuickAskHotkey" xml:space="preserve"><value>Quick question from anywhere</value></data>
   <data name="Settings_Security" xml:space="preserve"><value>Security</value></data>
@@ -583,6 +621,9 @@ No — only remove from the list</value></data>
   <data name="Welcome_UseApi" xml:space="preserve"><value>Use an online API instead</value></data>
   <data name="Welcome_InstallAll" xml:space="preserve"><value>Install everything</value></data>
   <data name="Welcome_Finish" xml:space="preserve"><value>Go to chat</value></data>
+  <data name="Welcome_TotalSize" xml:space="preserve"><value>Download size: {0}</value></data>
+  <data name="Welcome_Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
+  <data name="Welcome_Cancelled" xml:space="preserve"><value>Cancelled — you can start again at any time</value></data>
   <data name="Welcome_AllDone" xml:space="preserve"><value>All set — click «Go to chat»</value></data>
   <data name="Welcome_Partial" xml:space="preserve"><value>Not everything is installed — see the messages above</value></data>
   <data name="Welcome_FirstPrompt" xml:space="preserve"><value>Hi! Briefly tell me what you can do.</value></data>
@@ -1304,7 +1345,7 @@ Install anyway?</value></data>
   <data name="Img_Strength" xml:space="preserve"><value>Change strength</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0.3 keeps the composition and colors, 0.8 keeps only the general layout</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Size</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size; proportions keep the same number of pixels</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size; Auto keeps the model&apos;s native number of pixels</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Width</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Height</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Swap width and height</value></data>
@@ -1470,8 +1511,6 @@ Install anyway?</value></data>
   <data name="Img_TransparentHint" xml:space="preserve"><value>The prompt is wrapped in the form recommended by the authors; PNG keeps the alpha channel</value></data>
   <data name="Img_SizeFromRef" xml:space="preserve"><value>By the picture</value></data>
   <data name="Img_SizeFromRefHint" xml:space="preserve"><value>Proportions of the first reference or the source, size is a multiple of the model step</value></data>
-  <data name="Img_Size2K" xml:space="preserve"><value>2K</value></data>
-  <data name="Img_Size2KHint" xml:space="preserve"><value>Four times the area: the native editing size of Qwen-Image 2.1, about 3–4 times slower; VAE tiles turn on by themselves</value></data>
   <data name="Img_StepCache" xml:space="preserve"><value>Step cache</value></data>
   <data name="Img_StepCacheHint" xml:space="preserve"><value>Skips similar steps: faster at 20 steps and more, harms models with 4–8 steps</value></data>
   <data name="Img_CacheOff" xml:space="preserve"><value>Off</value></data>
@@ -1569,10 +1608,18 @@ Install anyway?</value></data>
   <data name="Img_FinalReducedStatus" xml:space="preserve"><value>2K does not fit in video memory: final in {0} × {1}</value></data>
   <data name="Img_RefsReducedForVram" xml:space="preserve"><value>References reduced to {0} px to fit in video memory</value></data>
   <data name="Img_Aspect" xml:space="preserve"><value>Proportions</value></data>
-  <data name="Img_Scale" xml:space="preserve"><value>Scale</value></data>
-  <data name="Img_Scale1K" xml:space="preserve"><value>1K · fast</value></data>
-  <data name="Img_Scale2K" xml:space="preserve"><value>2K · more detail, slower</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Custom size</value></data>
+  <data name="Img_LongSide" xml:space="preserve"><value>Long side</value></data>
+  <data name="Img_LongSideHint" xml:space="preserve"><value>Longest side of the result in pixels. Width or height is chosen by the proportions: the first reference, the source or the selected ratio. Leave empty for Auto</value></data>
+  <data name="Img_LongSideAuto" xml:space="preserve"><value>Auto</value></data>
+  <data name="Img_LongSideAutoNote" xml:space="preserve"><value>model&apos;s native size</value></data>
+  <data name="Img_LongSideAligned" xml:space="preserve"><value>rounded to a multiple of {0}</value></data>
+  <data name="Img_Px" xml:space="preserve"><value>px</value></data>
+  <data name="Img_OrientLandscape" xml:space="preserve"><value>landscape</value></data>
+  <data name="Img_OrientPortrait" xml:space="preserve"><value>portrait</value></data>
+  <data name="Img_OrientSquare" xml:space="preserve"><value>square</value></data>
+  <data name="Img_SizeFromFirstRef" xml:space="preserve"><value>proportions of the first reference {0}</value></data>
+  <data name="Img_SizeFromSourceAt" xml:space="preserve"><value>proportions of the source {0}</value></data>
   <data name="Img_KeepAspect" xml:space="preserve"><value>Keep proportions</value></data>
   <data name="Img_KeepAspectHint" xml:space="preserve"><value>Locked: changing the width recalculates the height and back, rounded to the model step</value></data>
 </root>

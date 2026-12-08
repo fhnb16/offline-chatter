@@ -56,6 +56,8 @@
     <Geometry x:Key="IconUnlock">M3.5,7.5 H12.5 V14 H3.5 Z M5.5,7.5 V4 A2.5,2.5 0 0 1 10.5,4 V5</Geometry>
     <Geometry x:Key="IconChevronLeft">M10,3 L5,8 L10,13</Geometry>
     <Geometry x:Key="IconChevronRight">M6,3 L11,8 L6,13</Geometry>
+    <!-- Палитра команд: окно с приглашением ввода -->
+    <Geometry x:Key="IconCommand">M2.5,3.5 H13.5 V12.5 H2.5 Z M5,6.5 L7,8 L5,9.5 M8.5,9.5 H11</Geometry>
 
     <Style x:Key="IconPath" TargetType="Path">
         <Setter Property="Width" Value="16" />
@@ -265,6 +267,50 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SubtleHoverBorderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusStrokeBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Кнопка-«фишка» с готовым значением (длинная сторона изображения и т. п.). DataContext должен иметь IsSelected:
+        выбранная — заливка выделения, как у IconToggleButton (без акцента). Числа — моноширинные.
+    -->
+    <Style x:Key="ChipButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+        <Setter Property="Cursor" Value="{DynamicResource ActionCursor}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="Transparent" BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeBrush}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedItemBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">

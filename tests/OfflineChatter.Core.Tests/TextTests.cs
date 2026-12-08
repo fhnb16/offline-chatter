@@ -33,6 +33,20 @@ public class MarkdownTextTests
         var closed = "Intro\n\n```\ncode\n```\n\nAfter";
         Assert.Equal("Intro\n\n```\ncode\n```\n\n".Length, MarkdownText.StableBoundary(closed));
     }
+
+    /// <summary>Стрим по символу: продолжение с прошлой границы на каждом шаге даёт то же, что разбор с нуля.</summary>
+    [Fact]
+    public void Stable_Boundary_From_Previous_Matches_Full_Scan()
+    {
+        var text = "# Title\n\nPara one.\n\n\n```python\nx = 1\n\n\ny = 2\n```\n\nText $$a$$ inline.\n\n$$\nb\n\nc\n$$\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nTail\r\n\r\nend";
+        var stable = 0;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            var prefix = text.Substring(0, i);
+            stable = MarkdownText.StableBoundary(prefix, stable);
+            Assert.Equal(MarkdownText.StableBoundary(prefix), stable);
+        }
+    }
 }
 
 public class AttachmentReaderTests

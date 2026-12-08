@@ -234,8 +234,13 @@ public sealed class ImageGenParams
     /// <summary>Размер по первому референсу (пропорции фото, кратно модели).</summary>
     public bool SizeFromRef { get; set; } = true;
 
-    /// <summary>Масштаб размера от базового: 1 — 1K (быстро), 2 — 2K (родной размер правки Qwen-Image 2.1).</summary>
+    /// <summary>
+    /// Устарело: масштаб 1K/2K до появления длинной стороны. Читается для старых параметров (2 → длинная сторона по сохранённому размеру).
+    /// </summary>
     public int SizeScale { get; set; } = 1;
+
+    /// <summary>Длинная сторона в пикселях; null — «Авто» (площадь базового разрешения семейства).</summary>
+    public int? LongSide { get; set; }
 
     public List<ImageLora> Loras { get; set; } = new();
 

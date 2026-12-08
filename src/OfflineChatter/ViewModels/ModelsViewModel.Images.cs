@@ -297,6 +297,7 @@ public sealed partial class ModelsViewModel
     /// <summary>Открыть «Модели» на поиске генераторов изображений (кнопка со страницы «Изображения»).</summary>
     public void ShowImageModels()
     {
+        SelectedTabIndex = 1; // «Поиск»
         if (!IsImageTask) SearchTask = HfTask.TextToImage;
     }
 

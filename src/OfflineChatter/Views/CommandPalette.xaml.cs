@@ -27,6 +27,16 @@ public partial class CommandPalette : Window
         _all = new List<PaletteItem>
         {
             new(L.Get("Chat_New"), "Ctrl+N", () => main.NewChatCommand.Execute(null)),
+            new(L.Get("Chat_RenameCurrent"), "F2", () =>
+            {
+                main.Navigate(PageKind.Chat);
+                if (main.IsSidebarCollapsed) main.ToggleSidebarCommand.Execute(null);
+                main.Chat.RenameChatCommand.Execute(main.Chat.SelectedChat);
+            }),
+            // После закрытия палитры фокус возвращается главному окну; окно клавиш открываем следом,
+            // иначе оно получит Deactivated и сразу закроется
+            new(L.Get("Shortcuts_Title"), "F1", () => Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                (Application.Current.MainWindow as MainWindow)?.ShowShortcuts()), System.Windows.Threading.DispatcherPriority.ApplicationIdle)),
             new(L.Get("Export_Chat"), string.Empty, () => main.Chat.ExportChatCommand.Execute(null)),
             new(L.Get("Export_Print"), string.Empty, () => main.Chat.PrintCommand.Execute(null)),
             new(L.Get("Chat_ToggleInspector"), string.Empty, () => main.Chat.ToggleInspectorCommand.Execute(null)),
@@ -37,7 +47,7 @@ public partial class CommandPalette : Window
                 ThemeManager.Apply(a);
                 s.Save();
             }),
-            new(L.Get("Palette_StopServer"), string.Empty, () => main.Services.Engine.Server.Stop()),
+            new(L.Get("Palette_StopServer"), string.Empty, () => _ = main.Services.StopServerAsync()),
         };
         foreach (PageKind k in Enum.GetValues(typeof(PageKind)))
         {
