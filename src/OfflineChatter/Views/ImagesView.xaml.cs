@@ -12,8 +12,6 @@ public partial class ImagesView : UserControl
     public ImagesView()
     {
         InitializeComponent();
-        // Ушли с поля длинной стороны — недописанное «19» заменяется действующим значением
-        LongSideBox.LostKeyboardFocus += (_, _) => Vm?.CommitLongSideCommand.Execute(null);
         // Ушли с полей ширины и высоты — в них действующий размер (значение уже применено при вводе)
         WidthBox.LostKeyboardFocus += OnSizeBoxLostFocus;
         HeightBox.LostKeyboardFocus += OnSizeBoxLostFocus;

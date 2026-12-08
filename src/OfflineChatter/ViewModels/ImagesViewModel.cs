@@ -164,10 +164,13 @@ public sealed class GalleryItem
     public BitmapSource? Before { get; set; }
 }
 
-/// <summary>Пункт списка пропорций: соотношение с размером, «по картинке» или «свой размер» (поля ширины и высоты).</summary>
-public sealed record AspectOption(string Label, int Width, int Height, bool IsSource = false, bool IsCustom = false, int RatioW = 0, int RatioH = 0)
+/// <summary>
+/// Режим размера: соотношение с размером пресета, «по картинке», «свой размер» (обе стороны вручную)
+/// или «по длинной стороне» (вводится длинная сторона, короткая — по пропорциям картинки).
+/// </summary>
+public sealed record AspectOption(string Label, int Width, int Height, bool IsSource = false, bool IsCustom = false, int RatioW = 0, int RatioH = 0, bool IsLongSide = false)
 {
-    public string Tip => IsSource || IsCustom ? string.Empty : $"{Width} × {Height}";
+    public string Tip => IsSource || IsCustom || IsLongSide ? string.Empty : $"{Width} × {Height}";
 
     public bool IsRatio => RatioW > 0 && RatioH > 0;
 }
@@ -516,13 +519,18 @@ public sealed partial class ImagesViewModel : PageViewModel
         else _heightText = value;
         OnPropertyChanged(widthEdited ? nameof(WidthText) : nameof(HeightText));
 
-        var input = ImageInputPolicy.ParsePixels(value, ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide);
-        SizeInputError = PixelInputError(input, ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide, emptyIsError: true);
+        // По длинной стороне поле задаёт длинную сторону (её пределы), вторая сторона пересчитывается сразу
+        var (min, max) = IsLongSideMode
+            ? (ImageInputPolicy.MinLongSide, ImageInputPolicy.MaxLongSide)
+            : (ImageInputPolicy.MinSide, ImageInputPolicy.MaxSide);
+        var input = ImageInputPolicy.ParsePixels(value, min, max);
+        SizeInputError = PixelInputError(input, min, max, emptyIsError: true);
         if (!input.CanApply) return;
         _typingWidth = widthEdited;
         try
         {
-            EditSize(widthEdited ? input.Value : Width, widthEdited ? Height : input.Value, widthEdited);
+            if (IsLongSideMode) LongSide = input.Value;
+            else EditSize(widthEdited ? input.Value : Width, widthEdited ? Height : input.Value, widthEdited);
         }
         finally
         {
@@ -573,6 +581,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             if (KeepAspect && widthEdited) height = ImageInputPolicy.LinkedSide(width, _lockedRatio, multiple) is > 0 and var h ? h : height;
             else if (KeepAspect) width = ImageInputPolicy.LinkedSide(height, 1 / _lockedRatio, multiple) is > 0 and var w ? w : width;
             SizeFromRef = false;
+            _longSideRatio = null;
             Width = width;
             Height = height;
         }
@@ -633,10 +642,11 @@ public sealed partial class ImagesViewModel : PageViewModel
             if (ShowSizeFromRef) Aspects.Add(new AspectOption(L.Get("Img_SizeFromRef"), 0, 0, IsSource: true));
             foreach (var (w, h) in Ratios)
             {
-                var (pw, ph) = SizeForRatio(p, w, h);
+                var (pw, ph) = ImagePresets.SizeFor(p, w, h);
                 Aspects.Add(new AspectOption($"{w}:{h}", pw, ph, RatioW: w, RatioH: h));
             }
             Aspects.Add(new AspectOption(L.Get("Img_SizeCustom"), 0, 0, IsCustom: true));
+            Aspects.Add(new AspectOption(L.Get("Img_SizeLongSide"), 0, 0, IsLongSide: true));
         }
         finally
         {
@@ -649,13 +659,27 @@ public sealed partial class ImagesViewModel : PageViewModel
     private void SetAspect(AspectOption? a)
     {
         if (a == null) return;
+        IsLongSideMode = false;
         SizeFromRef = false;
+        // Пропорция запоминается точно (16:9, а не выровненные 1344×768) — для перехода в «по длинной стороне»
+        if (a.IsRatio) _longSideRatio = (a.RatioW, a.RatioH);
         Width = a.Width;
         Height = a.Height;
     }
 
     [RelayCommand]
-    private void SwapSize() => (Width, Height) = (Height, Width);
+    private void SwapSize()
+    {
+        if (IsLongSideMode)
+        {
+            // Без картинки ориентацию задаёт запомненная пропорция: поворачиваем её, длинная сторона та же
+            var (rw, rh) = LongSideRatio();
+            _longSideRatio = (rh, rw);
+            ApplyLongSide();
+            return;
+        }
+        (Width, Height) = (Height, Width);
+    }
 
     // ----- Размер по исходной картинке и длинная сторона -----
 
@@ -670,94 +694,63 @@ public sealed partial class ImagesViewModel : PageViewModel
         UpdateSizeSummary();
     }
 
-    /// <summary>
-    /// Длинная сторона в пикселях; null — «Авто» (площадь базового разрешения семейства). Ориентацию задаёт картинка
-    /// («По картинке» — первый референс или исходник) или выбранная пропорция: 1920 у вертикального фото — это высота.
-    /// </summary>
+    /// <summary>Длинная сторона в пикселях для режима «по длинной стороне»; в остальных режимах не используется.</summary>
     [ObservableProperty] private int? _longSide;
 
-    /// <summary>«Авто», 1024 … 2048 — кнопки рядом с полем; подсвечена та, что совпадает с вводом.</summary>
+    /// <summary>Режим «по длинной стороне»: поле длинной стороны активно, короткая сторона вычисляется по пропорциям.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSizeFields), nameof(WidthEditable), nameof(HeightEditable), nameof(ShowSwap))]
+    private bool _isLongSideMode;
+
+    /// <summary>Пропорция без картинки (последняя выбранная или текущий размер); null — взять из текущего размера.</summary>
+    private (int w, int h)? _longSideRatio;
+
+    /// <summary>1024 … 2048 — кнопки под списком; подсвечена та, что совпадает с длинной стороной.</summary>
     public IReadOnlyList<LongSideOption> LongSideOptions { get; } =
-        new[] { new LongSideOption(null, L.Get("Img_LongSideAuto")) }
-            .Concat(ImageInputPolicy.LongSidePresets.Select(v => new LongSideOption(v, v.ToString(CultureInfo.InvariantCulture))))
-            .ToArray();
-
-    private string _longSideText = string.Empty;
-    private bool _settingLongSideText;
-
-    /// <summary>
-    /// Текст поля длинной стороны. Применяется на каждый символ: вторая сторона только вычисляется, поэтому промежуточное
-    /// «19» не портит пропорции — значения меньше <see cref="ImageInputPolicy.MinLongSide"/> просто ждут следующей цифры.
-    /// Пустое поле — «Авто».
-    /// </summary>
-    public string LongSideText
-    {
-        get => _longSideText;
-        set
-        {
-            if (_longSideText == value) return;
-            _longSideText = value ?? string.Empty;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(LongSideSuffix));
-            if (_settingLongSideText) return;
-            // Пусто — «Авто»; число в пределах — сразу пересчёт размера; больше предела — предел; иначе ждём и поясняем
-            var input = ImageInputPolicy.ParsePixels(_longSideText, ImageInputPolicy.MinLongSide, ImageInputPolicy.MaxLongSide);
-            LongSideError = PixelInputError(input, ImageInputPolicy.MinLongSide, ImageInputPolicy.MaxLongSide, emptyIsError: false);
-            if (input.State == PixelInputState.Empty) LongSide = null;
-            else if (input.CanApply) LongSide = input.Value;
-            UpdateSizeSummary();
-        }
-    }
-
-    /// <summary>Подпись внутри поля справа: «Авто» для пустого поля, иначе единица измерения.</summary>
-    public string LongSideSuffix => string.IsNullOrWhiteSpace(_longSideText) ? L.Get("Img_LongSideAuto") : L.Get("Img_Px");
+        ImageInputPolicy.LongSidePresets.Select(v => new LongSideOption(v, v.ToString(CultureInfo.InvariantCulture))).ToArray();
 
     [RelayCommand]
     private void PickLongSide(LongSideOption? option)
     {
-        if (option == null) return;
-        LongSide = option.Value;
-        SetLongSideText(option.Value);
-    }
-
-    /// <summary>Уйти с поля: недописанное или слишком большое значение заменить тем, что действует.</summary>
-    [RelayCommand]
-    private void CommitLongSide() => SetLongSideText(LongSide);
-
-    /// <summary>Что не так с вводом длинной стороны; null — всё в порядке.</summary>
-    [ObservableProperty] private string? _longSideError;
-
-    private void SetLongSideText(int? value)
-    {
-        LongSideError = null;
-        _settingLongSideText = true;
-        try
-        {
-            LongSideText = value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-        }
-        finally
-        {
-            _settingLongSideText = false;
-        }
+        if (option?.Value is { } v) LongSide = v;
     }
 
     partial void OnLongSideChanged(int? value)
     {
         foreach (var o in LongSideOptions) o.IsSelected = o.Value == value;
         if (_loading) return;
-        // Пропорция из списка помнит своё соотношение: пересчитываем её размер под новую длинную сторону
-        var ratio = SelectedAspect is { IsRatio: true } a ? (a.RatioW, a.RatioH) : ((int, int)?)null;
-        RebuildAspects();
-        if (SizeFromRef && SizeSource() != null) ApplySizeFromSource();
-        else if (ratio is { } r && Aspects.FirstOrDefault(x => x.RatioW == r.Item1 && x.RatioH == r.Item2) is { } same) SetAspect(same);
+        ApplyLongSide();
         UpdateRefInfo();
         UpdateSizeSummary();
     }
 
-    /// <summary>Размер для готовой пропорции: по длинной стороне или, в «Авто», по площади семейства.</summary>
-    private (int width, int height) SizeForRatio(ImagePreset p, int ratioW, int ratioH) =>
-        LongSide is { } side ? ImageInputPolicy.SizeForLongSide(ratioW, ratioH, side, p.RoundTo) : ImagePresets.SizeFor(p, ratioW, ratioH);
+    /// <summary>Войти в режим «по длинной стороне»: длинная сторона — текущая, пропорции — картинки или текущие.</summary>
+    private void EnterLongSideMode()
+    {
+        IsLongSideMode = true;
+        SizeFromRef = false;
+        _longSideRatio ??= (Width, Height);
+        var side = Math.Max(ImageInputPolicy.MinLongSide, Math.Min(ImageInputPolicy.MaxLongSide, LongSide ?? Math.Max(Width, Height)));
+        if (LongSide == side) ApplyLongSide();
+        else LongSide = side;
+    }
 
+    /// <summary>Пропорции режима «по длинной стороне»: первый референс (исходник в перерисовке), иначе запомненные.</summary>
+    private (int w, int h) LongSideRatio() =>
+        SizeSource() is { } src ? (src.Width, src.Height) : _longSideRatio ?? (Width, Height);
+
+    /// <summary>Пересчитать обе стороны по длинной стороне и пропорциям — сразу, при любом изменении.</summary>
+    private void ApplyLongSide()
+    {
+        if (!IsLongSideMode || _loading || LongSide is not { } side) return;
+        var (rw, rh) = LongSideRatio();
+        // Картинку убрали — пропорции остаются её, а не прежние из списка
+        _longSideRatio = (rw, rh);
+        var (w, h) = ImageInputPolicy.SizeForLongSide(rw, rh, side, Preset?.RoundTo ?? 64);
+        Width = w;
+        Height = h;
+        UpdateSizeSummary();
+    }
     private GenImage? SizeSource() => Mode switch
     {
         ImageMode.Edit => RefImages.FirstOrDefault()?.Image,
@@ -765,12 +758,20 @@ public sealed partial class ImagesViewModel : PageViewModel
         _ => null,
     };
 
+    /// <summary>
+    /// Размер от картинки: при добавлении, удалении, замене первого референса или исходника, смене режима и модели.
+    /// «По картинке» — площадь пресета с пропорциями картинки; «по длинной стороне» — заданная длинная сторона.
+    /// </summary>
     private void ApplySizeFromSource()
     {
+        if (IsLongSideMode)
+        {
+            ApplyLongSide();
+            return;
+        }
         if (!SizeFromRef || _loading || SizeSource() is not { } src || Preset is not { } p) return;
-        var (w, h) = LongSide is { } side
-            ? ImageInputPolicy.SizeForLongSide(src.Width, src.Height, side, p.RoundTo)
-            : ImageInputPolicy.SizeForSource(src.Width, src.Height, (int)Math.Round(Math.Sqrt(p.BaseArea)), p.RoundTo);
+        var (w, h) = ImageInputPolicy.SizeForSource(src.Width, src.Height, (int)Math.Round(Math.Sqrt(p.BaseArea)), p.RoundTo);
+        _longSideRatio = (src.Width, src.Height);
         Width = w;
         Height = h;
     }
@@ -786,13 +787,23 @@ public sealed partial class ImagesViewModel : PageViewModel
     /// <summary>«альбомная · по первому референсу 16:9 · округлено до шага 64».</summary>
     [ObservableProperty] private string _sizeSummary = string.Empty;
 
-    /// <summary>Длинная сторона в поле видна только там, где размер не задают вручную.</summary>
-    public bool ShowLongSide => !IsCustomSize;
+    /// <summary>Поля ширины и высоты: в своём размере и по длинной стороне.</summary>
+    public bool ShowSizeFields => IsCustomSize || IsLongSideMode;
+
+    /// <summary>По длинной стороне активна одна сторона — длинная (у квадрата — ширина); вторая вычисляется.</summary>
+    public bool WidthEditable => !IsLongSideMode || Width >= Height;
+    public bool HeightEditable => !IsLongSideMode || Height > Width;
+
+    /// <summary>Повернуть: в своём размере — всегда; по длинной стороне — если ориентацию не задаёт картинка.</summary>
+    public bool ShowSwap => IsCustomSize || IsLongSideMode && SizeSource() == null;
 
     private void UpdateSizeSummary()
     {
         OnPropertyChanged(nameof(SizePreviewWidth));
         OnPropertyChanged(nameof(SizePreviewHeight));
+        OnPropertyChanged(nameof(WidthEditable));
+        OnPropertyChanged(nameof(HeightEditable));
+        OnPropertyChanged(nameof(ShowSwap));
         if (Width <= 0 || Height <= 0)
         {
             SizeSummary = string.Empty;
@@ -802,11 +813,17 @@ public sealed partial class ImagesViewModel : PageViewModel
         {
             L.Get(Width == Height ? "Img_OrientSquare" : Width > Height ? "Img_OrientLandscape" : "Img_OrientPortrait"),
         };
-        if (SizeFromRef && ShowSizeFromRef && SizeSource() is { } src)
+        var fromImage = (SizeFromRef || IsLongSideMode) && ShowSizeFromRef ? SizeSource() : null;
+        if (fromImage is { } src)
             parts.Add(L.F(Mode == ImageMode.ImageToImage ? "Img_SizeFromSourceAt" : "Img_SizeFromFirstRef", ImageInputPolicy.RatioText(src.Width, src.Height)));
-        else if (!IsCustomSize && LongSide == null)
+        else if (IsLongSideMode)
+        {
+            var (rw, rh) = LongSideRatio();
+            parts.Add(L.F("Img_SizeRatio", ImageInputPolicy.RatioText(rw, rh)));
+        }
+        else if (!IsCustomSize)
             parts.Add(L.Get("Img_LongSideAutoNote"));
-        if (!IsCustomSize && LongSide is { } side && Math.Max(Width, Height) != side && Preset is { } p)
+        if (IsLongSideMode && LongSide is { } side && Math.Max(Width, Height) != side && Preset is { } p)
             parts.Add(L.F("Img_LongSideAligned", p.RoundTo));
         SizeSummary = string.Join(" · ", parts);
     }
@@ -819,9 +836,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         var g = CurrentParams();
         g.ApplyPreset(p);
         LoadParams(g, keepPrompt: true);
-        // Пресет задаёт размер «Авто»; выбранная длинная сторона остаётся — подгоняем под неё
-        if (LongSide is { } side && !(SizeFromRef && SizeSource() != null))
-            (Width, Height) = ImageInputPolicy.SizeForLongSide(p.Width, p.Height, side, p.RoundTo);
+        // По длинной стороне она остаётся, пропорции — от картинки или прежние; иначе размер пресета
         ApplySizeFromSource();
     }
 
@@ -854,10 +869,12 @@ public sealed partial class ImagesViewModel : PageViewModel
         InitFit = g.InitFit;
         InitCanny = g.InitCanny;
         MaskInvert = g.MaskInvert;
-        SizeFromRef = g.SizeFromRef;
         // Старые параметры знали только 1K/2K: 2K превращается в длинную сторону сохранённого размера
         LongSide = g.LongSide ?? (g.SizeScale >= 2 ? Math.Max(g.Width, g.Height) : null);
-        SetLongSideText(LongSide);
+        // Длинная сторона сохраняется только в своём режиме; «по картинке» важнее (сохранённое ранее сочетание)
+        IsLongSideMode = LongSide != null && !g.SizeFromRef;
+        SizeFromRef = g.SizeFromRef;
+        _longSideRatio = (g.Width, g.Height);
         var lora = g.Loras.FirstOrDefault();
         SelectedLora = lora?.Path ?? string.Empty;
         LoraStrength = lora?.Multiplier ?? 1.0;
@@ -894,7 +911,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             InitCanny = InitCanny,
             MaskInvert = MaskInvert,
             SizeFromRef = SizeFromRef,
-            LongSide = LongSide,
+            LongSide = IsLongSideMode ? LongSide : null,
             SizeScale = Math.Max(Width, Height) >= 1536 ? 2 : 1,
             ModelName = SelectedModel?.Title,
             Family = Preset?.Id,

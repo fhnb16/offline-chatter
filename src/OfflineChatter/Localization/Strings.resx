@@ -1345,7 +1345,7 @@ Install anyway?</value></data>
   <data name="Img_Strength" xml:space="preserve"><value>Change strength</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0.3 keeps the composition and colors, 0.8 keeps only the general layout</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Size</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size; Auto keeps the model&apos;s native number of pixels</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Generators work best near their native size: ratios and From image keep the model&apos;s native number of pixels. By long side sets the longest side yourself</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Width</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Height</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Swap width and height</value></data>
@@ -1510,7 +1510,7 @@ Install anyway?</value></data>
   <data name="Img_Transparent" xml:space="preserve"><value>Transparent background (RGBA)</value></data>
   <data name="Img_TransparentHint" xml:space="preserve"><value>The prompt is wrapped in the form recommended by the authors; PNG keeps the alpha channel</value></data>
   <data name="Img_SizeFromRef" xml:space="preserve"><value>By the picture</value></data>
-  <data name="Img_SizeFromRefHint" xml:space="preserve"><value>Proportions of the first reference or the source, size is a multiple of the model step</value></data>
+  <data name="Img_SizeFromRefHint" xml:space="preserve"><value>From image, a ratio, custom width and height, or the long side with the image&apos;s proportions; the size is a multiple of the model step</value></data>
   <data name="Img_StepCache" xml:space="preserve"><value>Step cache</value></data>
   <data name="Img_StepCacheHint" xml:space="preserve"><value>Skips similar steps: faster at 20 steps and more, harms models with 4–8 steps</value></data>
   <data name="Img_CacheOff" xml:space="preserve"><value>Off</value></data>
@@ -1609,6 +1609,8 @@ Install anyway?</value></data>
   <data name="Img_RefsReducedForVram" xml:space="preserve"><value>References reduced to {0} px to fit in video memory</value></data>
   <data name="Img_Aspect" xml:space="preserve"><value>Proportions</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Custom size</value></data>
+  <data name="Img_SizeLongSide" xml:space="preserve"><value>By long side</value></data>
+  <data name="Img_SizeRatio" xml:space="preserve"><value>proportions {0}</value></data>
   <data name="Img_LongSide" xml:space="preserve"><value>Long side</value></data>
   <data name="Img_LongSideHint" xml:space="preserve"><value>Longest side of the result in pixels. Width or height is chosen by the proportions: the first reference, the source or the selected ratio. Leave empty for Auto</value></data>
   <data name="Img_LongSideAuto" xml:space="preserve"><value>Auto</value></data>

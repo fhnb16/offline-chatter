@@ -1345,7 +1345,7 @@
   <data name="Img_Strength" xml:space="preserve"><value>Сила изменения</value></data>
   <data name="Img_StrengthHint" xml:space="preserve"><value>0,3 сохраняет композицию и цвета, 0,8 — только общее расположение</value></data>
   <data name="Img_Size" xml:space="preserve"><value>Размер</value></data>
-  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера; «Авто» сохраняет родное для модели число пикселей</value></data>
+  <data name="Img_SizeHint" xml:space="preserve"><value>Генераторы лучше всего работают около родного размера: пропорции и «По картинке» сохраняют родное для модели число пикселей. «По длинной стороне» — длинную сторону задаёте сами</value></data>
   <data name="Img_Width" xml:space="preserve"><value>Ширина</value></data>
   <data name="Img_Height" xml:space="preserve"><value>Высота</value></data>
   <data name="Img_Swap" xml:space="preserve"><value>Поменять ширину и высоту</value></data>
@@ -1510,7 +1510,7 @@
   <data name="Img_Transparent" xml:space="preserve"><value>Прозрачный фон (RGBA)</value></data>
   <data name="Img_TransparentHint" xml:space="preserve"><value>Промпт оборачивается в форму, рекомендованную авторами; PNG сохраняет альфа-канал</value></data>
   <data name="Img_SizeFromRef" xml:space="preserve"><value>По картинке</value></data>
-  <data name="Img_SizeFromRefHint" xml:space="preserve"><value>Пропорции первого референса или исходника, размер кратен шагу модели</value></data>
+  <data name="Img_SizeFromRefHint" xml:space="preserve"><value>«По картинке», готовая пропорция, своя ширина и высота или длинная сторона с пропорциями картинки; размер кратен шагу модели</value></data>
   <data name="Img_StepCache" xml:space="preserve"><value>Кэш шагов</value></data>
   <data name="Img_StepCacheHint" xml:space="preserve"><value>Пропускает похожие шаги: быстрее при 20 шагах и больше, портит модели на 4–8 шагов</value></data>
   <data name="Img_CacheOff" xml:space="preserve"><value>Выключен</value></data>
@@ -1609,6 +1609,8 @@
   <data name="Img_RefsReducedForVram" xml:space="preserve"><value>Референсы уменьшены до {0} px, чтобы хватило видеопамяти</value></data>
   <data name="Img_Aspect" xml:space="preserve"><value>Пропорции</value></data>
   <data name="Img_SizeCustom" xml:space="preserve"><value>Свой размер</value></data>
+  <data name="Img_SizeLongSide" xml:space="preserve"><value>По длинной стороне</value></data>
+  <data name="Img_SizeRatio" xml:space="preserve"><value>пропорции {0}</value></data>
   <data name="Img_LongSide" xml:space="preserve"><value>Длинная сторона</value></data>
   <data name="Img_LongSideHint" xml:space="preserve"><value>Длинная сторона результата в пикселях. Ширина это или высота — решают пропорции: первый референс, исходник или выбранное соотношение. Пустое поле — «Авто»</value></data>
   <data name="Img_LongSideAuto" xml:space="preserve"><value>Авто</value></data>

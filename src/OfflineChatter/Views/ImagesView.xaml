@@ -362,12 +362,6 @@
                                     </ScrollViewer>
                                 </Grid>
                             </Expander>
-                            <CheckBox IsChecked="{Binding Transparent}" Margin="0,8,0,0" Visibility="{Binding ShowTransparent, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="{l:Loc Img_Transparent}" Style="{StaticResource BodyText}" />
-                                    <TextBlock Text="{l:Loc Img_TransparentHint}" Style="{StaticResource FieldHint}" />
-                                </StackPanel>
-                            </CheckBox>
                             <StackPanel Visibility="{Binding ShowNegative, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="{l:Loc Img_Negative}" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding NegativePrompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
@@ -377,37 +371,22 @@
 
                             <!-- Размер -->
                             <TextBlock Text="{l:Loc Img_Size}" Style="{StaticResource FieldLabel}" />
-                            <!-- Пропорции (с «по картинке» и своим размером) и длинная сторона: пересчёт на каждый символ -->
-                            <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2" Spacing="8">
-                                <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding SelectedAspect}" Margin="0,0,0,4"
-                                          ToolTip="{l:Loc Img_SizeFromRefHint}" AutomationProperties.Name="{l:Loc Img_Aspect}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:AspectOption}">
-                                            <DockPanel>
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Tip}" Style="{StaticResource StatText}" Margin="12,0,0,0"
-                                                           Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Grid Margin="0,0,0,4" Visibility="{Binding ShowLongSide, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBox x:Name="LongSideBox" Text="{Binding LongSideText, UpdateSourceTrigger=PropertyChanged}"
-                                             MaxLength="12" PreviewTextInput="OnDigitsOnly"
-                                             FontFamily="{DynamicResource MonoFontFamily}" ToolTip="{l:Loc Img_LongSideHint}"
-                                             AutomationProperties.Name="{l:Loc Img_LongSide}">
-                                        <TextBox.InputBindings>
-                                            <KeyBinding Key="Enter" Command="{Binding CommitLongSideCommand}" />
-                                        </TextBox.InputBindings>
-                                    </TextBox>
-                                    <!-- Пустое поле — «Авто»; иначе единица измерения -->
-                                    <TextBlock Text="{Binding LongSideSuffix}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
-                                               IsHitTestVisible="False" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="{DynamicResource CaptionFontSize}" />
-                                </Grid>
-                            </c:ResponsiveGrid>
-                            <!-- Готовые значения длинной стороны: один щелчок — и размер пересчитан -->
-                            <ItemsControl ItemsSource="{Binding LongSideOptions}" Focusable="False" Margin="0,0,0,4"
-                                          Visibility="{Binding ShowLongSide, Converter={StaticResource BoolToVisibility}}"
+                            <!-- Режим размера: по картинке, готовые пропорции, свой размер, по длинной стороне -->
+                            <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding SelectedAspect}" Margin="0,0,0,4"
+                                      ToolTip="{l:Loc Img_SizeFromRefHint}" AutomationProperties.Name="{l:Loc Img_Aspect}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:AspectOption}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tip}" Style="{StaticResource StatText}" Margin="12,0,0,0"
+                                                       Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <!-- По длинной стороне: готовые значения, один щелчок — и обе стороны пересчитаны -->
+                            <ItemsControl ItemsSource="{Binding LongSideOptions}" Focusable="False"
+                                          Visibility="{Binding IsLongSideMode, Converter={StaticResource BoolToVisibility}}"
                                           AutomationProperties.Name="{l:Loc Img_LongSide}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -422,9 +401,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="{Binding LongSideError}" Style="{StaticResource WarnText}" TextWrapping="Wrap" Margin="0,0,0,4"
-                                       Visibility="{Binding LongSideError, Converter={StaticResource NullToCollapsed}}" />
-                            <Grid Margin="0,4,0,0" Visibility="{Binding IsCustomSize, Converter={StaticResource BoolToVisibility}}">
+                            <!-- Поля ширины и высоты: в своём размере — обе; по длинной стороне — только длинная, вторая вычисляется -->
+                            <Grid Margin="0,4,0,0" Visibility="{Binding ShowSizeFields, Converter={StaticResource BoolToVisibility}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -434,6 +412,7 @@
                                 <!-- Применяется на каждый символ; недописанное и неверное не применяется, пояснение — под полями.
                                      Уход с поля или Enter — в поле действующее значение -->
                                 <TextBox x:Name="WidthBox" Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}"
+                                         IsEnabled="{Binding WidthEditable}"
                                          ToolTip="{l:Loc Img_Width}" AutomationProperties.Name="{l:Loc Img_Width}" MaxLength="12"
                                          PreviewTextInput="OnDigitsOnly">
                                     <TextBox.InputBindings>
@@ -442,6 +421,7 @@
                                 </TextBox>
                                 <!-- Замок пропорций: правка одной стороны пересчитывает другую -->
                                 <ToggleButton Grid.Column="1" Style="{StaticResource IconToggleButton}" Margin="4,0" IsChecked="{Binding KeepAspect}"
+                                              Visibility="{Binding IsCustomSize, Converter={StaticResource BoolToVisibility}}"
                                               ToolTip="{l:Loc Img_KeepAspectHint}" AutomationProperties.Name="{l:Loc Img_KeepAspect}">
                                     <Path>
                                         <Path.Style>
@@ -457,13 +437,15 @@
                                     </Path>
                                 </ToggleButton>
                                 <TextBox x:Name="HeightBox" Grid.Column="2" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}"
+                                         IsEnabled="{Binding HeightEditable}" Margin="4,0,0,0"
                                          ToolTip="{l:Loc Img_Height}" AutomationProperties.Name="{l:Loc Img_Height}" MaxLength="12"
                                          PreviewTextInput="OnDigitsOnly">
                                     <TextBox.InputBindings>
                                         <KeyBinding Key="Enter" Command="{Binding CommitSizeCommand}" />
                                     </TextBox.InputBindings>
                                 </TextBox>
-                                <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}" AutomationProperties.Name="{l:Loc Img_Swap}">
+                                <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding SwapSizeCommand}" ToolTip="{l:Loc Img_Swap}" AutomationProperties.Name="{l:Loc Img_Swap}"
+                                        Visibility="{Binding ShowSwap, Converter={StaticResource BoolToVisibility}}">
                                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
                                 </Button>
                             </Grid>
@@ -501,6 +483,12 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
+                            <CheckBox IsChecked="{Binding Transparent}" Margin="0,12,0,0" Visibility="{Binding ShowTransparent, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Loc Img_Transparent}" Style="{StaticResource BodyText}" />
+                                    <TextBlock Text="{l:Loc Img_TransparentHint}" Style="{StaticResource FieldHint}" />
+                                </StackPanel>
+                            </CheckBox>
                             <!-- Дополнительно -->
                             <Expander Header="{l:Loc Img_Advanced}" Margin="0,12,0,0" IsExpanded="{DynamicResource UiAdvancedExpanded}"
                                       Visibility="{DynamicResource UiAdvancedVisibility}">

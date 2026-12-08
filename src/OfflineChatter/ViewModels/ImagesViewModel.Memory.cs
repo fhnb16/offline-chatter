@@ -150,9 +150,13 @@ public sealed partial class ImagesViewModel
     private void ApplyVramFix()
     {
         if (_vramFix is not { } f) return;
-        SizeFromRef = false;
-        Width = f.width;
-        Height = f.height;
+        if (IsLongSideMode) LongSide = Math.Max(f.width, f.height); // пропорции те же — уменьшаем длинную сторону
+        else
+        {
+            SizeFromRef = false;
+            Width = f.width;
+            Height = f.height;
+        }
         if (CanForceRun)
         {
             CanForceRun = false;
@@ -256,7 +260,7 @@ public sealed partial class ImagesViewModel
     // ---------------- Пропорции и масштаб: два списка вместо ряда кнопок ----------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomSize), nameof(ShowLongSide))]
+    [NotifyPropertyChangedFor(nameof(IsCustomSize), nameof(ShowSizeFields), nameof(WidthEditable), nameof(HeightEditable), nameof(ShowSwap))]
     private AspectOption? _selectedAspect;
 
     private bool _syncingAspect;
@@ -271,12 +275,18 @@ public sealed partial class ImagesViewModel
     {
         if (_syncingAspect || value == null) return;
         _customPicked = value.IsCustom;
-        if (value.IsSource)
+        if (value.IsLongSide) EnterLongSideMode();
+        else if (value.IsSource)
         {
+            IsLongSideMode = false;
             SizeFromRef = true;
             ApplySizeFromSource();
         }
-        else if (value.IsCustom) SizeFromRef = false;
+        else if (value.IsCustom)
+        {
+            IsLongSideMode = false;
+            SizeFromRef = false;
+        }
         else SetAspect(value);
         SyncAspect();
         UpdateSizeSummary();
@@ -289,7 +299,8 @@ public sealed partial class ImagesViewModel
         try
         {
             var custom = Aspects.FirstOrDefault(a => a.IsCustom);
-            SelectedAspect = SizeFromRef && ShowSizeFromRef && SizeSource() != null ? Aspects.FirstOrDefault(a => a.IsSource)
+            SelectedAspect = IsLongSideMode ? Aspects.FirstOrDefault(a => a.IsLongSide)
+                : SizeFromRef && ShowSizeFromRef && SizeSource() != null ? Aspects.FirstOrDefault(a => a.IsSource)
                 : _customPicked ? custom
                 : Aspects.FirstOrDefault(a => !a.IsSource && !a.IsCustom && a.Width == Width && a.Height == Height) ?? custom;
         }
