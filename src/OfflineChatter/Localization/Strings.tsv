@@ -854,6 +854,16 @@ Sidebar_Expand	Expand sidebar (Ctrl+B)	Развернуть панель (Ctrl+B
 Sidebar_Collapse	Collapse to icons (Ctrl+B)	Свернуть до иконок (Ctrl+B)
 Sidebar_ImageEngine	Image engine	Движок изображений
 Sidebar_ImageResults	Results folder	Папка результатов
+Plugin_Group	Plugins	Модули
+Plugin_GroupHint	Optional tools that are downloaded only when you turn them on	Необязательные утилиты: скачиваются, только если вы их включите
+Plugin_Webp	WebP export	Сохранение в WebP
+Plugin_WebpHint	Adds WebP to the image save dialog. Downloads cwebp {0} from Google (libwebp, {1:0.#} MB), checksum is verified	Добавляет WebP в окно сохранения изображений. Скачивает cwebp {0} от Google (libwebp, {1:0.#} МБ), контрольная сумма проверяется
+Plugin_WebpUnsupported	Needs 64-bit Windows	Нужна 64-битная Windows
+Plugin_Install	Install	Установить
+Plugin_Remove	Remove	Удалить
+Plugin_Installed	Installed	Установлен
+Plugin_Installing	Downloading…	Загрузка…
+Plugin_Failed	Could not install: {0}	Не удалось установить: {0}
 Settings_Layout	Layout	Компоновка
 Settings_Compact	Compact mode	Компактный режим
 Settings_CompactHint	Only the chat with new chat and settings buttons. Chats are switched with Ctrl+K. Ctrl+Shift+M toggles it	Только чат с кнопками «Новый чат» и «Настройки». Чаты переключаются через Ctrl+K. Ctrl+Shift+M — включить или выключить

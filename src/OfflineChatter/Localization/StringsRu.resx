@@ -845,6 +845,16 @@
   <data name="Sidebar_Collapse" xml:space="preserve"><value>Свернуть до иконок (Ctrl+B)</value></data>
   <data name="Sidebar_ImageEngine" xml:space="preserve"><value>Движок изображений</value></data>
   <data name="Sidebar_ImageResults" xml:space="preserve"><value>Папка результатов</value></data>
+  <data name="Plugin_Group" xml:space="preserve"><value>Модули</value></data>
+  <data name="Plugin_GroupHint" xml:space="preserve"><value>Необязательные утилиты: скачиваются, только если вы их включите</value></data>
+  <data name="Plugin_Webp" xml:space="preserve"><value>Сохранение в WebP</value></data>
+  <data name="Plugin_WebpHint" xml:space="preserve"><value>Добавляет WebP в окно сохранения изображений. Скачивает cwebp {0} от Google (libwebp, {1:0.#} МБ), контрольная сумма проверяется</value></data>
+  <data name="Plugin_WebpUnsupported" xml:space="preserve"><value>Нужна 64-битная Windows</value></data>
+  <data name="Plugin_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Plugin_Remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Plugin_Installed" xml:space="preserve"><value>Установлен</value></data>
+  <data name="Plugin_Installing" xml:space="preserve"><value>Загрузка…</value></data>
+  <data name="Plugin_Failed" xml:space="preserve"><value>Не удалось установить: {0}</value></data>
   <data name="Settings_Layout" xml:space="preserve"><value>Компоновка</value></data>
   <data name="Settings_Compact" xml:space="preserve"><value>Компактный режим</value></data>
   <data name="Settings_CompactHint" xml:space="preserve"><value>Только чат с кнопками «Новый чат» и «Настройки». Чаты переключаются через Ctrl+K. Ctrl+Shift+M — включить или выключить</value></data>

@@ -1567,13 +1567,88 @@ public sealed partial class ImagesViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void SaveImageAs(GalleryItem? item)
+    private async Task SaveImageAsAsync(GalleryItem? item)
     {
         if (item == null) return;
-        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = System.IO.Path.GetFileName(item.Path), Filter = "PNG|*.png" };
+        // WebP — только если пользователь включил модуль в «Настройки → Общие → Модули»
+        var webp = _s.Webp.IsInstalled;
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = System.IO.Path.GetFileNameWithoutExtension(item.Path),
+            Filter = "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|TIFF|*.tif;*.tiff|GIF|*.gif" + (webp ? "|WebP|*.webp" : string.Empty),
+            AddExtension = true,
+            DefaultExt = ".png",
+        };
         if (dlg.ShowDialog() != true) return;
-        try { File.Copy(item.Path, dlg.FileName, overwrite: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = ex.Message; }
+        try
+        {
+            if (webp && string.Equals(System.IO.Path.GetExtension(dlg.FileName), ".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                var tmp = dlg.FileName + ".tmp";
+                try
+                {
+                    await _s.Webp.EncodeAsync(item.Path, tmp, 90, CancellationToken.None);
+                    if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
+                    File.Move(tmp, dlg.FileName);
+                }
+                finally
+                {
+                    if (File.Exists(tmp)) File.Delete(tmp);
+                }
+            }
+            else ExportImage(item.Path, dlg.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException
+                                       or TimeoutException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Error = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Сохранить PNG из галереи в формате по расширению: PNG — копия файла, остальные — встроенные кодировщики WPF
+    /// (есть на Win7, без зависимостей). У JPEG и BMP нет прозрачности: прозрачные места заливаются белым.
+    /// </summary>
+    private static void ExportImage(string source, string target)
+    {
+        var ext = System.IO.Path.GetExtension(target).ToLowerInvariant();
+        if (ext == ".png")
+        {
+            File.Copy(source, target, overwrite: true);
+            return;
+        }
+        BitmapSource frame;
+        using (var input = File.OpenRead(source))
+            frame = BitmapFrame.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (ext is ".jpg" or ".jpeg" or ".bmp") frame = FlattenOnWhite(frame);
+        BitmapEncoder encoder = ext switch
+        {
+            ".jpg" or ".jpeg" => new JpegBitmapEncoder { QualityLevel = 92 },
+            ".bmp" => new BmpBitmapEncoder(),
+            ".tif" or ".tiff" => new TiffBitmapEncoder { Compression = TiffCompressOption.Lzw },
+            ".gif" => new GifBitmapEncoder(),
+            _ => throw new NotSupportedException(ext),
+        };
+        encoder.Frames.Add(BitmapFrame.Create(frame));
+        // Через временный файл: прерванная запись не оставит битый файл на месте прежнего
+        var tmp = target + ".tmp";
+        using (var output = File.Create(tmp)) encoder.Save(output);
+        if (File.Exists(target)) File.Delete(target);
+        File.Move(tmp, target);
+    }
+
+    private static BitmapSource FlattenOnWhite(BitmapSource src)
+    {
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var rect = new Rect(0, 0, src.PixelWidth, src.PixelHeight);
+            dc.DrawRectangle(System.Windows.Media.Brushes.White, null, rect);
+            dc.DrawImage(src, rect);
+        }
+        var rtb = new RenderTargetBitmap(src.PixelWidth, src.PixelHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        rtb.Render(visual);
+        return new FormatConvertedBitmap(rtb, System.Windows.Media.PixelFormats.Bgr24, null, 0);
     }
 
     [RelayCommand]

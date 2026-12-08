@@ -845,6 +845,16 @@ The two latest builds and the active one stay</value></data>
   <data name="Sidebar_Collapse" xml:space="preserve"><value>Collapse to icons (Ctrl+B)</value></data>
   <data name="Sidebar_ImageEngine" xml:space="preserve"><value>Image engine</value></data>
   <data name="Sidebar_ImageResults" xml:space="preserve"><value>Results folder</value></data>
+  <data name="Plugin_Group" xml:space="preserve"><value>Plugins</value></data>
+  <data name="Plugin_GroupHint" xml:space="preserve"><value>Optional tools that are downloaded only when you turn them on</value></data>
+  <data name="Plugin_Webp" xml:space="preserve"><value>WebP export</value></data>
+  <data name="Plugin_WebpHint" xml:space="preserve"><value>Adds WebP to the image save dialog. Downloads cwebp {0} from Google (libwebp, {1:0.#} MB), checksum is verified</value></data>
+  <data name="Plugin_WebpUnsupported" xml:space="preserve"><value>Needs 64-bit Windows</value></data>
+  <data name="Plugin_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Plugin_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Plugin_Installed" xml:space="preserve"><value>Installed</value></data>
+  <data name="Plugin_Installing" xml:space="preserve"><value>Downloading…</value></data>
+  <data name="Plugin_Failed" xml:space="preserve"><value>Could not install: {0}</value></data>
   <data name="Settings_Layout" xml:space="preserve"><value>Layout</value></data>
   <data name="Settings_Compact" xml:space="preserve"><value>Compact mode</value></data>
   <data name="Settings_CompactHint" xml:space="preserve"><value>Only the chat with new chat and settings buttons. Chats are switched with Ctrl+K. Ctrl+Shift+M toggles it</value></data>

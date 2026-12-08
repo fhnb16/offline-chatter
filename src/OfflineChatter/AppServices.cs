@@ -61,6 +61,7 @@ public sealed class AppServices : IDisposable
         ImageLog = new JsonlLogger(paths.Logs, "image-engine", log.MaxFileSizeMb * 1024L * 1024L, log.MaxFiles, LogLevel.Info);
         ImageServer.OutputLine += (_, line) => ImageLog.Write(LogLevel.Info, "sd-server", line);
         ImageServer.StateChanged += (_, _) => UpdateImageProxy();
+        Webp = new Core.Images.WebpPlugin(System.IO.Path.Combine(paths.Plugins, "webp"));
     }
 
     /// <summary>
@@ -104,6 +105,9 @@ public sealed class AppServices : IDisposable
     public Core.Images.ImageModelRegistry ImageModels { get; }
     public ImageServer ImageServer { get; }
     public JsonlLogger ImageLog { get; }
+
+    /// <summary>Необязательный модуль сохранения в WebP (cwebp.exe в plugins/webp).</summary>
+    public Core.Images.WebpPlugin Webp { get; }
 
     /// <summary>Сборки или модели изображений добавлены, удалены или сменилась активная.</summary>
     public event EventHandler? ImageSetupChanged;

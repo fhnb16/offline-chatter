@@ -193,3 +193,7 @@
 - U12: `TotalSizeText` (сумма того, что ещё не скачано); отмена через свой `CancellationTokenSource` + `CancelGroup`; `HasFailed` + «Повторить» (`Common_Retry`); GPU-сборка отмечается по `AssetMatcher.Recommend` один раз; исправлено определение mmproj у разбитых на части квантов. Строки `Welcome_TotalSize`, `Welcome_Cancelling`, `Welcome_Cancelled`.
 - Осталось: `WelcomeViewModel.PrepareAsync` — списки GitHub/HF ещё с `CancellationToken.None` (доделать в U13/сверке). Риск: мастер на мощной машине скачает квант крупнее прежнего Q4_K_M — вынести на решение пользователя.
 - Проверить вручную: вкладки Models (Fluent/Aero, 760 px), метка «Рекомендуется», мастер на чистом профиле (размер, отмена, повтор без сети).
+
+## Доп. запросы пользователя (после сборки)
+- [x] Экспорт изображения: PNG/JPEG/BMP/TIFF/GIF встроенными кодировщиками WPF (`ImagesViewModel.ExportImage`).
+- [x] WebP — модуль в «Настройки → Общие → Модули»: `Core/Images/WebpPlugin.cs` скачивает официальный libwebp 1.6.0 x64 через HttpService, сверяет SHA-256, извлекает только `cwebp.exe` в `plugins/webp`; при установленном модуле в окне сохранения появляется WebP (`cwebp -q 90 -alpha_q 100`). Тесты `WebpPluginTests`. Не проверено: запуск cwebp.exe (автопроверка заблокирована), работа на Win7.

@@ -144,6 +144,34 @@
                         </ItemsControl>
                     </Border>
 
+                    <!-- Модули: внешние утилиты, которые скачиваются только по желанию пользователя -->
+                    <TextBlock Text="{l:Loc Plugin_Group}" Style="{StaticResource GroupTitle}" />
+                    <TextBlock Text="{l:Loc Plugin_GroupHint}" Style="{StaticResource CaptionText}" Margin="0,-4,0,8" TextWrapping="Wrap" />
+                    <Border Style="{StaticResource SettingCard}">
+                        <StackPanel>
+                            <c:AdaptiveRow Style="{StaticResource Row}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:Loc Plugin_Webp}" Style="{StaticResource SettingLabel}" />
+                                    <TextBlock Text="{Binding WebpHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{l:Loc Plugin_Installed}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Visibility="{Binding WebpInstalled, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="{l:Loc Plugin_Remove}" Command="{Binding RemoveWebpCommand}"
+                                            Visibility="{Binding WebpInstalled, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="{l:Loc Plugin_Install}" Command="{Binding InstallWebpCommand}" IsEnabled="{Binding WebpSupported}"
+                                            Visibility="{Binding WebpInstalled, Converter={StaticResource InverseBoolToVisibility}}" />
+                                    <Button Content="{l:Loc Common_Cancel}" Command="{Binding InstallWebpCancelCommand}" Margin="8,0,0,0"
+                                            Visibility="{Binding InstallWebpCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                </WrapPanel>
+                            </c:AdaptiveRow>
+                            <TextBlock Text="{l:Loc Plugin_WebpUnsupported}" Style="{StaticResource CaptionText}" Margin="0,6,0,0"
+                                       Visibility="{Binding WebpSupported, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Text="{Binding WebpStatus}" Style="{StaticResource CaptionText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding WebpStatus, Converter={StaticResource NullToCollapsed}}" />
+                        </StackPanel>
+                    </Border>
+
                     <Button Content="{l:Loc Update_RunWizard}" Command="{Binding RunWizardCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                 </StackPanel>
 

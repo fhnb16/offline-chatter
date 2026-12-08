@@ -38,6 +38,8 @@ public sealed class AppPaths
     public string Reports => Path.Combine(Root, "reports");
     public string Logs => Path.Combine(Root, "logs");
     public string Cache => Path.Combine(Root, "cache");
+    /// <summary>Необязательные внешние утилиты, которые пользователь включил сам (например, cwebp для WebP).</summary>
+    public string Plugins => Path.Combine(Root, "plugins");
 
     public string SettingsFile => Path.Combine(Config, "settings.json");
     public string ProvidersFile => Path.Combine(Config, "providers.json");

@@ -202,6 +202,38 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     private void RunWizard() => _main.Navigate(PageKind.Welcome);
 
+    // ---------- Модули ----------
+    public bool WebpSupported => Core.Images.WebpPlugin.IsSupported;
+    public bool WebpInstalled => _services.Webp.IsInstalled;
+    public string WebpHint => L.F("Plugin_WebpHint", Core.Images.WebpPlugin.Version, Core.Images.WebpPlugin.DownloadBytes / (1024.0 * 1024.0));
+    [ObservableProperty] private string? _webpStatus;
+
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task InstallWebpAsync(System.Threading.CancellationToken ct)
+    {
+        WebpStatus = L.Get("Plugin_Installing");
+        try
+        {
+            await _services.Webp.InstallAsync(_services.Http, ct);
+            WebpStatus = null;
+        }
+        catch (OperationCanceledException) { WebpStatus = null; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Core.Diagnostics.Log.Warn("Images", "WebP plugin install failed", ex);
+            WebpStatus = L.F("Plugin_Failed", Core.Diagnostics.ExpectedErrors.Describe(ex));
+        }
+        OnPropertyChanged(nameof(WebpInstalled));
+    }
+
+    [RelayCommand]
+    private void RemoveWebp()
+    {
+        try { _services.Webp.Remove(); WebpStatus = null; }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { WebpStatus = L.F("Plugin_Failed", ex.Message); }
+        OnPropertyChanged(nameof(WebpInstalled));
+    }
+
     public bool IsCompact
     {
         get => _main.IsCompact;
