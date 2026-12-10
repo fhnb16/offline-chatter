@@ -270,7 +270,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
         Layout.Changed += (_, _) =>
         {
             RebuildStatGroups();
-            RefreshChatGptLimits();
+            ChangeLimitsSelection();
         };
         RebuildStatGroups();
         // Размер контекста известен только у запущенного сервера — строка «Контекст» обновляется вместе с ним
@@ -289,7 +289,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
         _s.Providers.Changed += (_, _) =>
         {
             RefreshModels();
-            RefreshChatGptLimits();
+            ChangeLimitsSelection();
         };
         _s.Prompts.Changed += (_, _) =>
         {
@@ -491,7 +491,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(ModelName));
         Endpoint.SetTarget(value?.Ref, value?.Title);
-        RefreshChatGptLimits();
+        ChangeLimitsSelection();
         RefreshTokens();
         if (value == null || SelectedChat == null) return;
         SelectedChat.Session.ModelRef = value.Ref;
@@ -1035,8 +1035,8 @@ public sealed partial class ChatPageViewModel : PageViewModel
         DateTime? firstToken = null;
         // Ответ и статистика копятся здесь: числа токенов видны во время генерации и не пропадают при остановке или ошибке
         var live = new ChatResult();
-        var limitsProvider = client.UsesResponsesApi ? ChatGptProvider(modelRef) : null;
-        var limitsSignIn = limitsProvider == null ? null : ChatGptAuth.Read(limitsProvider)?.IdToken;
+        var limitsProvider = LimitsProvider(modelRef);
+        var limitsSignIn = limitsProvider is { IsChatGpt: true } ? ChatGptAuth.Read(limitsProvider)?.IdToken : null;
         ChatGptPlanLimits? shownLimits = null;
         void RefreshReportedLimits()
         {
@@ -1194,6 +1194,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
         {
             flush.Stop();
             RefreshReportedLimits();
+            _ = RefreshLmqLimitsAsync(limitsProvider);
             vm.Content = answer.Content;
             vm.Reasoning = answer.Reasoning ?? string.Empty;
             vm.Error = answer.Error;

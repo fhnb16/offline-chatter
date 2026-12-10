@@ -378,6 +378,12 @@ Providers_SelectedOnly	Selected only	Только выбранные
 Providers_Selection	Selected {0} of {1}	Выбрано {0} из {1}
 Providers_ModelId	Model ID	Идентификатор модели
 Providers_BaseUrl	Base URL	Адрес API
+Providers_LmqHint	Sign in to ChatGPT in the LMQ panel and select a model that uses your subscription	Войдите в ChatGPT в панели LMQ и выберите модель подписки
+Providers_LmqAdminAddress	LMQ admin server address	Адрес сервера панели LMQ
+Providers_LmqAdminToken	LMQ admin token for quota reads	Токен администратора LMQ для чтения лимитов
+Providers_LmqTokenMissing	Enter a token to show the account limits in chat	Введите токен, чтобы видеть лимиты аккаунта в чате
+Providers_LmqOpenPanel	Open the LMQ panel	Открыть панель LMQ
+Providers_LmqAdminAddressInvalid	Enter a local HTTP or remote HTTPS address for the LMQ panel	Введите локальный HTTP-адрес или удалённый HTTPS-адрес панели LMQ
 Providers_Route	Network route	Маршрут запросов
 Providers_RouteGlobal	App network settings	Настройки сети приложения
 Providers_RouteDirect	Windows route, no proxy	Маршрут Windows, без прокси
@@ -1119,6 +1125,11 @@ Chat_LimitsSummary	{0} · {1}	{0} · {1}
 Chat_LimitsNoData	No data	Нет данных
 Chat_LimitsUnavailable	ChatGPT hasn’t reported all limit values	ChatGPT не передал данные по всем лимитам
 Chat_LimitsOpenUsage	View limits in ChatGPT	Посмотреть лимиты в ChatGPT
+Chat_LimitsLmqSetup	Add the panel token in this LMQ profile to see quotas	Добавьте токен панели в профиль LMQ, чтобы видеть остаток
+Chat_LimitsLmqPartial	The available windows depend on the ChatGPT plan	Доступные окна зависят от плана ChatGPT
+Chat_LimitsLmqUnavailable	LMQ has no current quota data for this account	В LMQ пока нет актуальных данных о лимитах аккаунта
+Chat_LimitsLmqUnauthorized	LMQ rejected the panel token	LMQ отклонил токен панели
+Chat_LimitsLmqRequestFailed	Could not read quota from the LMQ panel	Не удалось прочитать лимиты из панели LMQ
 Inspector_Section_Diagnosis	Why it may be slow	Почему может быть медленно
 Inspector_Section_Diagnosis_Hint	Layers left on the CPU, shared memory, NVIDIA driver policy	Слои на CPU, общая память, политика драйвера NVIDIA
 Inspector_Section_Server	Server	Сервер

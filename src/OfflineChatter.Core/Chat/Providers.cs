@@ -42,6 +42,8 @@ public static class ProviderPresets
             new ProviderQuirks { MaxTokensField = "max_completion_tokens" }, "https://platform.openai.com/api-keys"),
         new ProviderPreset("chatgpt", "ChatGPT", ChatGptAuth.Api, false,
             new ProviderQuirks { SupportsTemperature = false }),
+        new ProviderPreset("chatgpt-lmq", "ChatGPT (LMQ)", "http://127.0.0.1:8800/v1", true,
+            new ProviderQuirks { SupportsTemperature = false }),
         new ProviderPreset("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", true,
             new ProviderQuirks(), "https://aistudio.google.com/apikey"),
         new ProviderPreset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true,
@@ -80,8 +82,14 @@ public sealed class ProviderConfig
     public string BaseUrl { get; set; } = string.Empty;
     public string ApiKeyProtected { get; set; } = string.Empty;
     public string? ChatGptSessionProtected { get; set; }
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    public string? LmqAdminUrl { get; set; }
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    public string? LmqAdminTokenProtected { get; set; }
     [Newtonsoft.Json.JsonIgnore]
     public bool IsChatGpt => PresetId == "chatgpt";
+    [Newtonsoft.Json.JsonIgnore]
+    public bool IsChatGptLmq => PresetId == "chatgpt-lmq";
     public bool Enabled { get; set; } = true;
     public string? NetworkRoute { get; set; }
     public List<string> Models { get; set; } = new();

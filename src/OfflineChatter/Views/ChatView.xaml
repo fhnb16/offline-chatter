@@ -513,11 +513,11 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="{l:Loc Chat_LimitsUnavailable}" Style="{StaticResource CaptionText}" Margin="0,8,0,0"
+                        <TextBlock Text="{Binding ChatGptLimitsHint}" Style="{StaticResource CaptionText}" Margin="0,8,0,0"
                                    Visibility="{Binding ChatGptLimitsIncomplete, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Margin="0,8,0,0" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap">
                             <Hyperlink Command="{Binding OpenChatGptUsageCommand}" Foreground="{DynamicResource AccentTextBrush}">
-                                <Run Text="{l:Loc Chat_LimitsOpenUsage}" />
+                                <Run Text="{Binding ChatGptUsageLink, Mode=OneWay}" />
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>

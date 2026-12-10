@@ -63,6 +63,16 @@
                                     </DockPanel>
                                     <TextBlock Text="{Binding KeyState}" Style="{StaticResource CaptionText}" />
                                 </StackPanel>
+                                <StackPanel Visibility="{Binding IsChatGptLmq, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
+                                    <TextBlock Text="{l:Loc Providers_LmqHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                    <TextBlock Text="{l:Loc Providers_LmqAdminAddress}" Style="{StaticResource CaptionText}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding LmqAdminUrl}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                    <TextBlock Text="{l:Loc Providers_LmqAdminToken}" Style="{StaticResource CaptionText}" Margin="0,8,0,4" />
+                                    <PasswordBox Tag="{Binding}" LostFocus="OnLmqAdminTokenLostFocus" />
+                                    <TextBlock Text="{Binding LmqAdminTokenState}" Style="{StaticResource CaptionText}" />
+                                    <Button Command="{Binding OpenLmqPanelCommand}" Content="{l:Loc Providers_LmqOpenPanel}"
+                                            HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                </StackPanel>
                                 <StackPanel Visibility="{Binding IsChatGpt, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
                                     <TextBlock Text="{Binding ChatGptAccount}" Style="{StaticResource BodyText}" TextWrapping="Wrap" />
                                     <TextBlock Text="{l:Loc Providers_ChatGptHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />

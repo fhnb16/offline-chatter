@@ -368,6 +368,12 @@
   <data name="Providers_Selection" xml:space="preserve"><value>Выбрано {0} из {1}</value></data>
   <data name="Providers_ModelId" xml:space="preserve"><value>Идентификатор модели</value></data>
   <data name="Providers_BaseUrl" xml:space="preserve"><value>Адрес API</value></data>
+  <data name="Providers_LmqHint" xml:space="preserve"><value>Войдите в ChatGPT в панели LMQ и выберите модель подписки</value></data>
+  <data name="Providers_LmqAdminAddress" xml:space="preserve"><value>Адрес сервера панели LMQ</value></data>
+  <data name="Providers_LmqAdminToken" xml:space="preserve"><value>Токен администратора LMQ для чтения лимитов</value></data>
+  <data name="Providers_LmqTokenMissing" xml:space="preserve"><value>Введите токен, чтобы видеть лимиты аккаунта в чате</value></data>
+  <data name="Providers_LmqOpenPanel" xml:space="preserve"><value>Открыть панель LMQ</value></data>
+  <data name="Providers_LmqAdminAddressInvalid" xml:space="preserve"><value>Введите локальный HTTP-адрес или удалённый HTTPS-адрес панели LMQ</value></data>
   <data name="Providers_Route" xml:space="preserve"><value>Маршрут запросов</value></data>
   <data name="Providers_RouteGlobal" xml:space="preserve"><value>Настройки сети приложения</value></data>
   <data name="Providers_RouteDirect" xml:space="preserve"><value>Маршрут Windows, без прокси</value></data>
@@ -1130,6 +1136,11 @@
   <data name="Chat_LimitsNoData" xml:space="preserve"><value>Нет данных</value></data>
   <data name="Chat_LimitsUnavailable" xml:space="preserve"><value>ChatGPT не передал данные по всем лимитам</value></data>
   <data name="Chat_LimitsOpenUsage" xml:space="preserve"><value>Посмотреть лимиты в ChatGPT</value></data>
+  <data name="Chat_LimitsLmqSetup" xml:space="preserve"><value>Добавьте токен панели в профиль LMQ, чтобы видеть остаток</value></data>
+  <data name="Chat_LimitsLmqPartial" xml:space="preserve"><value>Доступные окна зависят от плана ChatGPT</value></data>
+  <data name="Chat_LimitsLmqUnavailable" xml:space="preserve"><value>В LMQ пока нет актуальных данных о лимитах аккаунта</value></data>
+  <data name="Chat_LimitsLmqUnauthorized" xml:space="preserve"><value>LMQ отклонил токен панели</value></data>
+  <data name="Chat_LimitsLmqRequestFailed" xml:space="preserve"><value>Не удалось прочитать лимиты из панели LMQ</value></data>
   <data name="Inspector_Section_Diagnosis" xml:space="preserve"><value>Почему может быть медленно</value></data>
   <data name="Inspector_Section_Diagnosis_Hint" xml:space="preserve"><value>Слои на CPU, общая память, политика драйвера NVIDIA</value></data>
   <data name="Inspector_Section_Server" xml:space="preserve"><value>Сервер</value></data>

@@ -17,4 +17,13 @@ public partial class ProvidersView : UserControl
             box.Clear();
         }
     }
+
+    private void OnLmqAdminTokenLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox box && box.Tag is ProviderItemViewModel item && box.Password.Length > 0)
+        {
+            item.SetLmqAdminToken(box.Password);
+            box.Clear();
+        }
+    }
 }

@@ -368,6 +368,12 @@ No — only remove from the list</value></data>
   <data name="Providers_Selection" xml:space="preserve"><value>Selected {0} of {1}</value></data>
   <data name="Providers_ModelId" xml:space="preserve"><value>Model ID</value></data>
   <data name="Providers_BaseUrl" xml:space="preserve"><value>Base URL</value></data>
+  <data name="Providers_LmqHint" xml:space="preserve"><value>Sign in to ChatGPT in the LMQ panel and select a model that uses your subscription</value></data>
+  <data name="Providers_LmqAdminAddress" xml:space="preserve"><value>LMQ admin server address</value></data>
+  <data name="Providers_LmqAdminToken" xml:space="preserve"><value>LMQ admin token for quota reads</value></data>
+  <data name="Providers_LmqTokenMissing" xml:space="preserve"><value>Enter a token to show the account limits in chat</value></data>
+  <data name="Providers_LmqOpenPanel" xml:space="preserve"><value>Open the LMQ panel</value></data>
+  <data name="Providers_LmqAdminAddressInvalid" xml:space="preserve"><value>Enter a local HTTP or remote HTTPS address for the LMQ panel</value></data>
   <data name="Providers_Route" xml:space="preserve"><value>Network route</value></data>
   <data name="Providers_RouteGlobal" xml:space="preserve"><value>App network settings</value></data>
   <data name="Providers_RouteDirect" xml:space="preserve"><value>Windows route, no proxy</value></data>
@@ -1130,6 +1136,11 @@ Install anyway?</value></data>
   <data name="Chat_LimitsNoData" xml:space="preserve"><value>No data</value></data>
   <data name="Chat_LimitsUnavailable" xml:space="preserve"><value>ChatGPT hasn’t reported all limit values</value></data>
   <data name="Chat_LimitsOpenUsage" xml:space="preserve"><value>View limits in ChatGPT</value></data>
+  <data name="Chat_LimitsLmqSetup" xml:space="preserve"><value>Add the panel token in this LMQ profile to see quotas</value></data>
+  <data name="Chat_LimitsLmqPartial" xml:space="preserve"><value>The available windows depend on the ChatGPT plan</value></data>
+  <data name="Chat_LimitsLmqUnavailable" xml:space="preserve"><value>LMQ has no current quota data for this account</value></data>
+  <data name="Chat_LimitsLmqUnauthorized" xml:space="preserve"><value>LMQ rejected the panel token</value></data>
+  <data name="Chat_LimitsLmqRequestFailed" xml:space="preserve"><value>Could not read quota from the LMQ panel</value></data>
   <data name="Inspector_Section_Diagnosis" xml:space="preserve"><value>Why it may be slow</value></data>
   <data name="Inspector_Section_Diagnosis_Hint" xml:space="preserve"><value>Layers left on the CPU, shared memory, NVIDIA driver policy</value></data>
   <data name="Inspector_Section_Server" xml:space="preserve"><value>Server</value></data>

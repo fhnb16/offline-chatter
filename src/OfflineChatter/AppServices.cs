@@ -117,7 +117,7 @@ public sealed class AppServices : IDisposable
     public ChatClient CreateProviderClient(ProviderConfig provider) => provider.IsChatGpt
         ? ChatClient.ForChatGpt(Http.WithRoute(provider.NetworkRoute, allowRedirects: false),
             ct => ChatGpt.GetAccessTokenAsync(provider, ct), provider.Name)
-        : ChatClient.ForHttpService(Http.WithRoute(provider.NetworkRoute), provider.BaseUrl,
+        : ChatClient.ForHttpService(Http.WithRoute(provider.NetworkRoute, allowRedirects: !provider.IsChatGptLmq), provider.BaseUrl,
             Secrets.UnprotectOrEmpty(provider.ApiKeyProtected), provider.EffectiveQuirks, provider.Name);
 
     private async Task SaveChatGptSessionAsync(ProviderConfig provider, ChatGptSession session)
@@ -771,6 +771,8 @@ public sealed class AppServices : IDisposable
         {
             p.ApiKeyProtected = Secrets.Reprotect(p.ApiKeyProtected);
             if (p.IsChatGpt) p.ChatGptSessionProtected = Secrets.Reprotect(p.ChatGptSessionProtected);
+            if (p.IsChatGptLmq && p.LmqAdminTokenProtected != null)
+                p.LmqAdminTokenProtected = Secrets.Reprotect(p.LmqAdminTokenProtected);
         }
         Providers.Save();
         Settings.Save();

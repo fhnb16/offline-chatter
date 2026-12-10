@@ -44,6 +44,7 @@ public sealed partial class ProviderItemViewModel : ObservableObject
         _owner = owner;
         _name = config.Name;
         _baseUrl = config.BaseUrl;
+        _lmqAdminUrl = config.LmqAdminUrl ?? LmqQuotaClient.DefaultAdminUrl;
         _enabled = config.Enabled;
         var q = config.EffectiveQuirks;
         _maxTokensField = q.MaxTokensField;
@@ -62,6 +63,9 @@ public sealed partial class ProviderItemViewModel : ObservableObject
     public ProviderConfig Config { get; }
     public ProviderPreset Preset => ProviderPresets.Get(Config.PresetId);
     public bool IsChatGpt => Config.IsChatGpt;
+    public bool IsChatGptLmq => Config.IsChatGptLmq;
+    public string LmqAdminTokenState => L.Get(string.IsNullOrEmpty(Config.LmqAdminTokenProtected)
+        ? "Providers_LmqTokenMissing" : "Providers_KeySaved");
     public bool ChatGptConnected => ChatGptAuth.Read(Config)?.IdToken != null;
     public string ChatGptAccount
     {
@@ -89,6 +93,7 @@ public sealed partial class ProviderItemViewModel : ObservableObject
 
     [ObservableProperty] private string _name;
     [ObservableProperty] private string _baseUrl;
+    [ObservableProperty] private string _lmqAdminUrl;
     [ObservableProperty] private bool _enabled;
     [ObservableProperty] private string _maxTokensField;
     [ObservableProperty] private bool _supportsVision;
@@ -166,6 +171,7 @@ public sealed partial class ProviderItemViewModel : ObservableObject
 
     partial void OnNameChanged(string value) { Config.Name = value.Trim(); _owner.Save(); }
     partial void OnBaseUrlChanged(string value) { Config.BaseUrl = value.Trim().TrimEnd('/'); _owner.Save(); }
+    partial void OnLmqAdminUrlChanged(string value) { Config.LmqAdminUrl = value.Trim().TrimEnd('/'); _owner.Save(); }
     partial void OnEnabledChanged(bool value) { Config.Enabled = value; _owner.Save(); }
     partial void OnMaxTokensFieldChanged(string value) => SaveQuirks();
     partial void OnSupportsVisionChanged(bool value) => SaveQuirks();
@@ -189,6 +195,22 @@ public sealed partial class ProviderItemViewModel : ObservableObject
         _owner.Save();
         OnPropertyChanged(nameof(HasKey));
         OnPropertyChanged(nameof(KeyState));
+    }
+
+    public void SetLmqAdminToken(string token)
+    {
+        Config.LmqAdminTokenProtected = Secrets.Protect(token.Trim());
+        _owner.Save();
+        OnPropertyChanged(nameof(LmqAdminTokenState));
+    }
+
+    [RelayCommand]
+    private void OpenLmqPanel()
+    {
+        if (LmqQuotaClient.TryGetAdminRoot(LmqAdminUrl, out var root))
+            EngineViewModel.OpenUrl(new Uri(root, "ui/").AbsoluteUri);
+        else
+            Status = L.Get("Providers_LmqAdminAddressInvalid");
     }
 
     private bool CanTest() => !IsAuthorizing && !IsTesting;
