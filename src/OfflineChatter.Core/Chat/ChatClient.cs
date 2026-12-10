@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -68,6 +69,7 @@ public sealed class ChatResult
     private readonly StringBuilder _reasoning = new();
     private string? _contentText, _reasoningText;
     private readonly object _gate = new();
+    private volatile ChatGptPlanLimits? _chatGptLimits;
 
     public string Content
     {
@@ -96,6 +98,7 @@ public sealed class ChatResult
 
     public List<ToolCall> ToolCalls { get; } = new();
     public GenerationStats Stats { get; } = new();
+    public ChatGptPlanLimits? ChatGptLimits { get => _chatGptLimits; internal set => _chatGptLimits = value; }
 }
 
 /// <summary>
@@ -289,6 +292,7 @@ public sealed class ChatClient
     {
         var body = BuildBody(request, stream: true);
         result ??= new ChatResult();
+        result.ChatGptLimits = null;
         result.Stats.Provider = _providerName;
         result.Stats.Model = request.Model;
         var timing = new StreamTiming();
@@ -313,6 +317,8 @@ public sealed class ChatClient
             Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"),
             Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token), Accept = { new MediaTypeWithQualityHeaderValue("text/event-stream") } },
         }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode || response.StatusCode == (HttpStatusCode)429)
+            result.ChatGptLimits = ChatGptPlanLimits.Read(response.Headers);
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -328,6 +334,14 @@ public sealed class ChatClient
                 if (TryParseObject(next.Data) is not { } evt) continue;
                 switch ((string?)evt["type"])
                 {
+                    case "codex.rate_limits":
+                        if (ChatGptPlanLimits.ReadEvent(evt) is { HasData: true } limits)
+                        {
+                            var previous = result.ChatGptLimits;
+                            result.ChatGptLimits = new ChatGptPlanLimits(limits.FiveHourRemaining ?? previous?.FiveHourRemaining,
+                                limits.WeeklyRemaining ?? previous?.WeeklyRemaining);
+                        }
+                        break;
                     case "response.output_text.delta":
                     case "response.refusal.delta":
                         var text = (string?)evt["delta"];

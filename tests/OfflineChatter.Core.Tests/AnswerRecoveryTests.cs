@@ -109,11 +109,12 @@ public class AnswerRecoveryTests
         Assert.Contains(InspectorSection.Tokens, defaults);
         Assert.DoesNotContain(InspectorSection.Model, defaults);
         Assert.DoesNotContain(InspectorSection.Launch, defaults);
+        Assert.DoesNotContain(InspectorSection.Limits, defaults);
 
         // Пустой список — пользователь убрал всё; это не «по умолчанию»
         Assert.Empty(InspectorLayout.Resolve(new List<string>()));
 
-        var set = InspectorLayout.Resolve(new[] { "tokens", "Model", "FromNewerVersion", "999" });
-        Assert.Equal(new[] { "Tokens", "Model" }, InspectorLayout.Store(set));
+        var set = InspectorLayout.Resolve(new[] { "tokens", "Model", "limits", "FromNewerVersion", "999" });
+        Assert.Equal(new[] { "Tokens", "Model", "Limits" }, InspectorLayout.Store(set));
     }
 }

@@ -240,6 +240,8 @@ public enum InspectorSection
     Launch,
     /// <summary>Метаданные модели (GGUF).</summary>
     Model,
+    /// <summary>Остаток плана ChatGPT.</summary>
+    Limits,
 }
 
 public static class InspectorLayout

@@ -1120,6 +1120,16 @@
   <data name="Inspector_Section_Connection_Hint" xml:space="preserve"><value>Состояние активного эндпоинта: локальный сервер или API-провайдер, отклик</value></data>
   <data name="Inspector_Section_Tokens" xml:space="preserve"><value>Токены</value></data>
   <data name="Inspector_Section_Tokens_Hint" xml:space="preserve"><value>Заполнение контекста, вход и выход последнего ответа, всего за чат</value></data>
+  <data name="Inspector_Section_Limits" xml:space="preserve"><value>Лимиты</value></data>
+  <data name="Inspector_Section_Limits_Hint" xml:space="preserve"><value>Остаток по плану ChatGPT за 5 часов и неделю</value></data>
+  <data name="Chat_LimitsFiveHours" xml:space="preserve"><value>За 5 часов</value></data>
+  <data name="Chat_LimitsWeek" xml:space="preserve"><value>За неделю</value></data>
+  <data name="Chat_LimitsRemaining" xml:space="preserve"><value>Остаток</value></data>
+  <data name="Chat_LimitsPercent" xml:space="preserve"><value>{0:0.#} %</value></data>
+  <data name="Chat_LimitsSummary" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Chat_LimitsNoData" xml:space="preserve"><value>Нет данных</value></data>
+  <data name="Chat_LimitsUnavailable" xml:space="preserve"><value>ChatGPT не передал данные по всем лимитам</value></data>
+  <data name="Chat_LimitsOpenUsage" xml:space="preserve"><value>Посмотреть лимиты в ChatGPT</value></data>
   <data name="Inspector_Section_Diagnosis" xml:space="preserve"><value>Почему может быть медленно</value></data>
   <data name="Inspector_Section_Diagnosis_Hint" xml:space="preserve"><value>Слои на CPU, общая память, политика драйвера NVIDIA</value></data>
   <data name="Inspector_Section_Server" xml:space="preserve"><value>Сервер</value></data>

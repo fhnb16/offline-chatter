@@ -1120,6 +1120,16 @@ Install anyway?</value></data>
   <data name="Inspector_Section_Connection_Hint" xml:space="preserve"><value>State of the active endpoint: the local server or the API provider, response time</value></data>
   <data name="Inspector_Section_Tokens" xml:space="preserve"><value>Tokens</value></data>
   <data name="Inspector_Section_Tokens_Hint" xml:space="preserve"><value>Context fill, input and output of the last answer, total for the chat</value></data>
+  <data name="Inspector_Section_Limits" xml:space="preserve"><value>Limits</value></data>
+  <data name="Inspector_Section_Limits_Hint" xml:space="preserve"><value>Remaining ChatGPT plan usage for 5 hours and one week</value></data>
+  <data name="Chat_LimitsFiveHours" xml:space="preserve"><value>5-hour window</value></data>
+  <data name="Chat_LimitsWeek" xml:space="preserve"><value>Weekly window</value></data>
+  <data name="Chat_LimitsRemaining" xml:space="preserve"><value>Remaining</value></data>
+  <data name="Chat_LimitsPercent" xml:space="preserve"><value>{0:0.#}%</value></data>
+  <data name="Chat_LimitsSummary" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Chat_LimitsNoData" xml:space="preserve"><value>No data</value></data>
+  <data name="Chat_LimitsUnavailable" xml:space="preserve"><value>ChatGPT hasn’t reported all limit values</value></data>
+  <data name="Chat_LimitsOpenUsage" xml:space="preserve"><value>View limits in ChatGPT</value></data>
   <data name="Inspector_Section_Diagnosis" xml:space="preserve"><value>Why it may be slow</value></data>
   <data name="Inspector_Section_Diagnosis_Hint" xml:space="preserve"><value>Layers left on the CPU, shared memory, NVIDIA driver policy</value></data>
   <data name="Inspector_Section_Server" xml:space="preserve"><value>Server</value></data>

@@ -1109,6 +1109,16 @@ Inspector_Section_Connection	Connection	Подключение
 Inspector_Section_Connection_Hint	State of the active endpoint: the local server or the API provider, response time	Состояние активного эндпоинта: локальный сервер или API-провайдер, отклик
 Inspector_Section_Tokens	Tokens	Токены
 Inspector_Section_Tokens_Hint	Context fill, input and output of the last answer, total for the chat	Заполнение контекста, вход и выход последнего ответа, всего за чат
+Inspector_Section_Limits	Limits	Лимиты
+Inspector_Section_Limits_Hint	Remaining ChatGPT plan usage for 5 hours and one week	Остаток по плану ChatGPT за 5 часов и неделю
+Chat_LimitsFiveHours	5-hour window	За 5 часов
+Chat_LimitsWeek	Weekly window	За неделю
+Chat_LimitsRemaining	Remaining	Остаток
+Chat_LimitsPercent	{0:0.#}%	{0:0.#} %
+Chat_LimitsSummary	{0} · {1}	{0} · {1}
+Chat_LimitsNoData	No data	Нет данных
+Chat_LimitsUnavailable	ChatGPT hasn’t reported all limit values	ChatGPT не передал данные по всем лимитам
+Chat_LimitsOpenUsage	View limits in ChatGPT	Посмотреть лимиты в ChatGPT
 Inspector_Section_Diagnosis	Why it may be slow	Почему может быть медленно
 Inspector_Section_Diagnosis_Hint	Layers left on the CPU, shared memory, NVIDIA driver policy	Слои на CPU, общая память, политика драйвера NVIDIA
 Inspector_Section_Server	Server	Сервер

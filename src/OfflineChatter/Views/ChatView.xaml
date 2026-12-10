@@ -3,10 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:OfflineChatter.ViewModels"
              xmlns:views="clr-namespace:OfflineChatter.Views"
+             xmlns:conv="clr-namespace:OfflineChatter.Converters"
              xmlns:r="clr-namespace:OfflineChatter.Rendering"
              xmlns:l="clr-namespace:OfflineChatter.Localization"
              AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
     <UserControl.Resources>
+        <conv:LimitArcConverter x:Key="LimitArc" />
         <DataTemplate DataType="{x:Type vm:MessageViewModel}">
             <Grid x:Name="Root" Margin="0,0,0,10" Background="Transparent">
                 <Grid.RowDefinitions>
@@ -483,6 +485,42 @@
 
                     <!-- Статистика беседы: подключение к эндпоинту (локальный сервер или API) и токены -->
                     <views:ServerInsightView Source="{Binding StatGroups}" Margin="0,16,0,0" />
+
+                    <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowChatGptLimits, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock DockPanel.Dock="Right" Text="{l:Loc Chat_LimitsRemaining}" Style="{StaticResource CaptionText}" Margin="8,0,0,0" />
+                            <TextBlock Text="{l:Loc Inspector_Section_Limits}" Style="{StaticResource SectionHeaderText}" Margin="0" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding ChatGptLimitIndicators}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ChatLimitIndicator}">
+                                    <StackPanel Margin="4,0" ToolTip="{Binding Summary}">
+                                        <Grid Width="72" Height="72" HorizontalAlignment="Center">
+                                            <Path Stroke="{DynamicResource ProgressTrackBrush}" StrokeThickness="4">
+                                                <Path.Data><EllipseGeometry Center="36,36" RadiusX="32" RadiusY="32" /></Path.Data>
+                                            </Path>
+                                            <Path Stroke="{DynamicResource ProgressFillBrush}" StrokeThickness="4"
+                                                  Data="{Binding Remaining, Converter={StaticResource LimitArc}}" />
+                                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Style="{StaticResource StatText}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       Text="{Binding Percent}" AutomationProperties.Name="{Binding Summary}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource CaptionText}" TextAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{l:Loc Chat_LimitsUnavailable}" Style="{StaticResource CaptionText}" Margin="0,8,0,0"
+                                   Visibility="{Binding ChatGptLimitsIncomplete, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="0,8,0,0" FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap">
+                            <Hyperlink Command="{Binding OpenChatGptUsageCommand}" Foreground="{DynamicResource AccentTextBrush}">
+                                <Run Text="{l:Loc Chat_LimitsOpenUsage}" />
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
 
                     <!-- llama-server: диагностика, сборка, нагрузка, скорость, запуск, модель — только выбранные группы -->
                     <StackPanel Visibility="{Binding Layout.ShowServerHeader, Converter={StaticResource BoolToVisibility}}">

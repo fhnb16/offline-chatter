@@ -31,6 +31,7 @@ public sealed class ChatGptAuth
 {
     internal const string Issuer = "https://auth.openai.com";
     public const string Api = "https://api.openai.com/v1";
+    public const string UsageSettings = "https://chatgpt.com/settings/usage";
     private const string Accounts = Issuer + "/api/accounts";
     private const string TokenUrl = Accounts + "/oauth/token";
     private const string DynamicClient = "dynamic_agent_client";

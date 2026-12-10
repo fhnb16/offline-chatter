@@ -50,7 +50,21 @@ public partial class ImagesView : UserControl
         LivePreviewZoomText.Text = $"{System.Math.Round(zoom * 100):0} %";
     }
 
-    private void ZoomLivePreview(double factor) => SetLivePreviewZoom(LivePreviewScale.ScaleX * factor);
+    private void ZoomLivePreview(double factor, Point? anchor = null)
+    {
+        var oldZoom = LivePreviewScale.ScaleX;
+        SetLivePreviewZoom(oldZoom * factor);
+        if (anchor is not { } point) return;
+
+        // Compensate for scaling around RenderTransformOrigin so the image point stays under the cursor.
+        var origin = LivePreviewImage.RenderTransformOrigin;
+        var size = LivePreviewImage.RenderSize;
+        var pivot = new Point(size.Width * origin.X, size.Height * origin.Y);
+        var shift = (point - pivot) * (oldZoom - LivePreviewScale.ScaleX);
+        LivePreviewOffset.X += shift.X;
+        LivePreviewOffset.Y += shift.Y;
+        if (_liveDragging) _liveDragOffset += shift;
+    }
 
     private void ResetLivePreviewZoom()
     {
@@ -67,7 +81,7 @@ public partial class ImagesView : UserControl
 
     private void OnLivePreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        ZoomLivePreview(e.Delta > 0 ? 1.15 : 1 / 1.15);
+        ZoomLivePreview(e.Delta > 0 ? 1.15 : 1 / 1.15, e.GetPosition(LivePreviewImage));
         e.Handled = true;
     }
 

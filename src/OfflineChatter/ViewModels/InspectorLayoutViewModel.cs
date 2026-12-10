@@ -69,7 +69,7 @@ public sealed partial class InspectorLayoutViewModel : ObservableObject
     /// <summary>Набор блоков изменился.</summary>
     public event EventHandler? Changed;
 
-    public static bool IsServerSection(InspectorSection s) => s >= InspectorSection.Diagnosis;
+    public static bool IsServerSection(InspectorSection s) => s >= InspectorSection.Diagnosis && s <= InspectorSection.Model;
 
     public bool Has(InspectorSection section) => Items.First(i => i.Section == section).IsVisible;
 

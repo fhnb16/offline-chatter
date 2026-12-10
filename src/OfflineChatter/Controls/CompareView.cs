@@ -41,8 +41,7 @@ public sealed class CompareView : FrameworkElement
     }
 
     public static readonly DependencyProperty AfterProperty = DependencyProperty.Register(
-        nameof(After), typeof(BitmapSource), typeof(CompareView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender,
-            (d, _) => d.SetCurrentValue(PositionProperty, 0.5)));
+        nameof(After), typeof(BitmapSource), typeof(CompareView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public BitmapSource? After
     {

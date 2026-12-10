@@ -290,7 +290,7 @@ public sealed partial class ProviderItemViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenUsage() => EngineViewModel.OpenUrl("https://chatgpt.com/#settings/usage");
+    private void OpenUsage() => EngineViewModel.OpenUrl(ChatGptAuth.UsageSettings);
 
     [RelayCommand]
     private void OpenKeyPage()

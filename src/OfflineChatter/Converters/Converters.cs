@@ -3,9 +3,35 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
 using OfflineChatter.Localization;
 
 namespace OfflineChatter.Converters;
+
+public sealed class LimitArcConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        const double center = 36;
+        const double radius = 32;
+        if (value is not double percent || percent <= 0) return Geometry.Empty;
+        if (percent >= 100) return new EllipseGeometry(new Point(center, center), radius, radius);
+
+        var angle = percent * Math.PI / 50;
+        var end = new Point(center + radius * Math.Sin(angle), center - radius * Math.Cos(angle));
+        var arc = new StreamGeometry();
+        using (var context = arc.Open())
+        {
+            context.BeginFigure(new Point(center, center - radius), isFilled: false, isClosed: false);
+            context.ArcTo(end, new Size(radius, radius), 0, percent > 50, SweepDirection.Clockwise, isStroked: true, isSmoothJoin: false);
+        }
+        arc.Freeze();
+        return arc;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
 
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
 {

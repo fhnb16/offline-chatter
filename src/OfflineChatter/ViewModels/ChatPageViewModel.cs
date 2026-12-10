@@ -267,7 +267,11 @@ public sealed partial class ChatPageViewModel : PageViewModel
         {
             if (e.PropertyName == nameof(ChatToolSetViewModel.SentTokens)) RefreshTokens();
         };
-        Layout.Changed += (_, _) => RebuildStatGroups();
+        Layout.Changed += (_, _) =>
+        {
+            RebuildStatGroups();
+            RefreshChatGptLimits();
+        };
         RebuildStatGroups();
         // Размер контекста известен только у запущенного сервера — строка «Контекст» обновляется вместе с ним
         Server.PropertyChanged += (_, e) =>
@@ -282,7 +286,11 @@ public sealed partial class ChatPageViewModel : PageViewModel
         _filtered.SortDescriptions.Add(new SortDescription(nameof(ChatListItem.UpdatedAt), ListSortDirection.Descending));
         _filtered.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ChatListItem.GroupTitle)));
         RefreshModels();
-        _s.Providers.Changed += (_, _) => RefreshModels();
+        _s.Providers.Changed += (_, _) =>
+        {
+            RefreshModels();
+            RefreshChatGptLimits();
+        };
         _s.Prompts.Changed += (_, _) =>
         {
             OnPropertyChanged(nameof(PromptPresets));
@@ -483,6 +491,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(ModelName));
         Endpoint.SetTarget(value?.Ref, value?.Title);
+        RefreshChatGptLimits();
         RefreshTokens();
         if (value == null || SelectedChat == null) return;
         SelectedChat.Session.ModelRef = value.Ref;
@@ -1026,12 +1035,23 @@ public sealed partial class ChatPageViewModel : PageViewModel
         DateTime? firstToken = null;
         // Ответ и статистика копятся здесь: числа токенов видны во время генерации и не пропадают при остановке или ошибке
         var live = new ChatResult();
+        var limitsProvider = client.UsesResponsesApi ? ChatGptProvider(modelRef) : null;
+        var limitsSignIn = limitsProvider == null ? null : ChatGptAuth.Read(limitsProvider)?.IdToken;
+        ChatGptPlanLimits? shownLimits = null;
+        void RefreshReportedLimits()
+        {
+            if (limitsProvider == null || limitsSignIn == null || live.ChatGptLimits is not { } limits || limits == shownLimits) return;
+            shownLimits = limits;
+            ReportChatGptLimits(limitsProvider, limitsSignIn, limits);
+        }
+
         var tokensShownAt = DateTime.MinValue;
         var checkpointAt = started;
         Task? checkpoint = null;
         var flush = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
         void Flush()
         {
+            RefreshReportedLimits();
             string c, r;
             int deltaCount;
             DateTime? first;
@@ -1173,6 +1193,7 @@ public sealed partial class ChatPageViewModel : PageViewModel
         finally
         {
             flush.Stop();
+            RefreshReportedLimits();
             vm.Content = answer.Content;
             vm.Reasoning = answer.Reasoning ?? string.Empty;
             vm.Error = answer.Error;
