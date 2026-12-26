@@ -228,6 +228,11 @@ public static class ImageInputPolicy
             : "1:" + ((double)height / width).ToString("0.##", CultureInfo.InvariantCulture);
     }
 
+    // On 8 GiB cards Qwen's full 1280 × 1280 VAE graph alone can request 8712 MiB.
+    public static int VaeThreshold(ImageFamily family, double? totalVramMb) =>
+        family is ImageFamily.QwenImage21 or ImageFamily.QwenImage21Turbo && totalVramMb is > 0 and <= 8192
+            ? TilingThreshold - 1 : TilingThreshold;
+
     /// <summary>Нужны ли плитки VAE: выход или любой вход больше порога.</summary>
     public static bool NeedsVaeTiling(int width, int height, IEnumerable<(int width, int height)> inputs, int threshold = TilingThreshold) =>
         width > threshold || height > threshold || inputs.Any(i => i.width > threshold || i.height > threshold);

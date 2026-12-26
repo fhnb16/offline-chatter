@@ -56,8 +56,8 @@ public static class ImageVram
         _ => null,
     };
 
-    /// <summary>Ключ уточнённого коэффициента: своя сборка движка — своё поведение памяти.</summary>
-    public static string CalibrationKey(string? engineId, ImageFamily family) => family + "|" + (engineId ?? string.Empty);
+    /// <summary>Старые замеры включают частичные выделения CUDA и ошибки до повтора без кэша.</summary>
+    public static string CalibrationKey(string? engineId, ImageFamily family) => "v2|" + family + "|" + (engineId ?? string.Empty);
 
     /// <summary>Модель семейства с коэффициентом, уточнённым на этой машине (если есть).</summary>
     public static ImageVramModel? ModelFor(ImageFamily family, IReadOnlyDictionary<string, double>? calibration, string? engineId)
@@ -101,6 +101,14 @@ public static class ImageVram
     /// Уточнение после неудачи: сервер сам назвал, сколько памяти просил блок. Это точнее любой оценки — берём как есть.
     /// </summary>
     public static double CalibrateFromFailure(double needMb, int tokens) => Coefficient(needMb, tokens);
+
+    /// <summary>Один сбой не доказывает, что памяти требуется меньше. Снижаем оценку только после успеха.</summary>
+    public static double AfterFailure(ImageVramModel model, ImageFailureReport report, int tokens)
+    {
+        if (report.Kind != ImageFailureKind.DiffusionVramExhausted || report.PartialAllocation ||
+            report.NeedMb is not { } need || tokens < 3000) return model.MbPerKiloToken2;
+        return Math.Max(model.MbPerKiloToken2, CalibrateFromFailure(need, tokens));
+    }
 
     /// <summary>
     /// Уточнение после удачи: блок поместился в <paramref name="availableMb"/>, значит, коэффициент не больше этого.

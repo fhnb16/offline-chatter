@@ -27,6 +27,9 @@ public enum ImageFailureKind
 /// <summary>Разбор ошибки: причина и, если сервер их назвал, сколько памяти просил блок и сколько было свободно.</summary>
 public sealed record ImageFailureReport(ImageFailureKind Kind, double? NeedMb = null, double? AvailableMb = null)
 {
+    // A request for additional CUDA storage while the graph already occupies VRAM is not a measurement of the whole graph.
+    public bool PartialAllocation { get; init; }
+
     public static ImageFailureReport None { get; } = new(ImageFailureKind.Unknown);
 }
 
@@ -46,7 +49,7 @@ public static class ImageFailures
     private static readonly Regex DeviceCapacity = new(@"cannot make enough memory available on (?<dev>[^\s:]+)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-    private static readonly Regex NeedAvailable = new(@"need (?<need>[\d.]+) MB device\b.*?available (?<avail>[\d.]+) MB device",
+    private static readonly Regex NeedAvailable = new(@"need (?<need>[\d.]+) MB device\b(?:\s*/\s*(?<budget>[\d.]+) MB budget)?.*?available (?<avail>[\d.]+) MB device",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     /// <summary>«[E] qwen_image_2_1 segment 2/34 (qwen_image_2_1.transformer_blocks.0) failed during weight preparation».</summary>
@@ -68,7 +71,15 @@ public static class ImageFailures
 
     public static ImageFailureReport Analyze(IEnumerable<string> lines, string? errorMessage = null)
     {
-        var list = lines as IReadOnlyList<string> ?? lines.ToList();
+        // sd-server retries inside a single request. A recovered CUDA failure can precede a fatal RAM error.
+        var list = new List<string>();
+        foreach (var line in lines)
+        {
+            if (line.IndexOf("retrying without it for this sampling run", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                line.IndexOf("retrying with spatial tiling", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                list.Clear();
+            else list.Add(line);
+        }
         // Какой модуль упал: по ответу сервера, иначе по последней строке «segment … failed». Строки «[W] … need … MB» и
         // «[E] segment … failed» приходят в любом порядке, а удачные задания тоже содержат провалы с повтором без кэша префикса.
         var stage = errorMessage != null && EmptyDiffusionOutput.IsMatch(errorMessage) ? Stage.Diffusion
@@ -85,24 +96,21 @@ public static class ImageFailures
         }
 
         var kind = ImageFailureKind.Unknown;
+        Match? allocation = null;
         foreach (var line in list)
         {
-            kind = ClassifyLine(line);
-            if (kind != ImageFailureKind.Unknown) break;
+            var reason = ClassifyLine(line);
+            if (reason is not (ImageFailureKind.RamExhausted or ImageFailureKind.VramExhausted)) continue;
+            kind = reason;
+            var match = NeedAvailable.Match(line);
+            allocation = match.Success ? match : null;
         }
-        if (kind == ImageFailureKind.Unknown && errorMessage != null) kind = ClassifyLine(errorMessage);
-
-        // Последние две строки «need … available …»: первая — с кэшем префикса, вторая — повтор без него (меньше)
-        var needs = list.Select(l => NeedAvailable.Match(l)).Where(m => m.Success).ToList();
-        double? need = null, avail = null;
-        if (needs.Count > 0)
+        if (kind == ImageFailureKind.Unknown)
         {
-            need = needs.Skip(System.Math.Max(0, needs.Count - 2)).Min(m => Number(m.Groups["need"].Value));
-            avail = Number(needs[needs.Count - 1].Groups["avail"].Value);
+            if (errorMessage != null) kind = ClassifyLine(errorMessage);
+            if (kind == ImageFailureKind.Unknown && list.Any(l => EmptyDiffusionOutput.IsMatch(l)))
+                kind = ImageFailureKind.DiffusionOutputFailed;
         }
-
-        // Пустой выход диффузии при нехватке видеопамяти — это она, даже если раньше в задании был восстановленный сбой ОЗУ
-        if (stage == Stage.Diffusion && needs.Count > 0) kind = ImageFailureKind.VramExhausted;
         if (kind == ImageFailureKind.VramExhausted)
         {
             kind = stage switch
@@ -112,8 +120,14 @@ public static class ImageFailures
                 _ => ImageFailureKind.VramExhausted,
             };
         }
-        var keepNumbers = kind is ImageFailureKind.DiffusionVramExhausted or ImageFailureKind.TextEncoderVramExhausted or ImageFailureKind.VramExhausted;
-        return new ImageFailureReport(kind, keepNumbers ? need : null, keepNumbers ? avail : null);
+        if (allocation == null) return new ImageFailureReport(kind);
+        var need = Number(allocation.Groups["need"].Value);
+        var available = Number(allocation.Groups["avail"].Value);
+        var budget = allocation.Groups["budget"];
+        return new ImageFailureReport(kind, need, available)
+        {
+            PartialAllocation = budget.Success && Number(budget.Value) > need,
+        };
     }
 
     private static Stage StageOf(string module)

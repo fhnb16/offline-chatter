@@ -45,8 +45,7 @@ public sealed partial class ImagesViewModel
     /// <summary>Генерация остановлена проверкой памяти — можно запустить всё равно.</summary>
     [ObservableProperty] private bool _canForceRun;
 
-    private Action<Core.Images.ImageGenParams>? _blockedAdjust;
-    private bool _blockedFitToVram;
+    private Generation? _blockedJob;
 
     private ImageVramModel? VramModel() =>
         Preset is { } p ? ImageVram.ModelFor(p.Family, _s.Settings.Current.Images.VramCalibration, _s.ImageEngines.Active?.Id) : null;
@@ -166,10 +165,10 @@ public sealed partial class ImagesViewModel
 
     /// <summary>Запустить, хотя по оценке не поместится: оценка могла устареть (новая сборка движка, закрыли программы).</summary>
     [RelayCommand]
-    private Task ForceRunAsync()
+    private void ForceRun()
     {
         CanForceRun = false;
-        return RunGenerationAsync(_blockedAdjust, fitToVram: _blockedFitToVram, force: true);
+        if (_blockedJob != null && !Enqueue(_blockedJob with { Force = true }, false)) Error = L.Get("Img_QueueFull");
     }
 
     /// <summary>
@@ -177,9 +176,9 @@ public sealed partial class ImagesViewModel
     /// размер сам. Референсы при нехватке уменьшаются до 1536/1024 молча — это дешевле, чем уменьшать выход.
     /// </summary>
     private async Task<(bool ok, InputSnapshot inputs, ImageVramStatus? vram)> PreflightVramAsync(ImageGenParams p, InputSnapshot inputs,
-        bool fitToVram, bool force)
+        Generation job)
     {
-        var model = VramModel();
+        var model = JobVramModel(job.Model.Preset);
         if (model == null) return (true, inputs, null);
         var vram = await Task.Run(() => _s.ProbeImageVram(listProcesses: true));
         _vram = vram;
@@ -187,17 +186,17 @@ public sealed partial class ImagesViewModel
 
         var refs = inputs.Refs.Select(r => (r.Width, r.Height)).ToList();
         var limit = inputs.LimitSize ? inputs.RefLimit : 0;
-        var plan = ImageVram.Plan(model, vram.AvailableMb, p.Width, p.Height, VramMultiple(), refs, limit, inputs.LimitSize);
-        if (force || (plan.Fits && !plan.Reduced))
+        var plan = ImageVram.Plan(model, vram.AvailableMb, p.Width, p.Height, job.Model.Preset.RoundTo, refs, limit, inputs.LimitSize);
+        if (job.Force || (plan.Fits && !plan.Reduced))
         {
-            if (!force && plan.RefsReduced)
+            if (!job.Force && plan.RefsReduced)
             {
                 inputs = inputs with { RefLimit = plan.RefLimit };
                 Status = L.F("Img_RefsReducedForVram", plan.RefLimit);
             }
             return (true, inputs, vram);
         }
-        if (fitToVram && plan.Fits)
+        if (job.FitToVram && plan.Fits)
         {
             p.Width = plan.Width;
             p.Height = plan.Height;
@@ -209,6 +208,7 @@ public sealed partial class ImagesViewModel
         var need = ImageVram.NeedMb(model, p.Width, p.Height, SentSizes(refs, limit, inputs.Multiple));
         Error = L.F("Img_VramBlocked", Gb(need), Gb(vram.AvailableMb)) + OthersText(vram);
         UpdateVramFit();
+        _blockedJob = job;
         CanForceRun = true;
         return (false, inputs, vram);
     }
@@ -228,21 +228,23 @@ public sealed partial class ImagesViewModel
         return ImageVram.Tokens(model, request.Params.Width, request.Params.Height, refs);
     }
 
+    private ImageVramModel? JobVramModel(ImagePreset preset) =>
+        ImageVram.ModelFor(preset.Family, _s.Settings.Current.Images.VramCalibration, _s.ImageEngines.Active?.Id);
+
     /// <summary>Сервер назвал, сколько просил блок: модель уточняется, подсказки пересчитываются.</summary>
-    private void LearnFromFailure(ImageFailureReport report, ImageRequest? request)
+    private void LearnFromFailure(ImageFailureReport report, ImageRequest? request, ImagePreset preset)
     {
-        if (report.Kind != ImageFailureKind.DiffusionVramExhausted || report.NeedMb is not { } need || request == null) return;
-        if (VramModel() is not { } model || Preset is not { } preset) return;
-        _s.SaveVramCalibration(preset.Family, ImageVram.CalibrateFromFailure(need, JobTokens(model, request)));
-        // «available … MB device» — то, что сервер реально смог дать блоку; наш замер мог быть оптимистичнее
-        if (report.AvailableMb is { } avail && _vram != null) _vram = _vram with { AvailableMb = Math.Min(_vram.AvailableMb, avail), MeasuredAt = DateTime.UtcNow };
+        if (request == null || JobVramModel(preset) is not { } model) return;
+        var k = ImageVram.AfterFailure(model, report, JobTokens(model, request));
+        if (k <= model.MbPerKiloToken2) return;
+        _s.SaveVramCalibration(preset.Family, k);
         UpdateVramFit();
     }
 
     /// <summary>Большая генерация удалась — значит, модель, возможно, преувеличивает; уточняем вниз.</summary>
-    private void LearnFromSuccess(ImageVramStatus? vram, ImageRequest request)
+    private void LearnFromSuccess(ImageVramStatus? vram, ImageRequest request, ImagePreset preset)
     {
-        if (vram == null || VramModel() is not { } model || Preset is not { } preset) return;
+        if (vram == null || JobVramModel(preset) is not { } model) return;
         var k = ImageVram.CalibrateFromSuccess(model.MbPerKiloToken2, vram.AvailableMb, JobTokens(model, request));
         if (k < model.MbPerKiloToken2 - 0.5) _s.SaveVramCalibration(preset.Family, k);
     }
@@ -251,9 +253,8 @@ public sealed partial class ImagesViewModel
     private string VramFailureHint(ImageFailureReport report)
     {
         var text = report is { NeedMb: { } need, AvailableMb: { } avail }
-            ? L.F("Img_FailDiffusionVram", Gb(need), Gb(avail))
+            ? L.F("Img_FailDiffusionVram", Math.Ceiling(need), Math.Floor(avail))
             : L.Get("Img_FailDiffusionVramNoNumbers");
-        if (VramFixText != null && _vramFix is { } f) text += " " + L.F("Img_VramLargest", f.width, f.height);
         return Environment.NewLine + text + OthersText(_vram);
     }
 

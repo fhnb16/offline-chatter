@@ -307,8 +307,8 @@ public sealed class AppServices : IDisposable
         var key = ImageVram.CalibrationKey(ImageEngines.Active?.Id, family);
         var map = Settings.Current.Images.VramCalibration;
         if (map.TryGetValue(key, out var old) && Math.Abs(old - coefficient) < 0.5) return;
-        map[key] = Math.Round(coefficient, 1);
-        Settings.Save();
+        Settings.Update(s => s.Images.VramCalibration[key] = Math.Round(coefficient, 1), save: false);
+        _ = Task.Run(Settings.Save);
         Log.Info("Images", "VRAM model calibrated", new { family, coefficient = map[key], previous = old });
     }
 
@@ -393,6 +393,7 @@ public sealed class AppServices : IDisposable
         return ImageServerError ?? Localization.L.Get("Error_NoDetails");
     }
 
+    public Core.Images.ImageWebHost? ImageWeb { get; set; }
     private AuthProxy? _imageProxy;
     private ProviderRelay? _providerRelay;
     private readonly object _relayLock = new();
@@ -765,6 +766,7 @@ public sealed class AppServices : IDisposable
         s.Network.ProxyPasswordProtected = Secrets.Reprotect(s.Network.ProxyPasswordProtected);
         s.Models.HfTokenProtected = Secrets.Reprotect(s.Models.HfTokenProtected);
         s.Engine.ApiKeyProtected = Secrets.Reprotect(s.Engine.ApiKeyProtected);
+        s.Images.WebPasswordProtected = Secrets.Reprotect(s.Images.WebPasswordProtected);
         s.Images.ApiKeyProtected = Secrets.Reprotect(s.Images.ApiKeyProtected);
         s.ProviderRelay.KeyProtected = Secrets.Reprotect(s.ProviderRelay.KeyProtected);
         foreach (var p in Providers.Items)
@@ -836,6 +838,7 @@ public sealed class AppServices : IDisposable
     {
         // MCP-серверы получают свой срок на выход параллельно друг с другом и с остановкой движков, а не по очереди
         var mcpStop = Task.Run(() => Core.Mcp.McpClient.DisposeAll(Tools.Clients.Values.ToArray(), TimeSpan.FromSeconds(3)));
+        ImageWeb?.Dispose();
         _forwarder?.Dispose();
         _imageProxy?.Dispose();
         CancelImageStartup();

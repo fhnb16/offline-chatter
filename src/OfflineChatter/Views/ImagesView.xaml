@@ -115,18 +115,16 @@
                         <!-- Запуск: виден при любом положении прокрутки -->
                         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12">
                             <StackPanel>
-                                <!-- Пока идёт генерация, на месте запуска — только отмена -->
                                 <WrapPanel>
-                                    <WrapPanel Visibility="{Binding IsGenerating, Converter={StaticResource InverseBoolToVisibility}}">
-                                        <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
-                                                <TextBlock Text="{l:Loc Img_Generate}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button Command="{Binding Final2KCommand}" Content="{Binding Final2KText}" Margin="0,0,8,4" ToolTip="{Binding Final2KHint}"
-                                                Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" />
-                                    </WrapPanel>
+                                    <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
+                                            <TextBlock Text="{Binding GenerateLabel}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding Final2KCommand}" Content="{Binding Final2KText}" Margin="0,0,8,4" ToolTip="{Binding Final2KHint}"
+                                            Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Command="{Binding QueueRetryCommand}" Content="{l:Loc Img_AddRetry}" ToolTip="{l:Loc Img_RetryHint}" Margin="0,0,8,4" />
                                     <Button Command="{Binding CancelCommand}" Margin="0,0,8,4"
                                             Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" ToolTip="{l:Loc Img_CancelHint}">
                                         <StackPanel Orientation="Horizontal">
@@ -167,6 +165,28 @@
 
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="16,12,16,16">
+                            <Expander Header="{Binding QueueTitle}" Margin="0,0,0,12">
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBlock Text="{l:Loc Img_RetryHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding QueueRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,8,0,0">
+                                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                            Command="{Binding DataContext.JobActionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding Id}" Content="{Binding Action}" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource BodyText}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding State}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Error}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource StatusErrorBrush}" Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
                             <!-- Модель и состояние генератора -->
                             <TextBlock Text="{l:Loc Img_Model}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
                             <DockPanel>
@@ -196,6 +216,9 @@
                             </DockPanel>
                             <TextBlock Text="{Binding PresetHint}" Style="{StaticResource FieldHint}"
                                        Visibility="{Binding PresetHint, Converter={StaticResource NullToCollapsed}}" />
+
+                            <TextBlock Text="{l:Loc Img_Sampler}" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Samplers}" SelectedItem="{Binding Sampler}" AutomationProperties.Name="{l:Loc Img_Sampler}" />
 
                             <!-- Режим: вкладки на одной загруженной модели -->
                             <TabControl Style="{DynamicResource TabStrip}" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Margin="0,12,0,0"
@@ -483,16 +506,16 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <CheckBox IsChecked="{Binding Transparent}" Margin="0,12,0,0" Visibility="{Binding ShowTransparent, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel>
-                                    <TextBlock Text="{l:Loc Img_Transparent}" Style="{StaticResource BodyText}" />
-                                    <TextBlock Text="{l:Loc Img_TransparentHint}" Style="{StaticResource FieldHint}" />
-                                </StackPanel>
-                            </CheckBox>
                             <!-- Дополнительно -->
                             <Expander Header="{l:Loc Img_Advanced}" Margin="0,12,0,0" IsExpanded="{DynamicResource UiAdvancedExpanded}"
                                       Visibility="{DynamicResource UiAdvancedVisibility}">
                                 <StackPanel>
+                                    <CheckBox IsChecked="{Binding Transparent}" Margin="0,12,0,0" Visibility="{Binding ShowTransparent, Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Loc Img_Transparent}" Style="{StaticResource BodyText}" />
+                                            <TextBlock Text="{l:Loc Img_TransparentHint}" Style="{StaticResource FieldHint}" />
+                                        </StackPanel>
+                                    </CheckBox>
                                     <!-- Шаги и CFG: значения задаёт пресет модели, менять их нужно редко -->
                                     <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2">
                                         <StackPanel>
@@ -511,10 +534,6 @@
                                         </StackPanel>
                                     </c:ResponsiveGrid>
                                     <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2">
-                                        <StackPanel>
-                                            <TextBlock Text="{l:Loc Img_Sampler}" Style="{StaticResource FieldLabel}" />
-                                            <ComboBox ItemsSource="{Binding Samplers}" SelectedItem="{Binding Sampler}" />
-                                        </StackPanel>
                                         <StackPanel>
                                             <TextBlock Text="{l:Loc Img_Scheduler}" Style="{StaticResource FieldLabel}" />
                                             <ComboBox ItemsSource="{Binding Schedulers}" SelectedItem="{Binding Scheduler}" />

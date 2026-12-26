@@ -37,6 +37,15 @@ public partial class SettingsView : UserControl
     }
 
     /// <summary>PasswordBox не поддерживает привязку — передаём пароль явно и сразу шифруем.</summary>
+    private void OnWebPasswordLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox box && box.DataContext is ImageEngineViewModel vm)
+        {
+            vm.SetWebPassword(box.Password);
+            box.Clear();
+        }
+    }
+
     private void OnProxyPasswordLostFocus(object sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsViewModel vm && ProxyPassword.Password.Length > 0)

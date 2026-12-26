@@ -44,6 +44,7 @@ public sealed partial class ImagesViewModel
         UpdateSizeSummary();
         UpdateRefInfo();
         GenerateCommand.NotifyCanExecuteChanged();
+        QueueRetryCommand.NotifyCanExecuteChanged();
         Final2KCommand.NotifyCanExecuteChanged();
     }
 
@@ -125,7 +126,7 @@ public sealed partial class ImagesViewModel
     // ---------------- Исходник, маска, подгонка ----------------
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(Final2KCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(QueueRetryCommand), nameof(Final2KCommand))]
     [NotifyPropertyChangedFor(nameof(HasInit), nameof(InitPixelSize), nameof(InitPreview))]
     private RefImageItem? _initImage;
 
@@ -376,7 +377,7 @@ public sealed partial class ImagesViewModel
     /// Готовый запрос: референсы уменьшены по правилам видеопамяти, исходник и маска подогнаны под холст (маска — с порогом,
     /// без полутонов), контуры — по желанию, теги &lt;image:N&gt; сопоставлены с референсами, плитки VAE — по размерам.
     /// </summary>
-    private static ImageRequest BuildRequest(ImageGenParams p, InputSnapshot s)
+    private static ImageRequest BuildRequest(ImageGenParams p, InputSnapshot s, int vaeThreshold)
     {
         var refs = s.Refs.Select(r => s.LimitSize ? ImagePrep.Downscale(r, s.RefLimit, s.Multiple) : r).ToList();
         var promptImages = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -395,7 +396,7 @@ public sealed partial class ImagesViewModel
             init = p.InitCanny ? ImagePrep.CannyOnCanvas(s.Init, p.Width, p.Height, p.InitFit) : ImagePrep.FitToCanvas(s.Init, p.Width, p.Height, p.InitFit);
             if (s.Mask != null && ImagePrep.MaskHasInk(s.Mask)) mask = ImagePrep.MaskOnCanvas(s.Mask, p.Width, p.Height, p.InitFit, p.MaskInvert);
         }
-        var tiling = s.AutoTiling && ImageInputPolicy.NeedsVaeTiling(p.Width, p.Height, refs.Select(r => (r.Width, r.Height)));
+        var tiling = s.AutoTiling && ImageInputPolicy.NeedsVaeTiling(p.Width, p.Height, refs.Select(r => (r.Width, r.Height)), vaeThreshold);
         return new ImageRequest
         {
             Params = p,

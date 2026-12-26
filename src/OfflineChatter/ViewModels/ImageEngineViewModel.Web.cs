@@ -1,0 +1,155 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OfflineChatter.Core.Engine;
+using OfflineChatter.Core.Images;
+using OfflineChatter.Core.Storage;
+using OfflineChatter.Localization;
+using OfflineChatter.Theming;
+
+namespace OfflineChatter.ViewModels;
+
+public sealed partial class ImageEngineViewModel
+{
+    [ObservableProperty] private string _webPort = "";
+    [ObservableProperty] private string _webDomain = "";
+    [ObservableProperty] private string _webCertificate = "";
+    [ObservableProperty] private ListenOption _webAddress = null!;
+    [ObservableProperty] private bool _webOpen;
+    [ObservableProperty] private bool _webCaddy;
+    [ObservableProperty] private string? _webMessage;
+    [ObservableProperty] private string? _webUrl;
+    [ObservableProperty] private bool _webEditable = true;
+    private CancellationTokenSource? _webOperation;
+    private bool _passwordError;
+    public bool SupportsCaddy => OsInfo.IsWin10OrNewer && Environment.Is64BitOperatingSystem;
+    public ListenOption[] WebAddresses => ListenOptions.Where(x => x.Address != EngineSettings.AnyAddress).ToArray();
+    public string PasswordHint => L.Get(string.IsNullOrEmpty(_i.WebPasswordProtected) ? "ImgWeb_NewPassword" : "ImgWeb_SavedPassword");
+    private CaddyPlugin Caddy => new(_s.Paths.Plugins);
+
+    // PasswordBox has no bindable Password property.
+    public void SetWebPassword(string password)
+    {
+        if (password.Length == 0) return;
+        try { _i.WebPasswordProtected = Secrets.Protect(password); }
+        catch (System.Security.Cryptography.CryptographicException ex)
+        {
+            WebMessage = ex.Message;
+            _passwordError = true;
+            return;
+        }
+        _passwordError = false;
+        OnPropertyChanged(nameof(PasswordHint));
+    }
+
+    [RelayCommand]
+    private async Task DownloadCaddyAsync()
+    {
+        WebEditable = false;
+        using var cts = _webOperation = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        try
+        {
+            WebMessage = L.Get("ImgWeb_Downloading");
+            await Task.Run(() => Caddy.InstallAsync(_s.Http, cts.Token), cts.Token);
+            WebMessage = L.Get("ImgWeb_Installed");
+        }
+        catch (OperationCanceledException) { WebMessage = L.Get("Img_Canceled"); }
+        catch (Exception ex) { WebMessage = ex.GetBaseException().Message; }
+        finally { WebEditable = true; _webOperation = null; }
+    }
+
+    [RelayCommand]
+    private void StopWeb()
+    {
+        _webOperation?.Cancel();
+        _s.ImageWeb?.Dispose();
+        _s.ImageWeb = null;
+        WebUrl = null;
+        WebMessage = null;
+        WebOpen = false;
+        WebEditable = _webOperation == null;
+    }
+
+    [RelayCommand]
+    private async Task StartWebAsync()
+    {
+        var domain = WebDomain.Trim().ToLowerInvariant();
+        var savedThumb = WebCertificate.Trim();
+        var thumb = WebCaddy ? "" : savedThumb;
+        var address = WebCaddy ? EngineSettings.Loopback : WebAddress.Address;
+        var open = WebOpen;
+        var password = open ? "" : Secrets.UnprotectOrEmpty(_i.WebPasswordProtected);
+        if (!int.TryParse(WebPort, out var port) || port is < 1 or > 65535)
+        { WebMessage = L.Get("Api_RelayBadPort"); return; }
+        if (!open && (_passwordError || string.IsNullOrWhiteSpace(password)))
+        { WebMessage = L.Get("ImgWeb_NewPassword"); return; }
+        if (WebCaddy && (!SupportsCaddy || !CaddyPlugin.ValidDomain(domain) || _s.Settings.Current.Network.OfflineMode))
+        { WebMessage = L.Get("ImgWeb_DomainHint"); return; }
+        if (address != EngineSettings.Loopback && thumb.Length == 0)
+        { WebMessage = L.Get("ImgWeb_CertHint"); return; }
+
+        WebEditable = false;
+        WebMessage = L.Get("ImgWeb_Starting");
+        using var cts = _webOperation = new CancellationTokenSource();
+        var ct = cts.Token;
+        ImageWebHost? host = null;
+        try
+        {
+            var plugin = WebCaddy ? Caddy : null;
+            var images = _main.Images;
+            await Task.Run(() =>
+            {
+                if (plugin != null && !File.Exists(plugin.Exe)) throw new FileNotFoundException(L.Get("ImgWeb_Download"));
+                _s.Settings.Update(s =>
+                {
+                    s.Images.WebPort = port;
+                    s.Images.WebDomain = domain;
+                    s.Images.WebCertificate = savedThumb;
+                });
+                ct.ThrowIfCancellationRequested();
+                host = new ImageWebHost(address, plugin == null ? port : EngineProcess.FreePort(),
+                    thumb, password, open, ImagesViewModel.WebAsset, images.HandleWebAsync);
+                host.Start(plugin, domain, port);
+            }, ct);
+            ct.ThrowIfCancellationRequested();
+            _s.ImageWeb = host;
+            if (images.Gallery.Count == 0) images.EnsureWebGallery();
+            var checks = 0;
+            while (host!.Running)
+            {
+                if (plugin != null && _s.Settings.Current.Network.OfflineMode) break;
+                if (WebUrl == null || checks % 30 == 0)
+                {
+                    var ok = !host.Url.StartsWith("https", StringComparison.Ordinal) || await host.CheckTlsAsync(port, ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (!ok && plugin == null)
+                    {
+                        WebMessage = L.Get("ImgWeb_CertHint");
+                        return;
+                    }
+                    WebUrl = ok ? host.Url : null;
+                    WebMessage = !ok ? L.Get("ImgWeb_Wait")
+                        : L.Get(open ? "ImgWeb_OpenHint" : "ImgWeb_Private");
+                }
+                checks++;
+                await Task.Delay(3000, ct);
+            }
+            WebMessage = L.Get("ImgWeb_Stopped");
+        }
+        catch (OperationCanceledException) { WebMessage = null; }
+        catch (Exception ex) { WebMessage = ex.GetBaseException().Message; }
+        finally
+        {
+            host?.Dispose();
+            _webOperation = null;
+            _s.ImageWeb = null;
+            WebUrl = null;
+            WebEditable = true;
+            WebOpen = false;
+        }
+    }
+}

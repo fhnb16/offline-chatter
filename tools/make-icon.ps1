@@ -45,6 +45,13 @@ function New-Frame([int]$s) {
     $g.Dispose(); return $bmp
 }
 
+foreach ($size in 180,192,512) {
+    $file = Join-Path $PSScriptRoot "../src/OfflineChatter/ImageWeb/$size.png"
+    $frame = New-Frame $size
+    $frame.Save($file, [Drawing.Imaging.ImageFormat]::Png)
+    $frame.Dispose()
+}
+
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
 $frames = foreach ($s in $sizes) {
     $ms = [IO.MemoryStream]::new(); (New-Frame $s).Save($ms, [Drawing.Imaging.ImageFormat]::Png); , $ms.ToArray()

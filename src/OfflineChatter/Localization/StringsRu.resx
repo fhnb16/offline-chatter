@@ -1346,7 +1346,7 @@
   <data name="Img_Model" xml:space="preserve"><value>Модель</value></data>
   <data name="Img_Generator" xml:space="preserve"><value>Генератор</value></data>
   <data name="Img_StopServer" xml:space="preserve"><value>Освободить память</value></data>
-  <data name="Img_StopServerHint" xml:space="preserve"><value>Останавливает генератор, прерывает активные запросы и освобождает ОЗУ и видеопамять. Модель загрузится при следующей генерации.</value></data>
+  <data name="Img_StopServerHint" xml:space="preserve"><value>Останавливает генератор, отменяет активные задания и очередь, освобождает ОЗУ и видеопамять. Модель загрузится при следующей генерации.</value></data>
   <data name="Img_ReleasingMemory" xml:space="preserve"><value>Освобождение памяти генератора</value></data>
   <data name="Img_MemoryReleased" xml:space="preserve"><value>Память генератора освобождена</value></data>
   <data name="Img_MemoryRecoveryReady" xml:space="preserve"><value>Память генератора освобождена. При следующем запуске будет использован режим экономии ОЗУ.</value></data>
@@ -1621,9 +1621,9 @@
   <data name="Img_FailVram" xml:space="preserve"><value>Генератору не хватило видеопамяти. Уменьшите размер или число референсов либо закройте программы, которые используют видеокарту.</value></data>
   <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>Диффузионная модель не вернула картинку. Точная причина — в журнале движка изображений: «Журналы → image-engine».</value></data>
   <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Qwen3-VL не получил видеопамять для разбора промпта. Выберите профиль «Кодировщик на процессоре» в «Движок → Изображения» или закройте программы, которые используют видеокарту.</value></data>
-  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>Блоку модели нужно было около {0} ГБ видеопамяти, свободно было {1} ГБ. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы. Следующая оценка это учтёт.</value></data>
-  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>Блок модели не поместился в видеопамять. Блок не делится на части, поэтому выгрузка весов не помогает — помогает только меньший размер или референсы.</value></data>
-  <data name="Img_VramLargest" xml:space="preserve"><value>Наибольший размер, который поместится: {0} × {1}.</value></data>
+  <data name="Img_EncoderShort" xml:space="preserve"><value>Кодировщику текста не хватило {0} МБ видеопамяти. Освободите видеопамять или перенесите кодировщик на процессор.</value></data>
+  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>Генератор запросил {0} МБ видеопамяти при {1} МБ свободных. Освободите видеопамять или уменьшите размер картинки или референсов.</value></data>
+  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>Модели не хватило видеопамяти. Уменьшите размер картинки или референсов.</value></data>
   <data name="Img_VramUse" xml:space="preserve"><value>Видеопамять: около {0} из {1} ГБ</value></data>
   <data name="Img_VramShort" xml:space="preserve"><value>Не поместится в видеопамять: блоку модели нужно около {0} ГБ, свободно {1} ГБ. С этими пропорциями поместится {2} × {3}.</value></data>
   <data name="Img_VramShortRefs" xml:space="preserve"><value>Впритык к видеопамяти (около {0} из {1} ГБ): референсы будут уменьшены до {2} px</value></data>
@@ -1662,4 +1662,65 @@
   <data name="Img_SizeFromSourceAt" xml:space="preserve"><value>пропорции исходника {0}</value></data>
   <data name="Img_KeepAspect" xml:space="preserve"><value>Сохранять пропорции</value></data>
   <data name="Img_KeepAspectHint" xml:space="preserve"><value>Замок закрыт: при правке ширины пересчитывается высота и наоборот, с округлением до шага модели</value></data>
+  <data name="Img_QueueTitle" xml:space="preserve"><value>Очередь генерации · в работе и ожидании {0}</value></data>
+  <data name="Img_AddQueue" xml:space="preserve"><value>В очередь</value></data>
+  <data name="Img_AddRetry" xml:space="preserve"><value>В очередь с повторами</value></data>
+  <data name="Img_RetryHint" xml:space="preserve"><value>При временных ошибках до трёх попыток с паузами 3 и 10 секунд. Задания хранятся до закрытия программы.</value></data>
+  <data name="Img_QueueFull" xml:space="preserve"><value>Очередь заполнена или движок останавливается. Повторите позже.</value></data>
+  <data name="Enum_ImageJobState_Waiting" xml:space="preserve"><value>Ожидает</value></data>
+  <data name="Enum_ImageJobState_Running" xml:space="preserve"><value>Генерация</value></data>
+  <data name="Enum_ImageJobState_Retrying" xml:space="preserve"><value>Ожидает повтора</value></data>
+  <data name="Enum_ImageJobState_Completed" xml:space="preserve"><value>Готово</value></data>
+  <data name="Enum_ImageJobState_Failed" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Enum_ImageJobState_Cancelled" xml:space="preserve"><value>Отменено</value></data>
+  <data name="ImgWeb_Title" xml:space="preserve"><value>Веб-интерфейс изображений</value></data>
+  <data name="ImgWeb_Caddy" xml:space="preserve"><value>SSL через Caddy · автоматическое продление сертификата</value></data>
+  <data name="ImgWeb_Download" xml:space="preserve"><value>Скачать Caddy 2.11.9 · 17,5 МБ</value></data>
+  <data name="ImgWeb_Downloading" xml:space="preserve"><value>Загрузка и проверка Caddy</value></data>
+  <data name="ImgWeb_Installed" xml:space="preserve"><value>Caddy установлен</value></data>
+  <data name="ImgWeb_Domain" xml:space="preserve"><value>Публичный домен</value></data>
+  <data name="ImgWeb_DomainHint" xml:space="preserve"><value>Укажите DNS-имя, например images.example.com. Направьте внешний TCP 443 на этот ПК и порт выше. Пока Caddy запущен, он обращается в интернет напрямую для выпуска и продления сертификата. Нужны сетевой режим и Windows 10 x64 или новее.</value></data>
+  <data name="ImgWeb_Cert" xml:space="preserve"><value>Отпечаток сертификата SSL</value></data>
+  <data name="ImgWeb_CertHint" xml:space="preserve"><value>Для локальной сети нужен доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My. Оставьте поле пустым для HTTP только на этом ПК.</value></data>
+  <data name="ImgWeb_Open" xml:space="preserve"><value>Открытый доступ без пароля</value></data>
+  <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Любой посетитель сможет читать промпты, скачивать последние изображения, запускать и отменять задания на этом ПК</value></data>
+  <data name="ImgWeb_Password" xml:space="preserve"><value>Пароль веб-интерфейса</value></data>
+  <data name="ImgWeb_NewPassword" xml:space="preserve"><value>Задайте отдельный надёжный пароль для веб-интерфейса</value></data>
+  <data name="ImgWeb_SavedPassword" xml:space="preserve"><value>Оставьте поле пустым для использования сохранённого пароля</value></data>
+  <data name="ImgWeb_Start" xml:space="preserve"><value>Запустить веб-интерфейс</value></data>
+  <data name="ImgWeb_Stop" xml:space="preserve"><value>Остановить</value></data>
+  <data name="ImgWeb_Starting" xml:space="preserve"><value>Запуск веб-интерфейса</value></data>
+  <data name="ImgWeb_Private" xml:space="preserve"><value>Доступ по паролю. Для изменения настроек остановите веб-интерфейс.</value></data>
+  <data name="ImgWeb_Wait" xml:space="preserve"><value>Ожидание доверенного сертификата. Если выпуск затянулся, проверьте DNS, брандмауэр и перенаправление TCP 443.</value></data>
+  <data name="ImgWeb_Stopped" xml:space="preserve"><value>Веб-интерфейс остановлен. Проверьте порт и сетевой режим.</value></data>
+  <data name="ImgWeb_Gone" xml:space="preserve"><value>Изображение или задание недоступно. Обновите страницу и повторите.</value></data>
+  <data name="ImgWeb_Invalid" xml:space="preserve"><value>Проверьте параметры генерации, LoRA и сигмы</value></data>
+  <data name="ImgWeb_Size" xml:space="preserve"><value>Укажите от 64 до 4096 пикселей с учётом шага модели</value></data>
+  <data name="ImgWeb_Inputs" xml:space="preserve"><value>Проверьте исходник и референсы. До 10 референсов, суммарно до 40 Мп и 24 МБ до кодирования.</value></data>
+  <data name="ImgWeb_Busy" xml:space="preserve"><value>Уже идёт загрузка. Повторите через несколько секунд.</value></data>
+  <data name="ImgWeb_Lang" xml:space="preserve"><value>ru</value></data>
+  <data name="ImgWeb_Studio" xml:space="preserve"><value>Изображения</value></data>
+  <data name="ImgWeb_Create" xml:space="preserve"><value>Создать</value></data>
+  <data name="ImgWeb_Queue" xml:space="preserve"><value>Очередь</value></data>
+  <data name="ImgWeb_Gallery" xml:space="preserve"><value>Галерея</value></data>
+  <data name="ImgWeb_Connect" xml:space="preserve"><value>Подключиться</value></data>
+  <data name="ImgWeb_Auth" xml:space="preserve"><value>Введите пароль из настроек Offline Chatter на компьютере</value></data>
+  <data name="ImgWeb_Incorrect" xml:space="preserve"><value>Неверный пароль</value></data>
+  <data name="ImgWeb_Offline" xml:space="preserve"><value>Нет связи с ПК. Проверьте подключение и запуск веб-интерфейса.</value></data>
+  <data name="ImgWeb_Empty" xml:space="preserve"><value>Заданий пока нет</value></data>
+  <data name="ImgWeb_DownloadPng" xml:space="preserve"><value>Скачать PNG</value></data>
+  <data name="ImgWeb_Interval" xml:space="preserve"><value>Превью каждые N шагов</value></data>
+  <data name="ImgWeb_Fit" xml:space="preserve"><value>Уменьшить размер при нехватке видеопамяти</value></data>
+  <data name="ImgWeb_Seed" xml:space="preserve"><value>Случайное</value></data>
+  <data name="ImgWeb_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="ImgWeb_InstallHint" xml:space="preserve"><value>На iPhone в Safari выберите «Поделиться» → «На экран Домой». На Android выберите «Установить приложение» в меню браузера. Для генерации нужна связь с ПК.</value></data>
+  <data name="ImgWeb_Exit" xml:space="preserve"><value>Отключиться</value></data>
+  <data name="ImgWeb_Style" xml:space="preserve"><value>Стиль интерфейса</value></data>
+  <data name="ImgWeb_Output" xml:space="preserve"><value>Последний результат</value></data>
+  <data name="ImgWeb_Images" xml:space="preserve"><value>Как исходник</value></data>
+  <data name="ImgWeb_Brush" xml:space="preserve"><value>Размер кисти</value></data>
+  <data name="ImgWeb_Reapply" xml:space="preserve"><value>Взять параметры</value></data>
+  <data name="ImgWeb_Added" xml:space="preserve"><value>Добавлено в очередь</value></data>
+  <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>По модели</value></data>
+  <data name="ImgWeb_Sending" xml:space="preserve"><value>Отправка задания</value></data>
 </root>

@@ -6,6 +6,9 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -41,6 +44,26 @@ public sealed class AuthProxy : IDisposable
 
     internal AuthProxy(int port, Func<string> key, Func<RequestHead, byte[], CancellationToken, Task<HttpResponseMessage>> relay)
         : this("127.0.0.1", port, 0, key) => _relay = relay;
+
+    private readonly Func<string, HttpResponseMessage?>? _asset;
+    private readonly X509Certificate2? _certificate;
+    private readonly bool _openWeb;
+    private readonly SemaphoreSlim _webSlots = new(12);
+    private readonly SemaphoreSlim _webUploads = new(1);
+
+    /// <summary>Separate image web listener. Only explicitly embedded static files bypass authentication.</summary>
+    public AuthProxy(string address, int port, Func<string> key, X509Certificate2? certificate,
+        Func<string, HttpResponseMessage?> asset,
+        Func<string, string, byte[], CancellationToken, Task<HttpResponseMessage>> api, bool openWeb = false)
+        : this(address, port, 0, key)
+    {
+        if (certificate == null && !IPAddress.IsLoopback(IPAddress.Parse(_listen)))
+            throw new ArgumentException("HTTPS required for LAN");
+        _certificate = certificate;
+        _asset = asset;
+        _openWeb = openWeb;
+        _relay = (request, body, ct) => api(request.Method, request.Target, body, ct);
+    }
 
     public int Port => _port;
     public int UpstreamPort => _upstreamPort;
@@ -87,7 +110,12 @@ public sealed class AuthProxy : IDisposable
             TcpClient client;
             try { client = await listener.AcceptTcpClientAsync().ConfigureAwait(false); }
             catch (Exception ex) when (ex is ObjectDisposedException or SocketException or InvalidOperationException) { return; }
-            _ = Task.Run(() => HandleAsync(client));
+            if (_asset != null && !_webSlots.Wait(0)) { client.Dispose(); continue; }
+            _ = Task.Run(async () =>
+            {
+                try { await HandleAsync(client).ConfigureAwait(false); }
+                finally { if (_asset != null) _webSlots.Release(); }
+            });
         }
     }
 
@@ -98,7 +126,13 @@ public sealed class AuthProxy : IDisposable
             try
             {
                 client.NoDelay = true;
-                var cs = client.GetStream();
+                using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                if (_asset != null) lifetime.CancelAfter(TimeSpan.FromSeconds(60));
+                using var abort = lifetime.Token.Register(client.Close);
+                using var tls = _certificate == null ? null : new SslStream(client.GetStream());
+                if (tls != null)
+                    await tls.AuthenticateAsServerAsync(_certificate!, false, SslProtocols.Tls12, false).ConfigureAwait(false);
+                Stream cs = (Stream?)tls ?? client.GetStream();
                 var (head, rest) = await ReadHeadAsync(cs, _cts.Token).ConfigureAwait(false);
                 if (head == null) return;
                 var req = ParseHead(head);
@@ -107,13 +141,34 @@ public sealed class AuthProxy : IDisposable
                     await WriteSimpleAsync(cs, 400, "Bad Request", "{\"error\":{\"message\":\"Bad request\"}}").ConfigureAwait(false);
                     return;
                 }
-                if (req.Method == "OPTIONS")
+                if (_asset != null && !HasLocalHost(req))
+                {
+                    await WriteSimpleAsync(cs, 400, "Bad Request", null).ConfigureAwait(false);
+                    return;
+                }
+                if (_asset != null && req.Method == "GET")
+                {
+                    using var file = _asset(req.Target);
+                    if (file != null)
+                    {
+                        await WriteRelayAsync(cs, req, file).ConfigureAwait(false);
+                        return;
+                    }
+                }
+                if (_asset == null && req.Method == "OPTIONS")
                 {
                     await WriteSimpleAsync(cs, 204, "No Content", null).ConfigureAwait(false);
                     return;
                 }
-                if (!IsAuthorized(req.Headers, _key()))
+                // An explicit custom header requires a preflight for cross-origin browser requests.
+                if (_asset != null && !req.Headers.Any(h => h.Key.Equals("X-Image-Web", StringComparison.OrdinalIgnoreCase) && h.Value == "1"))
                 {
+                    await WriteSimpleAsync(cs, 403, "Forbidden", null).ConfigureAwait(false);
+                    return;
+                }
+                if (!_openWeb && !IsAuthorized(req.Headers, _key()))
+                {
+                    if (_asset != null) await Task.Delay(750, lifetime.Token).ConfigureAwait(false);
                     await WriteSimpleAsync(cs, 401, "Unauthorized",
                         "{\"error\":{\"message\":\"Invalid API key\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}").ConfigureAwait(false);
                     return;
@@ -121,7 +176,14 @@ public sealed class AuthProxy : IDisposable
 
                 if (_relay != null)
                 {
-                    await HandleRelayAsync(cs, req, rest).ConfigureAwait(false);
+                    var upload = _asset != null && req.Method == "POST" && req.Target == "/api/jobs";
+                    if (upload && !_webUploads.Wait(0))
+                    {
+                        await WriteSimpleAsync(cs, 429, "Too Many Requests", null).ConfigureAwait(false);
+                        return;
+                    }
+                    try { await HandleRelayAsync(cs, req, rest).ConfigureAwait(false); }
+                    finally { if (upload) _webUploads.Release(); }
                     return;
                 }
 
@@ -141,16 +203,28 @@ public sealed class AuthProxy : IDisposable
                     await toClient.ConfigureAwait(false);
                 }
             }
-            catch (Exception ex) when (ex is SocketException or IOException or ObjectDisposedException or OperationCanceledException)
+            catch (Exception ex) when (ex is AuthenticationException or SocketException or IOException or ObjectDisposedException or OperationCanceledException)
             {
                 // клиент отключился или сервер перезапускается
             }
         }
     }
 
+    private bool HasLocalHost(RequestHead req)
+    {
+        var hosts = req.Headers.Where(h => h.Key.Equals("Host", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (hosts.Count != 1) return false;
+        var host = hosts[0].Value;
+        var port = ":" + _port.ToString(CultureInfo.InvariantCulture);
+        if (host.EndsWith(port, StringComparison.Ordinal)) host = host.Substring(0, host.Length - port.Length);
+        return host == _listen || (IPAddress.IsLoopback(IPAddress.Parse(_listen)) &&
+            (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "[::1]"));
+    }
+
     private async Task HandleRelayAsync(Stream client, RequestHead request, byte[] rest)
     {
-        const int maxBody = 32 * 1024 * 1024;
+        var maxBody = _asset == null || request.Method == "POST" && request.Target == "/api/jobs"
+            ? 32 * 1024 * 1024 : 1024;
         var lengths = request.Headers.Where(h => h.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)).ToArray();
         var length = 0;
         if (lengths.Length > 1 || (lengths.Length == 1 && !int.TryParse(lengths[0].Value, NumberStyles.None, CultureInfo.InvariantCulture, out length)) ||
@@ -173,6 +247,11 @@ public sealed class AuthProxy : IDisposable
             }
         }
         using var response = await _relay!(request, body, _cts.Token).ConfigureAwait(false);
+        await WriteRelayAsync(client, request, response).ConfigureAwait(false);
+    }
+
+    private async Task WriteRelayAsync(Stream client, RequestHead request, HttpResponseMessage response)
+    {
         var mime = response.Content?.Headers.ContentType?.ToString() ?? "application/json";
         var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
         var contentLength = response.Content == null ? 0 : response.Content.Headers.ContentLength;
@@ -180,7 +259,7 @@ public sealed class AuthProxy : IDisposable
         var framing = contentLength is { } size ? $"Content-Length: {size}\r\n"
             : chunked ? "Transfer-Encoding: chunked\r\n" : string.Empty;
         var header = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + " Response\r\nContent-Type: " + mime +
-            "\r\n" + framing + CorsHeaders + "Connection: close\r\n\r\n");
+            "\r\n" + framing + (_asset == null ? CorsHeaders : WebHeaders) + "Connection: close\r\n\r\n");
         await client.WriteAsync(header, 0, header.Length, _cts.Token).ConfigureAwait(false);
         if (response.Content == null) return;
         using var content = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
@@ -317,6 +396,10 @@ public sealed class AuthProxy : IDisposable
         return sb.ToString();
     }
 
+    private const string WebHeaders =
+        "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
+        "Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n";
+
     private const string CorsHeaders =
         "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, x-api-key, api-key\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n";
 
@@ -327,10 +410,10 @@ public sealed class AuthProxy : IDisposable
         return responseHead.Substring(0, end + 2) + CorsHeaders + responseHead.Substring(end + 2);
     }
 
-    private static async Task WriteSimpleAsync(Stream s, int code, string reason, string? json)
+    private async Task WriteSimpleAsync(Stream s, int code, string reason, string? json)
     {
         var body = json == null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(json);
-        var head = $"HTTP/1.1 {code} {reason}\r\n" + CorsHeaders +
+        var head = $"HTTP/1.1 {code} {reason}\r\n" + (_asset == null ? CorsHeaders : WebHeaders) +
                    (json != null ? "Content-Type: application/json\r\n" : string.Empty) +
                    $"Content-Length: {body.Length}\r\nConnection: close\r\n\r\n";
         var h = Encoding.ASCII.GetBytes(head);

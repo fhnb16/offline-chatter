@@ -744,6 +744,54 @@
                     </StackPanel>
                     <StackPanel DataContext="{Binding ImageApi}"
                                 Visibility="{Binding DataContext.LocalApiIndex, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsToVisibility}, ConverterParameter=1}">
+                        <TextBlock Text="{l:Loc ImgWeb_Title}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <StackPanel IsEnabled="{Binding WebEditable}">
+                                    <c:AdaptiveRow ControlMinWidth="220">
+                                        <TextBlock Text="{l:Loc Api_Port}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                        <TextBox Text="{Binding WebPort, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                    </c:AdaptiveRow>
+                                    <CheckBox Content="{l:Loc ImgWeb_Caddy}" IsChecked="{Binding WebCaddy}" IsEnabled="{Binding SupportsCaddy}" Margin="0,12,0,4" />
+                                    <StackPanel Visibility="{Binding WebCaddy, Converter={StaticResource BoolToVisibility}}">
+                                        <c:AdaptiveRow ControlMinWidth="220" Margin="0,4,0,4">
+                                            <TextBlock Text="{l:Loc ImgWeb_Domain}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding WebDomain, UpdateSourceTrigger=PropertyChanged}" />
+                                        </c:AdaptiveRow>
+                                        <TextBlock Text="{l:Loc ImgWeb_DomainHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" />
+                                        <Button HorizontalAlignment="Left" Content="{l:Loc ImgWeb_Download}" Command="{Binding DownloadCaddyCommand}" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Visibility="{Binding WebCaddy, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <c:AdaptiveRow ControlMinWidth="220" Margin="0,4,0,0">
+                                            <TextBlock Text="{l:Loc Api_Listen}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                            <ComboBox ItemsSource="{Binding WebAddresses}" SelectedItem="{Binding WebAddress}" DisplayMemberPath="Title" />
+                                        </c:AdaptiveRow>
+                                        <c:AdaptiveRow ControlMinWidth="220" Margin="0,8,0,4">
+                                            <TextBlock Text="{l:Loc ImgWeb_Cert}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding WebCertificate, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" />
+                                        </c:AdaptiveRow>
+                                        <TextBlock Text="{l:Loc ImgWeb_CertHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" />
+                                    </StackPanel>
+                                    <CheckBox Content="{l:Loc ImgWeb_Open}" IsChecked="{Binding WebOpen}" Margin="0,12,0,4" />
+                                    <TextBlock Text="{l:Loc ImgWeb_OpenHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}"
+                                               Visibility="{Binding WebOpen, Converter={StaticResource BoolToVisibility}}" />
+                                    <StackPanel Visibility="{Binding WebOpen, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <c:AdaptiveRow ControlMinWidth="220" Margin="0,4,0,4">
+                                            <TextBlock Text="{l:Loc ImgWeb_Password}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                            <PasswordBox LostFocus="OnWebPasswordLostFocus" />
+                                        </c:AdaptiveRow>
+                                        <TextBlock Text="{Binding PasswordHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" />
+                                    </StackPanel>
+                                    <Button HorizontalAlignment="Left" Content="{l:Loc ImgWeb_Start}" Command="{Binding StartWebCommand}" Margin="0,12,0,0" />
+                                </StackPanel>
+                                <Button HorizontalAlignment="Left" Content="{l:Loc ImgWeb_Stop}" Command="{Binding StopWebCommand}" Margin="0,8,0,0"
+                                        Visibility="{Binding WebEditable, Converter={StaticResource InverseBoolToVisibility}}" />
+                                <TextBox Text="{Binding WebUrl, Mode=OneWay}" FontFamily="{DynamicResource MonoFontFamily}" IsReadOnly="True" Margin="0,8,0,0"
+                                         Visibility="{Binding WebUrl, Converter={StaticResource NullToCollapsed}}" />
+                                <TextBlock Text="{Binding WebMessage}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                           Visibility="{Binding WebMessage, Converter={StaticResource NullToCollapsed}}" />
+                            </StackPanel>
+                        </Border>
                         <TextBlock Text="{l:Loc ImgApi_Title}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>

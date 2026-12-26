@@ -1,0 +1,569 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const tabs = document.querySelectorAll('.tabs__item');
+const android = /Android/.test(navigator.userAgent);
+let auth = '', options, state, timer, epoch = 0, installEvent, current, latest, source;
+let refs = [], maskPainted = false, drawing = false;
+let galleryKey = '', jobKey = '', revision = 0;
+const urls = new Set();
+
+function setStyle(style) {
+  document.body.className = 'studio studio--' + style;
+  $('style').value = style;
+}
+setStyle(localStorage.getItem('style') || (android ? 'android' : 'apple'));
+$('style').onchange = e => { setStyle(e.target.value); localStorage.setItem('style', e.target.value); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => show('{{ImgWeb_Offline}}'));
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+$('install').onclick = () => {
+  if (installEvent) { installEvent.prompt(); installEvent = null; }
+  else $('installHint').hidden = !$('installHint').hidden;
+};
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('install').hidden = true;
+
+function show(message) {
+  $('error').textContent = message || '';
+  $('error').hidden = !message;
+}
+function page(name) {
+  for (const tab of tabs) {
+    const active = name === tab.dataset.page;
+    tab.setAttribute('aria-pressed', active);
+    $(tab.dataset.page).classList.toggle('page--current', active);
+  }
+  const stage = document.querySelector('.stage');
+  if (name === 'queue') $('queue').append(stage);
+  else $('create').append(stage);
+  window.scrollTo(0, 0);
+  if (name === 'gallery' && state) renderGallery(state.gallery);
+}
+for (const tab of tabs) tab.onclick = () => page(tab.dataset.page);
+
+function disconnect() {
+  clearTimeout(timer);
+  epoch++;
+  revision++;
+  auth = '';
+  $('workspace').hidden = $('logout').hidden = true;
+  $('login').hidden = false;
+  if ($('viewer').open) $('viewer').close();
+  $('editor').reset();
+  for (const id of ['jobs','grid','strip']) $(id).replaceChildren();
+  for (const id of ['result','full','photo','download']) $(id).removeAttribute(id === 'download' ? 'href' : 'src');
+  for (const url of urls) URL.revokeObjectURL(url);
+  urls.clear();
+  sourceVersion++;
+  source = latest = current = state = null;
+  $('result').hidden = true;
+  $('empty').hidden = false;
+  $('caption').textContent = $('status').textContent = $('queueProgress').textContent = '';
+  $('feedback').hidden = true;
+  $('progress').hidden = true;
+  $('count').textContent = '';
+  $('mask').width = $('mask').height = 1;
+  thumbs.disconnect();
+  galleryKey = jobKey = '';
+  refs = [];
+  $('canvasArea').hidden = true;
+  show();
+}
+$('logout').onclick = disconnect;
+async function api(path, body, binary = false) {
+  const session = epoch;
+  const headers = { 'X-Image-Web': '1' };
+  if (auth) headers.Authorization = 'Bearer ' + auth;
+  if (body) headers['Content-Type'] = 'application/json';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), body ? 55000 : 20000);
+  try {
+    const response = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', body, headers,
+      cache: 'no-store', redirect: 'error', signal: controller.signal });
+    if (session !== epoch) return;
+    if (response.status === 401) {
+      const wrong = !!auth;
+      disconnect();
+      if (wrong) show('{{ImgWeb_Incorrect}}');
+      return;
+    }
+    if (response.status === 429 && !response.headers.get('Content-Type')) throw new Error('{{ImgWeb_Busy}}');
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.error === 'string' ? data.error : '{{ImgWeb_Inputs}}');
+    }
+    if (response.status === 204) return;
+    const value = binary ? await response.blob() : await response.json();
+    if (session === epoch) return value;
+  } finally { clearTimeout(timeout); }
+}
+function failure(e) { show(e instanceof TypeError || e.name === 'AbortError' ? '{{ImgWeb_Offline}}' : e.message); }
+function choices(id, list, empty = '{{Img_Preview_auto}}') {
+  $(id).replaceChildren(...list.map(v => Array.isArray(v) ? new Option(v[1], v[0]) : new Option(v || empty, v)));
+}
+function model() { return options.models.find(m => m.Id === $('model').value); }
+function modes() {
+  const m = model();
+  if (!m) return;
+  const values = [[0, '{{Enum_ImageMode_TextToImage}}']];
+  if (m.SupportsRefImages) values.push([1, '{{Enum_ImageMode_Edit}}']);
+  if (m.SupportsImg2Img) values.push([2, '{{Enum_ImageMode_ImageToImage}}']);
+  choices('mode', values);
+  $('Transparent').parentElement.hidden = !m.SupportsAlpha;
+  $('final').hidden = !m.NativeEditSide;
+  $('Width').step = $('Height').step = 1;
+}
+function changeMode() {
+  const mode = +$('mode').value;
+  $('refsRow').hidden = !mode || !model()?.SupportsRefImages;
+  $('strip').hidden = $('refsRow').hidden || !refs.length;
+  $('tags').hidden = $('strip').hidden || !model()?.SupportsPromptImages;
+  $('source').hidden = mode !== 2;
+  $('source').querySelectorAll('input,select').forEach(el => { el.disabled = mode !== 2; });
+  updateSize();
+}
+function apply(p, preset = false) {
+  if (!p) return;
+  modes();
+  for (const id of ['Width','Height','Steps','Cfg','FlowShift','Sampler','Scheduler','Sigmas','CacheMode','ClipSkip','BatchCount','Strength','LongSide']) {
+    $(id).value = p[id] ?? '';
+  }
+  $('lock').checked = options.KeepAspect;
+  $('Seed').value = p.Seed == null || p.Seed === -1 ? '' : p.Seed;
+  for (const id of ['Transparent','MaskInvert','InitCanny']) $(id).checked = !!p[id];
+  $('InitFit').selectedIndex = p.InitFit;
+  $('mode').value = p.Mode;
+  if (!$('mode').value) $('mode').value = '0';
+  ratio = dimensions();
+  locked = p.Height/p.Width;
+  const match = model().aspects.find(a => a.width === p.Width && a.height === p.Height);
+  aspectOptions(p.LongSide ? 'long' : p.SizeFromRef && p.Mode ? 'source' : match ? match.w+':'+match.h : 'custom');
+  if (!preset) {
+    $('Prompt').value = p.Prompt;
+    $('NegativePrompt').value = p.NegativePrompt;
+  }
+  $('lora').value = p.Loras?.[0]?.Path || '';
+  $('multiplier').value = p.Loras?.[0]?.Multiplier ?? 1;
+  $('force').checked = false;
+  renderRefs();
+}
+$('model').onchange = $('defaults').onclick = () => apply(model()?.defaults, true);
+let ratio = [1,1], locked = 1;
+const dimensions = () => [+$('Width').value, +$('Height').value];
+function inputImage() {
+  return $('mode').value === '2' ? source : $('mode').value === '1' ? refs[0] : null;
+}
+function aspectOptions(selected) {
+  const values = model().aspects.map(a => [a.w+':'+a.h, a.w+':'+a.h]);
+  if ($('mode').value !== '0') values.unshift(['source', '{{Img_SizeFromRef}}']);
+  values.push(['custom','{{Img_SizeCustom}}'], ['long','{{Img_SizeLongSide}}']);
+  choices('aspect', values);
+  $('aspect').value = values.some(([key]) => key === selected) ? selected : 'custom';
+}
+// ImageInputPolicy.Align uses .NET midpoint-to-even rounding.
+function align(value) {
+  const step = model().RoundTo;
+  const n = value/step;
+  const rounded = n % 1 === 0.5 ? Math.round(n/2)*2 : Math.round(n);
+  return Math.max(step, rounded*step);
+}
+function setSize(w,h) {
+  $('Width').value = w;
+  $('Height').value = h;
+  locked = h/w;
+}
+function updateSize() {
+  if (!model()) return;
+  const mode = $('aspect').value;
+  const img = inputImage();
+  const custom = mode === 'custom';
+  const long = mode === 'long';
+  $('customSize').hidden = !custom;
+  $('Width').disabled = $('Height').disabled = !custom;
+  $('longSize').hidden = !long;
+  $('LongSide').disabled = !long;
+  $('LongSide').required = long;
+  $('swap').hidden = mode === 'source' || (long && !!img);
+  if (mode === 'source' && img) {
+    const {Width,Height} = model().defaults;
+    const area = Math.round(Math.sqrt(Width*Height))**2;
+    const w = Math.sqrt(area*img.width/img.height);
+    ratio = [img.width,img.height];
+    setSize(align(w),align(area/w));
+  } else if (long) {
+    if (img) ratio = [img.width,img.height];
+    const [x,y] = ratio;
+    const value = +$('LongSide').value;
+    for (const button of $('sizes').children) button.setAttribute('aria-pressed',+button.textContent === value);
+    if (!$('LongSide').validity.valid) { $('size').value = '256 – 4096'; return; }
+    const a = align(value);
+    const b = align(a * Math.min(x,y)/Math.max(x,y));
+    setSize(x >= y ? a : b, x >= y ? b : a);
+  } else if (!custom && mode !== 'source') {
+    const preset = model().aspects.find(a => a.w+':'+a.h === mode);
+    ratio = [preset.w,preset.h];
+    setSize(preset.width,preset.height);
+  }
+  const [w,h] = dimensions().map(n => Math.floor(n/model().SizeMultiple)*model().SizeMultiple);
+  $('size').value = mode === 'source' && !img ? '—' : w+' × '+h;
+}
+$('final').onclick = () => {
+  const [x,y] = dimensions();
+  if (!model()?.NativeEditSide || !x || !y) return;
+  const area = model().NativeEditSide ** 2;
+  const width = Math.sqrt(area*x/y);
+  setSize(align(width),align(area/width));
+  $('aspect').value = 'custom';
+  $('aspect').onchange();
+  $('fit').checked = true;
+  $('force').checked = false;
+  const last = state?.jobs.slice().reverse().find(j => j.Finished && j.state === '{{Enum_ImageJobState_Completed}}' &&
+    j.Prompt === $('Prompt').value.trim() && j.DisplayName === model().DisplayName);
+  if (last && !$('Seed').value) $('Seed').value = last.seed;
+  $('send').click();
+};
+$('mode').onchange = () => {
+  const prev = $('aspect').value;
+  aspectOptions(prev === 'long' || $('mode').value === '0' ? prev : 'source');
+  changeMode();
+};
+$('aspect').onchange = () => {
+  if ($('aspect').value === 'long') $('LongSide').value = Math.max(256,Math.min(4096,Math.max(...dimensions())));
+  if ($('aspect').value === 'custom') ratio = dimensions();
+  updateSize();
+};
+$('LongSide').oninput = updateSize;
+$('lock').onchange = () => { locked = +$('Height').value / +$('Width').value; };
+$('Width').oninput = $('Height').oninput = e => {
+  const n = +e.target.value;
+  if (n >= 64 && n <= 4096) {
+    if ($('lock').checked) {
+      if (e.target.id === 'Width') $('Height').value = align(n * locked);
+      else $('Width').value = align(n / locked);
+    }
+    ratio = dimensions();
+  }
+  updateSize();
+};
+$('swap').onclick = () => {
+  ratio.reverse();
+  if ($('aspect').value === 'custom') setSize(...dimensions().reverse());
+  else if ($('aspect').value !== 'long') $('aspect').value = ratio.join(':');
+  updateSize();
+};
+function setLongSideOptions(values) {
+  $('sizes').replaceChildren(...values.map(n => {
+    const button = node('button','strip__size',String(n));
+    button.type = 'button';
+    button.onclick = () => { $('LongSide').value = n; updateSize(); };
+    return button;
+  }));
+}
+async function connect() {
+  show();
+  try {
+    const data = await api('options');
+    if (!data) return;
+    options = data;
+    setLongSideOptions(data.LongSidePresets);
+    choices('model', data.models.map(m => [m.Id, m.DisplayName]));
+    if (data.models.some(m => m.Id === data.ActiveModelId)) $('model').value = data.ActiveModelId;
+    choices('Sampler', data.Samplers);
+    choices('Scheduler', data.Schedulers);
+    choices('CacheMode', data.caches, '{{Img_CacheOff}}');
+    choices('lora', data.loras, '{{Img_LoraNone}}');
+    $('previewMode').value = data.PreviewMode;
+    $('interval').value = data.PreviewInterval;
+    $('tile').value = data.VaeTileSize;
+    $('limit').checked = data.LimitInputSize;
+    $('tiling').checked = data.AutoVaeTiling;
+    apply(model()?.defaults, true);
+    $('login').hidden = true;
+    $('workspace').hidden = false;
+    $('logout').hidden = !auth;
+    $('send').disabled = $('retry').disabled = !model() || !data.engine;
+    if (!model() || !data.engine) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
+    page('create');
+    poll();
+  } catch (e) { $('login').hidden = false; failure(e); }
+}
+$('login').onsubmit = e => {
+  e.preventDefault();
+  auth = btoa(String.fromCharCode(...new TextEncoder().encode($('password').value)));
+  $('password').value = '';
+  connect();
+};
+function setBlob(img, blob) {
+  if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(blob);
+  urls.add(img.src);
+}
+function node(tag, name, text) {
+  const el = document.createElement(tag);
+  el.className = name;
+  el.textContent = text || '';
+  return el;
+}
+function renderJobs(jobs) {
+  const key = JSON.stringify(jobs);
+  if (key === jobKey) return;
+  jobKey = key;
+  const pending = jobs.filter(j => !j.Finished);
+  $('count').textContent = pending.length || '';
+  const rows = [...pending, ...jobs.filter(j => j.Finished).reverse()].map(job => {
+    const row = node('article','job');
+    const info = node('div','job__body');
+    info.append(node('p','job__prompt',job.Prompt), node('p','stat',job.state + ' · ' + job.Attempt + '/' + job.MaxAttempts + ' · ' + job.DisplayName + ' · ' + job.seed));
+    if (job.error) info.append(node('p','job__error',job.error));
+    const action = node('button','job__button',job.Finished ? '{{Common_Retry}}' : '{{Common_Cancel}}');
+    action.onclick = async () => {
+      action.disabled = true;
+      show();
+      try { await api((job.Finished ? 'repeat/' : 'cancel/') + job.Id, '{}'); poll(); }
+      catch (e) { failure(e); }
+      finally { action.disabled = false; }
+    };
+    row.append(info, action);
+    return row;
+  });
+  $('jobs').replaceChildren(...(rows.length ? rows : [node('p','','{{ImgWeb_Empty}}')]));
+}
+const thumbs = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) if (isIntersecting) {
+    thumbs.unobserve(target);
+    api('thumb/' + target.dataset.id, null, true).then(blob => {
+      if (blob && target.isConnected) setBlob(target, blob);
+    }).catch(failure);
+  }
+});
+function renderGallery(images) {
+  const key = JSON.stringify(images);
+  if (key === galleryKey) return;
+  galleryKey = key;
+  thumbs.disconnect();
+  for (const img of $('grid').querySelectorAll('img')) if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
+  const items = images.map(item => {
+    const button = node('button','gallery__tile');
+    const img = new Image();
+    img.alt = item.Caption;
+    img.dataset.id = item.id;
+    thumbs.observe(img);
+    button.append(img);
+    button.onclick = () => view(item);
+    return button;
+  });
+  $('grid').replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
+}
+async function view(item) {
+  if (!item) return;
+  try {
+    const blob = await api('image/' + item.id, null, true);
+    if (!blob) return;
+    current = { item, blob };
+    setBlob($('full'), blob);
+    $('download').href = $('full').src;
+    $('download').download = item.Caption + '.png';
+    $('caption').textContent = item.Caption;
+    $('asSource').hidden = !model()?.SupportsImg2Img;
+    if (!$('viewer').open) $('viewer').showModal();
+  } catch (e) { failure(e); }
+}
+$('close').onclick = () => $('viewer').close();
+$('result').onclick = () => view(latest);
+$('result').onkeydown = e => { if (e.key === 'Enter') view(latest); };
+$('reuse').onclick = async () => {
+  $('viewer').close();
+  try {
+    const p = await api('params/' + current.item.id);
+    if (!p) return;
+    const m = options.models.find(m => m.DisplayName === p.ModelName);
+    if (m) $('model').value = m.Id;
+    apply(p);
+    page('create');
+  } catch (e) { failure(e); }
+};
+let lost = false;
+async function poll() {
+  clearTimeout(timer);
+  if ($('workspace').hidden) return;
+  const seq = ++revision;
+  try {
+    const data = await api('state');
+    if (!data || seq !== revision) return;
+    if (lost) { show(); lost = false; }
+    state = data;
+    renderJobs(data.jobs);
+    if ($('gallery').classList.contains('page--current')) renderGallery(data.gallery);
+    const active = data.jobs.find(j => j.active);
+    $('progress').hidden = !active;
+    $('progress').value = data.progress;
+    $('status').textContent = active ? (data.ProgressText || data.Status || active.state) : (data.jobs.at(-1)?.error || data.jobs.at(-1)?.state || '');
+    $('queueProgress').textContent = active ? $('status').textContent : '';
+    $('stageTitle').textContent = data.preview ? '{{Img_PreviewMode}}' : '{{ImgWeb_Output}}';
+    const first = data.gallery[0];
+    if (data.preview || first?.id !== latest?.id || $('result').dataset.live === 'yes') {
+      const blob = data.preview || first ? await api(data.preview ? 'preview' : 'image/' + first.id, null, true) : null;
+      if (seq !== revision) return;
+      if (blob) setBlob($('result'),blob);
+      latest = data.preview ? null : first;
+      $('result').dataset.live = data.preview ? 'yes' : 'no';
+      $('result').hidden = !blob;
+      $('empty').hidden = !!blob;
+    }
+  } catch (e) { lost = true; failure(e); }
+  finally {
+    if (seq === revision && !$('workspace').hidden) timer = setTimeout(poll, document.hidden ? 15000 : state?.jobs.some(j => !j.Finished) ? 1600 : 5000);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+connect();
+
+async function picture(file) {
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  try {
+    img.src = url;
+    await img.decode();
+    const canvas = node('canvas','');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    if (canvas.width * canvas.height > 40000000 || Math.max(canvas.width,canvas.height) > 8192) throw Error();
+    canvas.getContext('2d').drawImage(img,0,0);
+    const src = canvas.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', .96);
+    if (!src.startsWith('data:image/')) throw Error();
+    return { src, width: canvas.width, height: canvas.height };
+  } catch { throw new Error('{{ImgWeb_Inputs}}'); }
+  finally { URL.revokeObjectURL(url); }
+}
+let sourceVersion = 0;
+async function setSource(file) {
+  const version = ++sourceVersion;
+  source = null;
+  $('canvasArea').hidden = true;
+  try {
+    const pictureData = await picture(file);
+    if (version !== sourceVersion) return;
+    source = pictureData;
+    $('photo').src = source.src;
+    $('mask').width = source.width;
+    $('mask').height = source.height;
+    maskPainted = false;
+    $('canvasArea').hidden = false;
+    updateSize();
+  } catch (e) { failure(e); }
+}
+$('asSource').onclick = () => {
+  $('viewer').close();
+  $('init').value = '';
+  $('mode').value = 2;
+  changeMode();
+  setSource(current.blob);
+  page('create');
+};
+$('init').onchange = e => { if (e.target.files[0]) setSource(e.target.files[0]); };
+function renderRefs() {
+  $('strip').replaceChildren(...refs.map((ref,i) => {
+    const item = node('div','strip__item');
+    const remove = node('button','strip__remove','×');
+    remove.setAttribute('aria-label','{{Common_Remove}}');
+    remove.type = 'button';
+    const img = new Image();
+    img.src = ref.src;
+    img.alt = '';
+    const first = node('button','strip__first');
+    first.type = 'button';
+    first.title = '{{Img_MakeFirst}}';
+    first.append(img);
+    first.onclick = () => { refs.unshift(...refs.splice(i,1)); renderRefs(); };
+    item.append(first);
+    if (model()?.SupportsPromptImages) {
+      const tag = node('button','strip__tag',String(i+1));
+      tag.type = 'button';
+      tag.title = '{{Img_InsertTag}}';
+      tag.onclick = () => { $('Prompt').value += ' <image:'+(i+1)+'> '; };
+      item.append(tag);
+    }
+    item.append(remove);
+    remove.onclick = () => { refs.splice(i,1); renderRefs(); };
+    return item;
+  }));
+  changeMode();
+}
+$('refs').onchange = async e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  const session = epoch;
+  if (refs.length + files.length > 10) return show('{{ImgWeb_Inputs}}');
+  try {
+    for (const file of files) {
+      const decoded = await picture(file);
+      if (session !== epoch) return;
+      refs.push(decoded);
+    }
+  } catch (error) { failure(error); }
+  renderRefs();
+};
+const mask = $('mask');
+const ctx = mask.getContext('2d');
+$('clear').onclick = () => { ctx.clearRect(0,0,mask.width,mask.height); maskPainted = false; };
+mask.onpointerdown = e => {
+  mask.setPointerCapture(e.pointerId);
+  drawing = true;
+  ctx.beginPath();
+  paint(e);
+};
+mask.onlostpointercapture = () => { drawing = false; };
+mask.onpointermove = paint;
+function paint(e) {
+  if (!drawing) return;
+  const r = mask.getBoundingClientRect();
+  const x = (e.clientX - r.left) * mask.width / r.width;
+  const y = (e.clientY - r.top) * mask.height / r.height;
+  ctx.lineWidth = Math.min(mask.width, mask.height) * $('brush').value / 100;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#fff';
+  ctx.lineTo(x,y);
+  ctx.lineTo(x+.01,y);
+  ctx.stroke();
+  maskPainted = true;
+}
+function request(retry) {
+  const p = { Mode: +$('mode').value, InitFit: $('InitFit').selectedIndex, Seed: $('Seed').value || '-1', Loras: [] };
+  for (const id of ['Prompt','NegativePrompt','Sampler','Scheduler','CacheMode','Sigmas']) p[id] = $(id).value.trim();
+  for (const id of ['Width','Height','Steps','Cfg','BatchCount','FlowShift','ClipSkip','Strength','LongSide'])
+    p[id] = $(id).value === '' ? null : +$(id).value;
+  for (const id of ['InitCanny','MaskInvert','Transparent']) p[id] = $(id).checked;
+  if ($('aspect').value !== 'long') p.LongSide = null;
+  p.SizeFromRef = $('aspect').value === 'source';
+  p.Width -= p.Width % model().SizeMultiple;
+  p.Height -= p.Height % model().SizeMultiple;
+  if ($('lora').value) p.Loras.push({ Path: $('lora').value, Multiplier: +$('multiplier').value });
+  const result = {
+    Model: model().Id, Params: p, Retry: retry, FitToVram: $('fit').checked, Force: $('force').checked,
+    Preview: $('previewMode').value, Interval: +$('interval').value, TileSize: +$('tile').value,
+    AutoTiling: $('tiling').checked, LimitSize: $('limit').checked,
+    Refs: $('refsRow').hidden ? [] : refs.map(ref => ref.src.split(',')[1])
+  };
+  if (p.Mode === 2 && source) {
+    result.Init = source.src.split(',')[1];
+    if (maskPainted) result.Mask = mask.toDataURL().split(',')[1];
+  }
+  const body = JSON.stringify(result);
+  if (new Blob([body]).size > 32*1024*1024) throw new Error('{{ImgWeb_Inputs}}');
+  return body;
+}
+$('editor').onsubmit = async e => {
+  e.preventDefault();
+  show();
+  $('send').disabled = $('retry').disabled = $('final').disabled = true;
+  $('feedback').hidden = false;
+  $('feedback').textContent = '{{ImgWeb_Sending}}';
+  try {
+    const result = await api('jobs', request(e.submitter === $('retry')));
+    if (result) {
+      $('force').checked = false;
+      $('feedback').textContent = '{{ImgWeb_Added}}';
+      page('queue');
+      await poll();
+    }
+  } catch (error) { $('feedback').hidden = true; failure(error); }
+  finally { $('send').disabled = $('retry').disabled = $('final').disabled = false; }
+};

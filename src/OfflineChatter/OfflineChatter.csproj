@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="ImageWeb\*" LogicalName="ImageWeb.%(Filename)%(Extension)" />
     <Resource Include="Assets\app.ico" />
     <None Include="Localization\Strings.tsv" />
   </ItemGroup>

@@ -1346,7 +1346,7 @@ Install anyway?</value></data>
   <data name="Img_Model" xml:space="preserve"><value>Model</value></data>
   <data name="Img_Generator" xml:space="preserve"><value>Generator</value></data>
   <data name="Img_StopServer" xml:space="preserve"><value>Free memory</value></data>
-  <data name="Img_StopServerHint" xml:space="preserve"><value>Stops the generator, interrupts active requests and releases RAM and video memory. The model reloads on the next generation.</value></data>
+  <data name="Img_StopServerHint" xml:space="preserve"><value>Stops the generator, cancels active and queued jobs and frees RAM and video memory. The model reloads on the next generation.</value></data>
   <data name="Img_ReleasingMemory" xml:space="preserve"><value>Releasing generator memory</value></data>
   <data name="Img_MemoryReleased" xml:space="preserve"><value>Generator memory released</value></data>
   <data name="Img_MemoryRecoveryReady" xml:space="preserve"><value>Generator memory released. The next launch will use less memory.</value></data>
@@ -1621,9 +1621,9 @@ Install anyway?</value></data>
   <data name="Img_FailVram" xml:space="preserve"><value>The generator ran out of video memory. Reduce the size or the number of references, or close programs that use the graphics card.</value></data>
   <data name="Img_FailDiffusionOutput" xml:space="preserve"><value>The diffusion model returned no picture. The exact cause is in the image engine log: Logs → image-engine.</value></data>
   <data name="Img_FailTextEncoderVram" xml:space="preserve"><value>Qwen3-VL could not get video memory to read the prompt. Choose the “Encoder on the CPU” profile in Engine → Images or close programs that use the graphics card.</value></data>
-  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>A model block needed about {0} GB of video memory, {1} GB was free. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do. The next estimate takes this into account.</value></data>
-  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>A model block did not fit in video memory. A block cannot be split, so offloading weights does not help: only a smaller size or smaller references do.</value></data>
-  <data name="Img_VramLargest" xml:space="preserve"><value>The largest size that fits: {0} × {1}.</value></data>
+  <data name="Img_EncoderShort" xml:space="preserve"><value>The text encoder was short by {0} MB of video memory. Free GPU memory or run the encoder on the CPU.</value></data>
+  <data name="Img_FailDiffusionVram" xml:space="preserve"><value>The generator requested {0} MB of video memory with {1} MB free. Free GPU memory or reduce the image or reference size.</value></data>
+  <data name="Img_FailDiffusionVramNoNumbers" xml:space="preserve"><value>The model ran out of video memory. Reduce the image or reference size.</value></data>
   <data name="Img_VramUse" xml:space="preserve"><value>Video memory: about {0} of {1} GB</value></data>
   <data name="Img_VramShort" xml:space="preserve"><value>Does not fit in video memory: a model block needs about {0} GB, {1} GB is free. With these proportions {2} × {3} fits.</value></data>
   <data name="Img_VramShortRefs" xml:space="preserve"><value>Close to the video memory limit (about {0} of {1} GB): references will be reduced to {2} px</value></data>
@@ -1662,4 +1662,65 @@ Install anyway?</value></data>
   <data name="Img_SizeFromSourceAt" xml:space="preserve"><value>proportions of the source {0}</value></data>
   <data name="Img_KeepAspect" xml:space="preserve"><value>Keep proportions</value></data>
   <data name="Img_KeepAspectHint" xml:space="preserve"><value>Locked: changing the width recalculates the height and back, rounded to the model step</value></data>
+  <data name="Img_QueueTitle" xml:space="preserve"><value>Generation queue · {0} active or waiting</value></data>
+  <data name="Img_AddQueue" xml:space="preserve"><value>Add to queue</value></data>
+  <data name="Img_AddRetry" xml:space="preserve"><value>Queue with retries</value></data>
+  <data name="Img_RetryHint" xml:space="preserve"><value>Up to three attempts for temporary errors, with delays of 3 and 10 seconds. Jobs are kept until the app closes.</value></data>
+  <data name="Img_QueueFull" xml:space="preserve"><value>Queue full or engine stopping. Try again later.</value></data>
+  <data name="Enum_ImageJobState_Waiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Enum_ImageJobState_Running" xml:space="preserve"><value>Generating</value></data>
+  <data name="Enum_ImageJobState_Retrying" xml:space="preserve"><value>Waiting to retry</value></data>
+  <data name="Enum_ImageJobState_Completed" xml:space="preserve"><value>Ready</value></data>
+  <data name="Enum_ImageJobState_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Enum_ImageJobState_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ImgWeb_Title" xml:space="preserve"><value>Image web interface</value></data>
+  <data name="ImgWeb_Caddy" xml:space="preserve"><value>SSL via Caddy · automatic certificate renewal</value></data>
+  <data name="ImgWeb_Download" xml:space="preserve"><value>Download Caddy 2.11.9 · 17.5 MB</value></data>
+  <data name="ImgWeb_Downloading" xml:space="preserve"><value>Downloading and verifying Caddy</value></data>
+  <data name="ImgWeb_Installed" xml:space="preserve"><value>Caddy is installed</value></data>
+  <data name="ImgWeb_Domain" xml:space="preserve"><value>Public domain</value></data>
+  <data name="ImgWeb_DomainHint" xml:space="preserve"><value>Enter a DNS name such as images.example.com. Forward external TCP 443 to this PC and the port above. Caddy uses the internet directly to obtain and renew the certificate while running. Requires online mode and Windows 10 x64 or later.</value></data>
+  <data name="ImgWeb_Cert" xml:space="preserve"><value>SSL certificate thumbprint</value></data>
+  <data name="ImgWeb_CertHint" xml:space="preserve"><value>For LAN, use a trusted certificate for the selected IP with a private key in CurrentUser\My. Leave blank for HTTP on this PC only.</value></data>
+  <data name="ImgWeb_Open" xml:space="preserve"><value>Open access without password</value></data>
+  <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Anyone with access can read prompts, download recent images, run and cancel jobs on this PC</value></data>
+  <data name="ImgWeb_Password" xml:space="preserve"><value>Web password</value></data>
+  <data name="ImgWeb_NewPassword" xml:space="preserve"><value>Set a separate strong password for the web interface</value></data>
+  <data name="ImgWeb_SavedPassword" xml:space="preserve"><value>Leave blank to use the saved password</value></data>
+  <data name="ImgWeb_Start" xml:space="preserve"><value>Start web interface</value></data>
+  <data name="ImgWeb_Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="ImgWeb_Starting" xml:space="preserve"><value>Starting web interface</value></data>
+  <data name="ImgWeb_Private" xml:space="preserve"><value>Access by password. Stop the interface to change settings.</value></data>
+  <data name="ImgWeb_Wait" xml:space="preserve"><value>Waiting for a trusted certificate. Check DNS, firewall and TCP 443 forwarding if this takes too long.</value></data>
+  <data name="ImgWeb_Stopped" xml:space="preserve"><value>Web interface stopped. Check the port and network mode.</value></data>
+  <data name="ImgWeb_Gone" xml:space="preserve"><value>Image or job unavailable. Refresh and retry.</value></data>
+  <data name="ImgWeb_Invalid" xml:space="preserve"><value>Check generation settings, LoRA and sigmas</value></data>
+  <data name="ImgWeb_Size" xml:space="preserve"><value>Use 64–4096 px and the model’s size increment</value></data>
+  <data name="ImgWeb_Inputs" xml:space="preserve"><value>Check the source and references. Up to 10 references, 40 megapixels in total and 24 MB before encoding.</value></data>
+  <data name="ImgWeb_Busy" xml:space="preserve"><value>Another upload is in progress. Try again shortly.</value></data>
+  <data name="ImgWeb_Lang" xml:space="preserve"><value>en</value></data>
+  <data name="ImgWeb_Studio" xml:space="preserve"><value>Image studio</value></data>
+  <data name="ImgWeb_Create" xml:space="preserve"><value>Create</value></data>
+  <data name="ImgWeb_Queue" xml:space="preserve"><value>Queue</value></data>
+  <data name="ImgWeb_Gallery" xml:space="preserve"><value>Gallery</value></data>
+  <data name="ImgWeb_Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="ImgWeb_Auth" xml:space="preserve"><value>Enter the password set in Offline Chatter on your PC</value></data>
+  <data name="ImgWeb_Incorrect" xml:space="preserve"><value>Incorrect password</value></data>
+  <data name="ImgWeb_Offline" xml:space="preserve"><value>Cannot reach the PC. Check the connection and restart the web interface if needed.</value></data>
+  <data name="ImgWeb_Empty" xml:space="preserve"><value>No jobs yet</value></data>
+  <data name="ImgWeb_DownloadPng" xml:space="preserve"><value>Download PNG</value></data>
+  <data name="ImgWeb_Interval" xml:space="preserve"><value>Preview interval, steps</value></data>
+  <data name="ImgWeb_Fit" xml:space="preserve"><value>Reduce size if video memory is low</value></data>
+  <data name="ImgWeb_Seed" xml:space="preserve"><value>Random</value></data>
+  <data name="ImgWeb_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="ImgWeb_InstallHint" xml:space="preserve"><value>On iPhone, use Share → Add to Home Screen in Safari. On Android, choose Install app in the browser menu. Generation needs a connection to your PC.</value></data>
+  <data name="ImgWeb_Exit" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ImgWeb_Style" xml:space="preserve"><value>Interface style</value></data>
+  <data name="ImgWeb_Output" xml:space="preserve"><value>Latest result</value></data>
+  <data name="ImgWeb_Images" xml:space="preserve"><value>Use as source</value></data>
+  <data name="ImgWeb_Brush" xml:space="preserve"><value>Brush size</value></data>
+  <data name="ImgWeb_Reapply" xml:space="preserve"><value>Use settings</value></data>
+  <data name="ImgWeb_Added" xml:space="preserve"><value>Added to queue</value></data>
+  <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>Model defaults</value></data>
+  <data name="ImgWeb_Sending" xml:space="preserve"><value>Sending job</value></data>
 </root>

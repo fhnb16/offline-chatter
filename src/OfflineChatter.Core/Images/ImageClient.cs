@@ -264,7 +264,7 @@ public sealed class ImageClient
                     return new ImageResult(images, "/sdcpp/v1/img_gen", sw.Elapsed, Seed(r)) { GenerationInfo = infos, ConditioningTime = cond, SecondsPerStep = spi };
                 }
                 case "failed":
-                    throw new ImageApiException(HttpStatusCode.OK, (string?)job["error"]?["message"] ?? (string?)job["error"]?["code"] ?? "generation failed");
+                    throw new ImageApiException(HttpStatusCode.OK, ReadError(job["error"]) ?? "generation failed");
                 case "cancelled":
                     throw new OperationCanceledException(ct.IsCancellationRequested ? ct : CancellationToken.None);
             }
@@ -442,12 +442,19 @@ public sealed class ImageClient
         return images;
     }
 
+    private static string? ReadError(JToken? error) => error switch
+    {
+        JObject obj => (obj["message"] as JValue)?.Value?.ToString() ?? (obj["code"] as JValue)?.Value?.ToString(),
+        JValue value => value.Value?.ToString(),
+        _ => null,
+    };
+
     internal static string ErrorText(string body)
     {
         try
         {
-            var j = JToken.Parse(body);
-            return (string?)j["error"]?["message"] ?? (string?)j["error"] ?? (string?)j["detail"] ?? (string?)j["message"] ?? Shorten(body);
+            if (JToken.Parse(body) is not JObject j) return Shorten(body);
+            return ReadError(j["error"]) ?? ReadError(j["detail"]) ?? ReadError(j["message"]) ?? Shorten(body);
         }
         catch (JsonException)
         {

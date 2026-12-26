@@ -88,6 +88,10 @@ public sealed partial class ImageEngineViewModel : ObservableObject
         _exposeApi = _i.ExposeApi;
         _port = (_i.Port > 0 ? _i.Port : ImageSettings.DefaultPort).ToString(CultureInfo.InvariantCulture);
         ListenOptions = BuildListenOptions(_i.ListenAddress);
+        _webAddress = ListenOptions[0];
+        _webPort = _i.WebPort.ToString(CultureInfo.InvariantCulture);
+        _webDomain = _i.WebDomain;
+        _webCertificate = _i.WebCertificate;
         _listen = ListenOptions.FirstOrDefault(o => o.Address == _i.ListenAddress) ?? ListenOptions[0];
         foreach (var l in _s.ImageServer.Tail.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries)) ServerLines.Add(l);
         RefreshInstalled();

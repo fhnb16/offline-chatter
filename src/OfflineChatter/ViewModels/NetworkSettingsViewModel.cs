@@ -172,6 +172,7 @@ public sealed partial class NetworkSettingsViewModel : ObservableObject
         var port = int.TryParse(ProxyPort, out var pp) && pp is > 0 and < 65536 ? ":" + pp.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
         _s.ProxyAddress = host.Length == 0 ? string.Empty : $"{scheme}://{host}{port}";
         _s.OfflineMode = OfflineMode;
+        if (OfflineMode && _services.ImageWeb?.UsesCaddy == true) _services.ImageWeb.Dispose();
         _s.CheckUpdates = CheckUpdates;
         if (TimeoutSeconds is >= 5 and <= 600) _s.TimeoutSeconds = TimeoutSeconds;
         if (SelectedInterface != null) _s.NetworkInterface = SelectedInterface.Id;

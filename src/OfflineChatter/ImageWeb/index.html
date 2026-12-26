@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="{{ImgWeb_Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141922">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Offline Chatter">
+  <title>{{ImgWeb_Studio}} · Offline Chatter</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/180.png">
+  <link rel="icon" href="/192.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="studio">
+<header class="bar">
+  <div class="bar__brand"><img src="/192.png" alt="Offline Chatter" width="32" height="32"><span aria-hidden="true">Offline Chatter</span></div>
+  <select class="bar__style" id="style" aria-label="{{ImgWeb_Style}}"><option value="apple">Apple</option><option value="android">Android</option></select>
+  <button id="install">{{ImgWeb_Install}}</button>
+  <button id="logout" hidden>{{ImgWeb_Exit}}</button>
+</header>
+<p id="installHint" class="notice" hidden>{{ImgWeb_InstallHint}}</p>
+<p id="error" role="alert" class="notice notice--error" hidden></p>
+<form class="login panel" id="login" hidden>
+  <h1>{{ImgWeb_Studio}}</h1>
+  <p>{{ImgWeb_Auth}}</p>
+  <label>{{ImgWeb_Password}}<input id="password" type="password" autocomplete="current-password" required></label>
+  <button class="action">{{ImgWeb_Connect}}</button>
+</form>
+<main id="workspace" class="workspace" hidden>
+  <nav class="tabs">
+    <button class="tabs__item" data-page="create" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 20l5-1 12-12-4-4L5 15zM14 6l4 4"/></svg>{{ImgWeb_Create}}</button>
+    <button class="tabs__item" data-page="queue"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/></svg>{{ImgWeb_Queue}} <span id="count"></span></button>
+    <button class="tabs__item" data-page="gallery"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>{{ImgWeb_Gallery}}</button>
+  </nav>
+  <section id="create" class="page page--current">
+    <form class="editor panel" id="editor">
+      <h1>{{ImgWeb_Studio}}</h1>
+      <label>{{Img_Model}}<select id="model" required></select></label>
+      <label>{{Img_Mode}}<select id="mode"></select></label>
+      <label>{{Img_Prompt}}<textarea id="Prompt" required maxlength="16384" rows="4" placeholder="{{Img_PromptHint}}"></textarea></label>
+      <label id="refsRow" hidden>{{Img_Refs}}<input type="file" id="refs" accept="image/*" multiple></label>
+      <small id="tags" hidden>{{Img_TagsHint}}</small>
+      <div id="strip" class="strip" hidden></div>
+      <div class="fields" id="source" hidden>
+        <label class="fields__wide">{{Img_Init}}<input type="file" id="init" accept="image/*"></label>
+        <label>{{Img_Strength}}<input id="Strength" type="number" step="0.01" value="0.75" min="0" max="1" required></label>
+        <label>{{Img_Fit}}<select id="InitFit"><option>{{Enum_ImageFit_CropResize}}</option><option>{{Enum_ImageFit_FitPad}}</option><option>{{Enum_ImageFit_Stretch}}</option></select></label>
+        <label class="check fields__wide"><input type="checkbox" id="InitCanny">{{Img_Canny}}</label>
+        <div class="fields__wide" id="canvasArea" hidden>
+          <p>{{Img_MaskHint}}</p>
+          <div class="mask"><img id="photo" alt="{{Img_Init}}"><canvas id="mask"></canvas></div>
+          <label>{{ImgWeb_Brush}}<input id="brush" type="range" min="1" max="20" value="6"></label>
+          <button type="button" id="clear">{{Img_MaskClear}}</button>
+          <label class="check"><input type="checkbox" id="MaskInvert">{{Img_MaskInvert}}</label>
+        </div>
+      </div>
+      <div class="fields">
+        <label>{{Img_Sampler}}<select id="Sampler"></select></label>
+        <label>{{Img_Size}}<select id="aspect"></select></label>
+        <div class="fields fields__wide" id="customSize" hidden>
+          <label>{{Img_Width}}<input type="number" id="Width" min="64" max="4096" required></label>
+          <label>{{Img_Height}}<input type="number" id="Height" min="64" max="4096" required></label>
+          <label class="check fields__wide"><input type="checkbox" id="lock" checked>{{Img_KeepAspect}}</label>
+        </div>
+        <div class="fields__wide" id="longSize" hidden>
+          <label>{{Img_LongSide}}<input id="LongSide" type="number" min="256" max="4096" inputmode="numeric"></label>
+          <div class="strip" id="sizes"></div>
+        </div>
+        <output class="stat" id="size" aria-live="polite"></output>
+        <button type="button" id="swap" aria-label="{{Img_Swap}}" title="{{Img_Swap}}">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6h15l-4-4M18 14H3l4 4"/></svg>
+        </button>
+      </div>
+      <details class="tuning">
+        <summary>{{Img_Advanced}}</summary>
+        <div class="fields">
+          <label>{{Img_Steps}}<input type="number" id="Steps" min="1" max="100" required></label>
+          <label>{{Img_Cfg}}<input type="number" id="Cfg" min="0" max="30" step="any" required></label>
+          <label class="fields__wide">{{Img_Negative}}<textarea id="NegativePrompt" rows="2" maxlength="16384"></textarea></label>
+          <label>{{Img_Scheduler}}<select id="Scheduler"></select></label>
+          <label>{{Img_Seed}}<input id="Seed" inputmode="numeric" pattern="[0-9]*" maxlength="19" placeholder="{{ImgWeb_Seed}}"></label>
+          <label>{{Img_Batch}}<input id="BatchCount" type="number" required min="1" max="4" value="1"></label>
+          <label>{{Img_ClipSkip}}<input id="ClipSkip" type="number" min="1" max="12"></label>
+          <label>{{Img_FlowShift}}<input id="FlowShift" type="number" min="0.000001" step="any" max="100"></label>
+          <label>{{Img_StepCache}}<select id="CacheMode"></select></label>
+          <label class="fields__wide">{{Img_Sigmas}}<input id="Sigmas" maxlength="4096"></label>
+          <label>{{Img_Lora}}<select id="lora"></select></label>
+          <label>{{Img_LoraStrength}}<input id="multiplier" type="number" min="0" max="2" step="any" value="1" required></label>
+          <label>{{Img_PreviewMode}}<select id="previewMode"><option value="auto">{{Img_Preview_auto}}</option><option value="tae">TAE</option><option value="proj">{{Img_Preview_proj}}</option><option value="vae">VAE</option><option value="none">{{Img_Preview_none}}</option></select></label>
+          <label>{{ImgWeb_Interval}}<input id="interval" type="number" min="1" max="100" required></label>
+          <label>{{ImgEngine_VaeTileSize}}<input id="tile" type="number" min="64" max="2048" required></label>
+          <label class="check"><input type="checkbox" id="tiling">{{ImgEngine_AutoVaeTiling}}</label>
+          <label class="check fields__wide"><input type="checkbox" id="Transparent">{{Img_Transparent}}</label>
+          <label class="check fields__wide"><input type="checkbox" id="limit">{{Img_LimitInput}}</label>
+          <label class="check fields__wide"><input type="checkbox" id="fit">{{ImgWeb_Fit}}</label>
+          <label class="check fields__wide"><input type="checkbox" id="force">{{Img_ForceRun}}</label>
+          <button type="button" id="defaults" class="fields__wide">{{ImgWeb_ApplyPreset}}</button>
+        </div>
+      </details>
+      <button id="final" type="button" hidden>{{Img_Final2K}}</button>
+      <p class="stat" role="status" id="feedback" hidden></p>
+      <div class="submit">
+        <button class="action" id="send">{{Img_AddQueue}}</button>
+        <button id="retry">{{Img_AddRetry}}</button>
+      </div>
+      <small>{{Img_RetryHint}}</small>
+    </form>
+    <aside class="stage panel">
+      <h2 id="stageTitle">{{ImgWeb_Output}}</h2>
+      <div class="stage__frame"><img id="result" tabindex="0" role="button" alt="{{ImgWeb_Output}}" hidden><p id="empty">{{Img_NoResults}}</p></div>
+      <progress id="progress" max="100" hidden></progress>
+      <p class="stat" id="status" role="status"></p>
+    </aside>
+  </section>
+  <section id="queue" class="page panel">
+    <h1>{{ImgWeb_Queue}}</h1>
+    <div id="queueProgress" class="stat"></div>
+    <div id="jobs"></div>
+  </section>
+  <section id="gallery" class="page panel">
+    <h1>{{ImgWeb_Gallery}}</h1>
+    <div class="gallery" id="grid"></div>
+  </section>
+</main>
+<dialog class="viewer" id="viewer">
+  <img id="full" alt="{{ImgWeb_Output}}">
+  <p id="caption" class="stat"></p>
+  <div class="viewer__actions">
+    <a class="action" id="download" download>{{ImgWeb_DownloadPng}}</a>
+    <button id="asSource">{{ImgWeb_Images}}</button>
+    <button id="reuse">{{ImgWeb_Reapply}}</button>
+    <button id="close">{{Common_Close}}</button>
+  </div>
+</dialog>
+</body>
+</html>

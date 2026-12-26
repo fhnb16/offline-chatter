@@ -119,6 +119,60 @@ public class ImageVramTests
     }
 
     [Fact]
+    public void Recovered_Prefix_Cache_Error_Does_Not_Mask_Final_Ram_Failure()
+    {
+        var report = ImageFailures.Analyze(new[]
+        {
+            "[W] execution engine cannot make enough memory available on CUDA0: need 1444.22 MB device / 4645.93 MB budget, available 1375.86 MB device / 7057.45 MB budget",
+            "[W] Qwen Image 2.1: insufficient memory for prefix caching; retrying without it for this sampling run",
+            "[E] RAM graph capacity exceeded. Requested 5176352 bytes, 0 bytes available",
+            "[E] qwen_image_2_1 segment 8/34 (qwen_image_2_1.transformer_blocks.6) failed during workspace allocation",
+        }, "diffusion output shape [] does not match input");
+        Assert.Equal(ImageFailureKind.RamExhausted, report.Kind);
+        Assert.Null(report.NeedMb);
+        Assert.Null(report.AvailableMb);
+        Assert.Equal(Qwen.MbPerKiloToken2, ImageVram.AfterFailure(Qwen, report, 4000));
+    }
+
+    [Fact]
+    public void Last_Allocation_Is_Paired_With_Its_Own_Free_Memory()
+    {
+        var report = ImageFailures.Analyze(new[]
+        {
+            "[W] execution engine cannot make enough memory available on CUDA0: need 1275.77 MB device / 4809.99 MB budget, available 1243.02 MB device / 7063.82 MB budget",
+            "[W] execution engine cannot make enough memory available on CUDA0: need 1475.03 MB device / 4910.26 MB budget, available 1386.03 MB device / 7215.32 MB budget",
+        }, "diffusion output shape [] does not match input");
+        Assert.Equal(ImageFailureKind.DiffusionVramExhausted, report.Kind);
+        Assert.Equal(1475.03, report.NeedMb);
+        Assert.Equal(1386.03, report.AvailableMb);
+        Assert.True(report.PartialAllocation);
+        var model = Qwen with { MbPerKiloToken2 = 100 };
+        Assert.Equal(100, ImageVram.AfterFailure(model, report, 3100));
+    }
+
+    [Fact]
+    public void Only_Full_Allocations_Can_Raise_The_Estimate_And_Failures_Never_Lower_It()
+    {
+        var old = new Dictionary<string, double> { ["QwenImage21Turbo|engine"] = 81.2 };
+        Assert.Equal(Qwen, ImageVram.ModelFor(ImageFamily.QwenImage21Turbo, old, "engine"));
+        var report = new ImageFailureReport(ImageFailureKind.DiffusionVramExhausted, 4845, 4819);
+        Assert.Equal(Qwen.MbPerKiloToken2, ImageVram.AfterFailure(Qwen, report, 5500));
+        Assert.True(ImageVram.AfterFailure(Qwen, report, 3600) > Qwen.MbPerKiloToken2);
+    }
+
+    [Fact]
+    public void Auto_Tiling_Includes_1280_For_Qwen_On_8_GiB()
+    {
+        bool Tiles(ImageFamily family, double? mb) => ImageInputPolicy.NeedsVaeTiling(1280, 1280,
+            Array.Empty<(int, int)>(), ImageInputPolicy.VaeThreshold(family, mb));
+        Assert.True(Tiles(ImageFamily.QwenImage21Turbo, 8191.5));
+        Assert.True(Tiles(ImageFamily.QwenImage21, 8192));
+        Assert.False(Tiles(ImageFamily.QwenImage21Turbo, 16384));
+        Assert.False(Tiles(ImageFamily.QwenImage21Turbo, null));
+        Assert.False(Tiles(ImageFamily.Sdxl, 8192));
+    }
+
+    [Fact]
     public void Available_Memory_Accounts_For_Server_Llama_And_Budget()
     {
         const long mb = 1 << 20;

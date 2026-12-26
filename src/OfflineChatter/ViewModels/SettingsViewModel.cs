@@ -312,11 +312,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         var proxy = Core.Storage.Secrets.UnprotectOrEmpty(s.Network.ProxyPasswordProtected);
         var hf = Core.Storage.Secrets.UnprotectOrEmpty(s.Models.HfTokenProtected);
         var api = Core.Storage.Secrets.UnprotectOrEmpty(s.Engine.ApiKeyProtected);
+        var webPassword = Core.Storage.Secrets.UnprotectOrEmpty(s.Images.WebPasswordProtected);
+        var imageKey = Core.Storage.Secrets.UnprotectOrEmpty(s.Images.ApiKeyProtected);
         var keys = _services.Providers.Items.Select(p => Core.Storage.Secrets.UnprotectOrEmpty(p.ApiKeyProtected)).ToList();
         Core.Storage.Secrets.EnableMasterPassword(password);
         s.Network.ProxyPasswordProtected = Core.Storage.Secrets.Protect(proxy);
         s.Models.HfTokenProtected = Core.Storage.Secrets.Protect(hf);
         s.Engine.ApiKeyProtected = api.Length == 0 ? string.Empty : Core.Storage.Secrets.Protect(api);
+        s.Images.WebPasswordProtected = Core.Storage.Secrets.Protect(webPassword);
+        s.Images.ApiKeyProtected = Core.Storage.Secrets.Protect(imageKey);
         for (var i = 0; i < keys.Count; i++) _services.Providers.Items[i].ApiKeyProtected = Core.Storage.Secrets.Protect(keys[i]);
         _services.Providers.Save();
         _services.Settings.Save();

@@ -1,0 +1,193 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Newtonsoft.Json;
+using OfflineChatter.Core.Images;
+using OfflineChatter.Localization;
+using OfflineChatter.Rendering;
+
+namespace OfflineChatter.ViewModels;
+
+public sealed partial class ImagesViewModel
+{
+    internal void EnsureWebGallery()
+    {
+        if (!_loadingGallery) _ = LoadGalleryAsync();
+    }
+
+    private static HttpResponseMessage Bytes(byte[] data, string type)
+    {
+        var content = new ByteArrayContent(data);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(type);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    internal static HttpResponseMessage? WebAsset(string target)
+    {
+        var type = target switch
+        {
+            "/" => "text/html; charset=utf-8",
+            "/app.css" => "text/css",
+            "/app.js" or "/sw.js" => "text/javascript; charset=utf-8",
+            "/manifest.webmanifest" => "application/manifest+json",
+            "/192.png" or "/512.png" or "/180.png" => "image/png",
+            _ => null,
+        };
+        if (type == null) return null;
+        var name = target == "/" ? "index.html" : target.Substring(1);
+        using var stream = typeof(ImagesViewModel).Assembly.GetManifestResourceStream("ImageWeb." + name);
+        if (stream == null) return null;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        var data = memory.ToArray();
+        if (name == "index.html" || name == "app.js")
+        {
+            var pattern = name == "index.html" ? @"\{\{(\w+)\}\}" : @"'\{\{(\w+)\}\}'";
+            var text = Regex.Replace(Encoding.UTF8.GetString(data), pattern, m =>
+            {
+                var value = L.Get(m.Groups[1].Value);
+                return name == "index.html" ? WebUtility.HtmlEncode(value) : JsonConvert.ToString(value);
+            });
+            data = Encoding.UTF8.GetBytes(text);
+        }
+        return Bytes(data, type);
+    }
+
+    private static HttpResponseMessage Json(object data, int code = 200) =>
+        new((HttpStatusCode)code) { Content = new StringContent(JsonConvert.SerializeObject(data), Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage Problem(string key, int code = 400) => Json(new { error = L.Get(key) }, code);
+
+    internal async Task<HttpResponseMessage> HandleWebAsync(string method, string target, byte[] body, CancellationToken ct)
+    {
+        try
+        {
+            var ui = Application.Current.Dispatcher;
+            if (method == "GET" && target == "/api/options")
+            {
+                var models = _s.ImageModels.Models.Where(m => m.IsReady).Select(m =>
+                {
+                    var p = m.Preset;
+                    var defaults = new ImageGenParams();
+                    defaults.ApplyPreset(p);
+                    return new { m.Id, m.DisplayName, defaults, p.SizeMultiple, p.RoundTo, p.SupportsRefImages, p.SupportsImg2Img,
+                        p.SupportsAlpha, p.SupportsPromptImages, p.NativeEditSide, aspects = Ratios.Select(r =>
+                        {
+                            var (width, height) = ImagePresets.SizeFor(p, r.w, r.h);
+                            return new { r.w, r.h, width, height };
+                        }).ToArray() };
+                }).ToArray();
+                var settings = _s.Settings.Current.Images;
+                var loras = await ui.InvokeAsync(() => Loras.Select(l => l.Value).ToArray());
+                return Json(new { models, loras, settings.ActiveModelId, settings.KeepAspect, ImageInputPolicy.LongSidePresets, settings.PreviewMode, settings.PreviewInterval,
+                    settings.AutoVaeTiling, settings.VaeTileSize, settings.LimitInputSize, ImagePresets.Samplers, ImagePresets.Schedulers,
+                    caches = CacheModes.Select(x => x.Value), engine = _s.ImageEngines.Active != null });
+            }
+            if (method == "GET" && target == "/api/state")
+                return Json(await ui.InvokeAsync(WebState));
+            if (method == "GET" && target == "/api/preview")
+            {
+                var image = await ui.InvokeAsync(() => LivePreview);
+                if (image != null) return Bytes(ImagePrep.EncodePng(image), "image/png");
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+            if (method == "GET" && Regex.IsMatch(target, @"\A/api/(thumb|image|params)/[a-f0-9]{32}\z"))
+            {
+                var item = await ui.InvokeAsync(() => Gallery.FirstOrDefault(g => g.WebId == target.Substring(target.LastIndexOf('/') + 1) && IsOutput(g)));
+                if (item == null || !SafeOutput(item.Path)) return Problem("ImgWeb_Gone", 404);
+                if (target.StartsWith("/api/params/", StringComparison.Ordinal))
+                {
+                    var p = item.Params!;
+                    var json = Newtonsoft.Json.Linq.JObject.FromObject(p);
+                    json["Seed"] = p.Seed.ToString();
+                    return Json(json);
+                }
+                if (target.StartsWith("/api/thumb/", StringComparison.Ordinal) && item.Thumb != null)
+                    return Bytes(ImagePrep.EncodePng(item.Thumb), "image/png");
+                ct.ThrowIfCancellationRequested();
+                var content = new StreamContent(new FileStream(item.Path, FileMode.Open, FileAccess.Read,
+                    FileShare.Read | FileShare.Delete, 81920, true));
+                content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            }
+            if (method == "POST" && Regex.IsMatch(target, @"\A/api/(cancel|repeat)/[a-f0-9]{32}\z"))
+            {
+                var id = target.Substring(target.LastIndexOf('/') + 1);
+                return await ui.InvokeAsync(() =>
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (target.StartsWith("/api/cancel/", StringComparison.Ordinal))
+                        return CancelJob(id) ? Json(new { }) : Problem("ImgWeb_Gone", 409);
+                    var job = _queue.Jobs.FirstOrDefault(j => j.Id == id && j.Finished);
+                    if (job == null) return Problem("ImgWeb_Gone", 409);
+                    return Enqueue(job.Input, job.MaxAttempts > 1) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
+                });
+            }
+            if (method == "POST" && target == "/api/jobs") return await SubmitWebAsync(body, ct);
+            return Problem("ImgWeb_Gone", 404);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or NotSupportedException)
+        { return Problem("ImgWeb_Invalid"); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        { return Problem("ImgWeb_Gone", 500); }
+    }
+
+    private static bool IsOutput(GalleryItem item) => item.Params != null &&
+        Regex.IsMatch(Path.GetFileName(item.Path), @"\A[0-9]{6,9}-[0-9]+-[0-9]+\.png\z");
+
+    private bool SafeOutput(string path)
+    {
+        var file = new FileInfo(path);
+        var day = file.Directory;
+        return day?.Parent != null && day.Parent.FullName.TrimEnd('\\').Equals(Path.GetFullPath(_s.ImagesFolder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            && Regex.IsMatch(day.Name, @"\A\d{4}-\d{2}-\d{2}\z") && file.Exists
+            && ((day.Attributes | file.Attributes) & FileAttributes.ReparsePoint) == 0;
+    }
+
+    private object WebState() => new
+    {
+        jobs = _queue.Jobs.Select(j => new
+        {
+            j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
+            active = j == _queue.Active, j.Input.Parameters.Prompt, j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),
+            error = j.Error == null ? null : Regex.Replace(j.Error.Split('\n')[0], @"(?i)([a-z]:\\|\\\\).*", "…")
+        }).ToArray(),
+        gallery = Gallery.Where(IsOutput).Select(g => new { id = g.WebId, g.Caption }).ToArray(),
+        progress = (int)ProgressValue, ProgressText, Status, preview = ShowLivePreview,
+    };
+
+    private async Task<HttpResponseMessage> SubmitWebAsync(byte[] body, CancellationToken ct)
+    {
+        var data = JsonConvert.DeserializeObject<ImageWebRequest>(Encoding.UTF8.GetString(body),
+            new JsonSerializerSettings { MaxDepth = 10, CheckAdditionalContent = true, MissingMemberHandling = MissingMemberHandling.Error });
+        if (data == null) return Problem("ImgWeb_Invalid");
+        var model = _s.ImageModels.Find(data.Model);
+        if (model == null || !model.IsReady) return Problem("Img_NoModel");
+        if (_s.ImageEngines.Active == null) return Problem("Img_NoEngine");
+        var ui = Application.Current.Dispatcher;
+        var loras = await ui.InvokeAsync(() => Loras.Select(x => x.Value).ToArray());
+        if (data.Validate(model, loras) is { } problem) return Problem(problem);
+        var p = data.Params;
+        var refs = data.Refs.Select(ImagePrep.FromBytes).ToArray();
+        var init = data.Init == null ? null : ImagePrep.FromBytes(data.Init);
+        if (data.Mask != null && ImagePrep.Decode(data.Mask) == null) return Problem("ImgWeb_Inputs");
+        var inputs = new InputSnapshot(refs, null, init, data.Mask, data.LimitSize,
+            ImageInputPolicy.RefMaxSide(refs.Length, p.SizeScale == 2),
+            model.Preset.SizeMultiple >= 32 ? model.Preset.SizeMultiple : 1, data.AutoTiling, data.TileSize);
+        return await ui.InvokeAsync(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            if (p.Seed < 0) p.Seed = _seeds.Next();
+            var job = new Generation(model, p, inputs, data.Preview, data.Interval, data.FitToVram, data.Force);
+            return Enqueue(job, data.Retry) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
+        });
+    }
+}
