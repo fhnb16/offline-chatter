@@ -28,7 +28,7 @@
 <main id="workspace" class="workspace" hidden>
   <nav class="tabs">
     <button class="tabs__item" data-page="create" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 20l5-1 12-12-4-4L5 15zM14 6l4 4"/></svg>{{ImgWeb_Create}}</button>
-    <button class="tabs__item" data-page="queue"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/></svg>{{ImgWeb_Queue}} <span id="count"></span></button>
+    <button class="tabs__item" data-page="queue"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/></svg>{{Img_Queue}} <span id="count"></span></button>
     <button class="tabs__item" data-page="gallery"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>{{ImgWeb_Gallery}}</button>
     <button class="tabs__item" data-page="settings" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h3m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>{{Nav_Settings}}</button>
   </nav>
@@ -115,10 +115,10 @@
       <div id="recent" class="gallery gallery--recent" aria-label="{{ImgWeb_Gallery}}" hidden></div>
     </aside>
   </section>
-  <section id="queue" class="page panel">
-    <h1>{{ImgWeb_Queue}}</h1>
-    <div id="queueProgress" class="stat"></div>
-    <div id="jobs"></div>
+  <section id="queue" class="page queue">
+    <h1>{{Img_Queue}}</h1>
+    <p id="queueProgress" role="status"></p>
+    <div id="jobs" class="queue__groups"></div>
   </section>
   <section id="gallery" class="page panel">
     <h1>{{ImgWeb_Gallery}}</h1>
@@ -155,14 +155,19 @@
     </div>
   </section>
 </main>
-<dialog class="viewer" id="viewer">
-  <img id="full" alt="{{ImgWeb_Output}}">
-  <p id="caption" class="stat"></p>
-  <div class="viewer__actions">
+<dialog class="viewer" id="viewer" aria-labelledby="caption">
+  <div class="viewer__header">
+    <p id="caption" class="stat"></p>
+    <button id="close" autofocus>{{Common_Close}}</button>
+  </div>
+  <img id="full" alt="{{ImgWeb_Output}}" hidden>
+  <p id="viewerStatus" role="status"></p>
+  <button id="reloadImage" hidden>{{Common_Retry}}</button>
+  <div class="viewer__actions" id="imageActions" hidden>
     <a class="action" id="download" download>{{ImgWeb_DownloadPng}}</a>
+    <button id="copyImage" title="{{Img_Copy}}">{{Preview_Copy}}</button>
     <button id="asSource">{{ImgWeb_Images}}</button>
     <button id="reuse">{{ImgWeb_Reapply}}</button>
-    <button id="close">{{Common_Close}}</button>
   </div>
 </dialog>
 </body>

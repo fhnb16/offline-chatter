@@ -1,4 +1,4 @@
-const cacheName = 'oc-image-shell-3';
+const cacheName = 'oc-image-shell-5';
 const shell = ['/', '/app.js', '/app.css', '/manifest.webmanifest', '/180.png', '/192.png', '/512.png'];
 self.addEventListener('install', event => event.waitUntil(
   caches.open(cacheName).then(cache => cache.addAll(shell)).then(() => self.skipWaiting())

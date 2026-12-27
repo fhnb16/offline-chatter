@@ -66,9 +66,6 @@ function page(name) {
     tab.setAttribute('aria-pressed', active);
     $(tab.dataset.page).classList.toggle('page--current', active);
   }
-  const stage = document.querySelector('.stage');
-  if (name === 'queue') $('queue').append(stage);
-  else $('create').append(stage);
   window.scrollTo(0, 0);
   if (name === 'gallery' && !previousImages.length) loadGallery(false);
 }
@@ -98,6 +95,7 @@ function disconnect() {
   $('count').textContent = '';
   $('mask').width = $('mask').height = 1;
   thumbs.disconnect();
+  jobImages.disconnect();
   galleryKey = jobKey = '';
   $('recent').hidden = true;
   previousImages = []; cursor = null; galleryVersion++;
@@ -106,12 +104,11 @@ function disconnect() {
   show();
 }
 $('logout').onclick = disconnect;
-async function api(path, body, binary = false) {
+async function api(path, body, binary = false, controller = new AbortController()) {
   const session = epoch;
   const headers = { 'X-Image-Web': '1' };
   if (auth) headers.Authorization = 'Bearer ' + auth;
   if (body) headers['Content-Type'] = body === owner ? 'text/plain' : 'application/json';
-  const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), body ? 55000 : 20000);
   try {
     const response = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', body, headers,
@@ -341,8 +338,12 @@ $('login').onsubmit = e => {
   $('password').value = '';
   connect();
 };
-function setBlob(img, blob) {
+function clearBlob(img) {
   if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+}
+function setBlob(img, blob) {
+  clearBlob(img);
   img.src = URL.createObjectURL(blob);
   urls.add(img.src);
 }
@@ -397,18 +398,82 @@ $('clearHistory').onclick = () => saveEntries([]);
 window.addEventListener('storage', e => {
   if (e.key === 'promptHistory' && !$('workspace').hidden) renderHistory();
 });
-function renderJobs(jobs) {
-  const key = JSON.stringify(jobs);
-  if (key === jobKey) return;
-  jobKey = key;
-  const pending = jobs.filter(j => !j.Finished);
-  $('count').textContent = pending.length || '';
-  const rows = [...pending, ...jobs.filter(j => j.Finished).reverse()].map(job => {
-    const row = node('article','job');
-    const info = node('div','job__body');
-    info.append(node('p','job__prompt',job.Prompt), node('p','stat',job.origin + ' · ' + job.state + ' · ' + job.Attempt + '/' + job.MaxAttempts + ' · ' + job.DisplayName + ' · ' + job.seed));
-    if (job.error) info.append(node('p','job__error',job.error));
-    const action = node('button','job__button',job.Finished ? '{{Common_Retry}}' : '{{Common_Cancel}}');
+const jobIcons = {
+  image:'M4 4h16v16H4z M4 17l5-5 4 4 3-3 4 4 M15 9h.1',
+  again:'M4 10a8 8 0 1 1 1 7 M4 4v6h6',
+  cancel:'M6 6l12 12M18 6L6 18',
+  stop:'M6 6h12v12H6z',
+  done:'M4 12l5 5L20 6',
+  error:'M12 3a9 9 0 1 0 .01 0M12 8v5m0 3v.1',
+  more:'M7 10l5 5 5-5'
+};
+function jobIcon(name) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(icon.namespaceURI,'path');
+  path.setAttribute('d', jobIcons[name]);
+  icon.append(path);
+  return icon;
+}
+// Only request small thumbnails while a row is visible. Inputs require the submitting browser's identifier.
+const jobImages = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) if (isIntersecting) {
+    jobImages.unobserve(target);
+    api(target.dataset.url, target.dataset.url.startsWith('job-thumb/') ? owner : null, true)
+      .then(blob => { if (blob && target.isConnected) setBlob(target, blob); })
+      .catch(() => { target.hidden = true; });
+  }
+});
+function jobThumb(url) {
+  const img = new Image();
+  img.className = 'job__thumb';
+  img.alt = '';
+  img.dataset.url = url;
+  jobImages.observe(img);
+  return img;
+}
+function jobRow(job, expanded) {
+  const row = node('article','job');
+  row.dataset.id = job.Id;
+  row.classList.toggle('job--active',!!job.active);
+  const title = job.Prompt || '{{ImgWeb_JobTitle}}';
+  const cover = node('button','job__cover');
+  cover.setAttribute('aria-label',job.output?.Caption || title);
+  cover.append(jobIcon('image'));
+  const input = i => jobThumb('job-thumb/'+job.Id+'/'+i);
+  if (job.output) cover.append(jobThumb('thumb/'+job.output.id));
+  else if (job.attachments) {
+    cover.append(input(0));
+    if (job.attachments > 1) cover.append(node('span','job__number','+'+(job.attachments-1)));
+  }
+  const main = node('button','job__body');
+  const prompt = node('span','job__prompt',title);
+  const status = node('span','job__state');
+  if (job.kind === 'Completed') status.append(jobIcon('done'));
+  if (job.kind === 'Failed') {
+    status.classList.add('job__state--failed');
+    status.append(jobIcon('error'));
+  }
+  const size = job.Width && job.Height ? job.Width+' × '+job.Height : '';
+  const label = job.kind === 'Waiting' && size ? size : job.state;
+  status.append(node('span','',label + (job.mine ? '' : ' · '+job.origin)));
+  if (job.active) status.append(node('span','job__percent'));
+  status.append(jobIcon('more'));
+  main.append(prompt,status);
+  if (job.active) {
+    const bar = node('progress','job__progress');
+    bar.setAttribute('aria-label', job.state);
+    bar.max = 100;
+    main.append(bar);
+  }
+  row.append(cover,main);
+  if (job.mine) {
+    const action = node('button','job__button');
+    const text = job.Finished ? '{{Common_Retry}}' : job.active ? '{{Img_StopActive}}' : '{{Common_Cancel}}';
+    action.title = text;
+    action.setAttribute('aria-label',text);
+    action.append(jobIcon(job.Finished ? 'again' : job.active ? 'stop' : 'cancel'));
     action.onclick = async () => {
       action.disabled = true;
       show();
@@ -416,11 +481,84 @@ function renderJobs(jobs) {
       catch (e) { failure(e); }
       finally { action.disabled = false; }
     };
-    row.append(info);
-    if (job.mine) row.append(action);
-    return row;
-  });
-  $('jobs').replaceChildren(...(rows.length ? rows : [node('p','','{{ImgWeb_Empty}}')]));
+    row.append(action);
+  }
+  const details = node('div','job__details');
+  if (job.error) details.append(node('p','job__error',job.error));
+  if (job.attachments) {
+    const strip = node('div','job__inputs');
+    for (let i=0; i<job.attachments; i++) strip.append(input(i));
+    details.append(strip);
+  }
+  const meta = [job.DisplayName,job.kind === 'Waiting' ? '' : size];
+  if (job.seed && job.seed !== '-1') meta.push('{{Img_Seed}}'+' '+job.seed);
+  if (job.MaxAttempts > 1 && job.Attempt) meta.push('{{ImgWeb_Attempt}}'+' '+job.Attempt+'/'+job.MaxAttempts);
+  details.append(node('p','job__meta',meta.filter(Boolean).join(' · ')));
+  row.append(details);
+  function toggle(open) {
+    details.hidden = !open;
+    main.setAttribute('aria-expanded',String(open));
+  }
+  toggle(expanded);
+  main.onclick = () => toggle(details.hidden);
+  cover.onclick = () => {
+    if (job.output) view(job.output);
+    else if (job.active && latest?.jobId === job.Id) view(latest.item, latest.blob);
+    else toggle(details.hidden);
+  };
+  return row;
+}
+function renderJobs(jobs) {
+  const key = JSON.stringify(jobs);
+  if (key === jobKey) return;
+  jobKey = key;
+  const pending = jobs.filter(j => !j.Finished);
+  $('count').textContent = pending.length || '';
+  const old = new Map(Array.from($('jobs').querySelectorAll('.job'), row => [row.dataset.id,row]));
+  const groups = [];
+  function group(title, list) {
+    if (!list.length) return;
+    const section = node('section','queue__group');
+    if (title) section.append(node('h2','queue__title',title));
+    const rows = node('div','queue__rows');
+    for (const job of list) {
+      const row = old.get(job.Id);
+      const signature = JSON.stringify(job);
+      if (row && row.jobSignature === signature) {
+        rows.append(row);
+        old.delete(job.Id);
+      } else {
+        const next = jobRow(job, row?.querySelector('.job__body').getAttribute('aria-expanded') === 'true');
+        next.jobSignature = signature;
+        rows.append(next);
+      }
+    }
+    section.append(rows);
+    groups.push(section);
+  }
+  group('',pending.filter(j=>j.active));
+  group('{{ImgWeb_UpNext}}',pending.filter(j=>!j.active));
+  group('{{ImgWeb_RecentJobs}}',jobs.filter(j=>j.Finished).reverse());
+  for (const row of old.values()) for (const img of row.querySelectorAll('.job__thumb')) {
+    jobImages.unobserve(img);
+    clearBlob(img);
+  }
+  $('jobs').replaceChildren(...(groups.length ? groups : [node('p','queue__empty','{{ImgWeb_Empty}}')]));
+}
+function updateActiveJob(data) {
+  const row = $('jobs').querySelector('.job--active');
+  if (!row) return;
+  const bar = row.querySelector('progress');
+  if (data.progress > 0) bar.value = data.progress;
+  else bar.removeAttribute('value');
+  row.querySelector('.job__percent').textContent = data.progress > 0 ? Math.round(data.progress)+'%' : '';
+  const cover = row.querySelector('.job__cover');
+  if (data.preview && latest?.jobId === row.dataset.id) {
+    const img = cover.querySelector('.job__live') || node('img','job__live');
+    img.alt = '';
+    img.src = $('result').src;
+    if (!img.isConnected) cover.append(img);
+  } else cover.querySelector('.job__live')?.remove();
 }
 const thumbs = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) if (isIntersecting) {
@@ -466,7 +604,7 @@ function renderTiles(container, images) {
     img.dataset.id = item.id;
     thumbs.observe(img);
     button.append(img);
-    button.onclick = () => view(item);
+    button.onclick = () => view(item, latest?.item.id === item.id ? latest.blob : null);
     return button;
   });
   for (const img of existing.values()) {
@@ -475,23 +613,80 @@ function renderTiles(container, images) {
   }
   container.replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
 }
-async function view(item) {
+const viewer = $('viewer');
+function clearViewer() {
+  current?.controller.abort();
+  current = null;
+  clearBlob($('full'));
+  $('full').hidden = $('imageActions').hidden = $('reloadImage').hidden = true;
+  $('download').removeAttribute('href');
+  $('viewerStatus').textContent = '';
+}
+viewer.onclose = () => { if (!viewer.open) clearViewer(); };
+$('close').onclick = () => viewer.close();
+async function view(item, cached) {
   if (!item) return;
+  clearViewer();
+  const request = current = { item, controller: new AbortController() };
+  $('caption').textContent = item.Caption;
+  $('viewerStatus').textContent = '{{ImgWeb_ImageLoading}}';
+  if (!viewer.open) viewer.showModal();
+  viewer.scrollTop = 0;
   try {
-    const blob = await api('image/' + item.id, null, true);
-    if (!blob) return;
-    current = { item, blob };
+    const blob = cached || await api('image/' + item.id, null, true, request.controller);
+    if (!viewer.open || current !== request) return;
+    if (!blob?.size) throw new Error();
     setBlob($('full'), blob);
+    await $('full').decode();
+    if (!viewer.open || current !== request) return;
+    request.blob = blob;
     $('download').href = $('full').src;
     $('download').download = item.Caption + '.png';
-    $('caption').textContent = item.Caption;
+    $('reuse').hidden = !item.id;
     $('asSource').hidden = !model()?.SupportsImg2Img;
-    if (!$('viewer').open) $('viewer').showModal();
-  } catch (e) { failure(e); }
+    $('copyImage').disabled = false;
+    $('viewerStatus').textContent = '';
+    $('full').hidden = $('imageActions').hidden = false;
+  } catch (e) {
+    if (!viewer.open || current !== request) return;
+    $('viewerStatus').textContent = e.status === 404 ? '{{ImgWeb_Gone}}' : '{{ImgWeb_ImageFailed}}';
+    $('reloadImage').hidden = !item.id;
+  }
 }
-$('close').onclick = () => $('viewer').close();
-$('result').onclick = () => view(latest);
-$('result').onkeydown = e => { if (e.key === 'Enter') view(latest); };
+$('reloadImage').onclick = () => view(current.item);
+$('result').onclick = () => { if (latest) view(latest.item, latest.blob); };
+$('result').onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('result').click(); }
+};
+
+// Plain HTTP may only support copying a selection, depending on the browser.
+function copySelection() {
+  const selection = window.getSelection();
+  if (!selection || !document.execCommand) return false;
+  const range = document.createRange();
+  range.selectNode($('full'));
+  selection.removeAllRanges();
+  selection.addRange(range);
+  try { return document.execCommand('copy'); }
+  finally { selection.removeAllRanges(); }
+}
+$('copyImage').onclick = async () => {
+  const selected = current;
+  if (!selected?.blob) return;
+  $('copyImage').disabled = true;
+  let message = '{{ImgWeb_CopyManual}}';
+  try {
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      // Use the already decoded PNG in the click handler to keep Safari's user activation.
+      await navigator.clipboard.write([new ClipboardItem({'image/png': selected.blob})]);
+      message = '{{Preview_Copied}}';
+    } else if (copySelection()) message = '{{ImgWeb_CopySelection}}';
+  } catch { /* Clipboard permission denied. Leave the image available for a long press. */ }
+  if (selected === current) {
+    $('viewerStatus').textContent = message;
+    $('copyImage').disabled = false;
+  }
+};
 $('reuse').onclick = async () => {
   $('viewer').close();
   try {
@@ -529,17 +724,33 @@ async function poll() {
     $('progress').hidden = !active;
     $('progress').value = data.progress;
     $('status').textContent = active ? (data.ProgressText || data.Status || active.state) : (data.jobs.at(-1)?.error || data.jobs.at(-1)?.state || '');
-    $('queueProgress').textContent = data.paused ? '{{Img_Paused}}' : active ? $('status').textContent : '';
+    $('queueProgress').textContent = data.paused ? '{{Img_Paused}}' : '';
+    updateActiveJob(data);
     $('stageTitle').textContent = data.preview ? '{{Img_PreviewMode}}' : '{{ImgWeb_Output}}';
     const first = data.gallery[0];
-    if (data.preview || first?.id !== latest?.id || $('result').dataset.live === 'yes') {
-      const blob = data.preview || first ? await api(data.preview ? 'preview' : 'image/' + first.id, null, true) : null;
-      if (seq !== revision) return;
-      if (blob) setBlob($('result'),blob);
-      latest = data.preview ? null : first;
-      $('result').dataset.live = data.preview ? 'yes' : 'no';
-      $('result').hidden = !blob;
-      $('empty').hidden = !!blob;
+    if (!data.preview && !first) {
+      latest = null;
+      clearBlob($('result'));
+      $('result').hidden = true;
+      $('empty').hidden = false;
+    } else if (data.preview || first.id !== latest?.item.id) {
+      const blob = await api(data.preview ? 'preview' : 'image/' + first.id, null, true);
+      // The engine can finish between the state request and the live frame request.
+      if (seq !== revision || !blob) return;
+      const frame = new Image();
+      setBlob(frame, blob);
+      try {
+        await frame.decode();
+        if (seq !== revision) return;
+        clearBlob($('result'));
+        $('result').src = frame.src;
+        latest = {item: data.preview ? {Caption: '{{Img_PreviewMode}}'} : first, blob, jobId:data.preview ? active?.Id : null};
+        updateActiveJob(data);
+        $('result').hidden = false;
+        $('empty').hidden = true;
+      } finally {
+        if (frame.src !== $('result').src) clearBlob(frame);
+      }
     }
   } catch (e) { lost = true; failure(e); }
   finally {
@@ -696,8 +907,7 @@ $('editor').onsubmit = async e => {
       remember(prompts);
       $('force').checked = false;
       $('feedback').textContent = '{{ImgWeb_Added}}';
-      page('queue');
-      await poll();
+      poll();
     }
   } catch (error) { $('feedback').hidden = true; failure(error); }
   finally { $('send').disabled = $('retry').disabled = $('final').disabled = false; }

@@ -43,7 +43,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-            <c:AdaptiveRow Breakpoint="560" Margin="0,0,0,0">
+            <c:AdaptiveRow Breakpoint="448">
                 <TextBlock Text="{l:Loc Nav_Images}" Style="{StaticResource PageTitleText}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                     <TextBlock Text="{l:Loc Ui_DetailShort}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -51,7 +51,7 @@
                               ItemTemplate="{StaticResource EnumItemTemplate}" ToolTip="{l:Loc Ui_DetailHint}" />
                 </StackPanel>
             </c:AdaptiveRow>
-            <TextBlock Grid.Row="1" Text="{l:Loc Img_PageIntro}" Style="{StaticResource CaptionText}" Margin="0,-8,0,12" Visibility="{DynamicResource UiHintVisibility}" />
+            <TextBlock Grid.Row="1" Text="{l:Loc Img_PageIntro}" Style="{StaticResource CaptionText}" Margin="0,4,0,12" Visibility="{DynamicResource UiHintVisibility}" />
 
             <!-- ===== Что нужно для начала: движок и модель ===== -->
             <Border Grid.Row="2" Style="{StaticResource NoticeCard}" Visibility="{Binding IsSetupNeeded, Converter={StaticResource BoolToVisibility}}">
@@ -167,38 +167,22 @@
 
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="16,12,16,16">
+                            <!-- Keep queue controls accessible when the sidebar is hidden. -->
                             <Expander Header="{Binding QueueTitle}" Margin="0,0,0,12">
-                                <StackPanel Margin="0,8,0,0">
-                                    <TextBlock Text="{l:Loc Img_RetryHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <Button Command="{Binding RefreshLibraryCommand}" Content="{l:Loc Img_RefreshLibrary}" Margin="0,0,8,4" />
-                                        <Button Command="{Binding PauseQueueCommand}" Content="{Binding PauseLabel}" Margin="0,0,8,4" />
-                                        <Button Command="{Binding CancelCommand}" Content="{l:Loc Img_StopActive}" Margin="0,0,8,4" />
-                                    </WrapPanel>
-                                    <ProgressBar Style="{DynamicResource ProgressBarStyle}" Maximum="100" Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding ProgressIndeterminate}"
-                                                 Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" Margin="0,4,0,4" />
-                                    <ItemsControl ItemsSource="{Binding QueueRows}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel Margin="0,8,0,0">
-                                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                            Command="{Binding DataContext.JobActionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding Id}" Content="{Binding Action}" />
-                                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                            Visibility="{Binding CanMove, Converter={StaticResource BoolToVisibility}}"
-                                                            Command="{Binding DataContext.MoveNextCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding Id}" Content="{l:Loc Img_MoveNext}" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource BodyText}" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding State}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
-                                                        <TextBlock Text="{Binding Error}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource StatusErrorBrush}" Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
+                                <Expander.Style>
+                                    <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Main.IsCompact}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Main.IsSidebarCollapsed}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
+                                <views:ImageQueueView MaxHeight="280" />
                             </Expander>
                             <Expander Header="{Binding InterruptedTitle}" Margin="0,0,0,12">
                                 <StackPanel Margin="0,8,0,0">
@@ -228,7 +212,11 @@
                             <!-- Модель и состояние генератора -->
                             <TextBlock Text="{l:Loc Img_Model}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="6,0,0,0" Command="{Binding OpenModelsCommand}" ToolTip="{l:Loc Img_GetModel}" AutomationProperties.Name="{l:Loc Img_GetModel}">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding RefreshLibraryCommand}"
+                                        ToolTip="{l:Loc Img_RefreshLibrary}" AutomationProperties.Name="{l:Loc Img_RefreshLibrary}">
+                                    <Path Data="{StaticResource IconRefresh}" Style="{StaticResource IconPath}" />
+                                </Button>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding OpenModelsCommand}" ToolTip="{l:Loc Img_GetModel}" AutomationProperties.Name="{l:Loc Img_GetModel}">
                                     <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" />
                                 </Button>
                                 <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}">
@@ -254,9 +242,6 @@
                             </DockPanel>
                             <TextBlock Text="{Binding PresetHint}" Style="{StaticResource FieldHint}"
                                        Visibility="{Binding PresetHint, Converter={StaticResource NullToCollapsed}}" />
-
-                            <TextBlock Text="{l:Loc Img_Sampler}" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding Samplers}" SelectedItem="{Binding Sampler}" AutomationProperties.Name="{l:Loc Img_Sampler}" />
 
                             <!-- Режим: вкладки на одной загруженной модели -->
                             <TabControl Style="{DynamicResource TabStrip}" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Margin="0,12,0,0"
@@ -423,6 +408,9 @@
                                     </ScrollViewer>
                                 </Grid>
                             </Expander>
+                            <TextBlock Text="{l:Loc Img_Sampler}" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Samplers}" SelectedItem="{Binding Sampler}" AutomationProperties.Name="{l:Loc Img_Sampler}" />
+
                             <StackPanel Visibility="{Binding ShowNegative, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="{l:Loc Img_Negative}" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding NegativePrompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"

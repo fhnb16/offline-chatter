@@ -1717,7 +1717,11 @@ ImgWeb_Busy	Another upload is in progress. Try again shortly.	Уже идёт з
 ImgWeb_Lang	en	ru
 ImgWeb_Studio	Image studio	Изображения
 ImgWeb_Create	Create	Создать
-ImgWeb_Queue	Queue	Очередь
+ImgWeb_UpNext	Up next	На очереди
+ImgWeb_RecentJobs	History	История
+ImgWeb_Attempt	Attempt	Попытка
+ImgWeb_JobTitle	Image generation	Создание изображения
+Img_Queue	Queue	Очередь
 ImgWeb_Gallery	Gallery	Галерея
 ImgWeb_Connect	Connect	Подключиться
 ImgWeb_Auth	Enter the password set in Offline Chatter on your PC	Введите пароль из настроек Offline Chatter на компьютере
@@ -1736,6 +1740,10 @@ ImgWeb_Output	Latest result	Последний результат
 ImgWeb_Images	Use as source	Как исходник
 ImgWeb_Brush	Brush size	Размер кисти
 ImgWeb_Reapply	Use settings	Взять параметры
+ImgWeb_ImageLoading	Loading image…	Загрузка изображения…
+ImgWeb_ImageFailed	Could not open this image. Try again or check the connection to the PC.	Не удалось открыть изображение. Повторите попытку или проверьте связь с ПК.
+ImgWeb_CopyManual	To copy the picture, press and hold it or right-click and choose Copy image. You can also download the PNG.	Удерживайте картинку или нажмите на неё правой кнопкой и выберите «Копировать изображение». Также можно скачать PNG.
+ImgWeb_CopySelection	Selection copied. If the picture does not paste, hold it or right-click and choose Copy image.	Выделение скопировано. Если картинка не вставляется, удерживайте её или нажмите правой кнопкой и выберите «Копировать изображение».
 ImgWeb_Added	Added to queue	Добавлено в очередь
 ImgWeb_ApplyPreset	Model defaults	По модели
 ImgWeb_Sending	Sending job	Отправка задания

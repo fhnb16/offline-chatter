@@ -8,6 +8,21 @@ using OfflineChatter.Localization;
 
 namespace OfflineChatter.Converters;
 
+// Reserve room for the queue header and two rows before allowing the pinned pages to scroll.
+public sealed class ImageNavigationHeight : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values[0] is not true || values[1] is not false ||
+            values[2] is not double available || values[3] is not double top || values[4] is not double status)
+            return double.PositiveInfinity;
+        return Math.Max(48, available - top - status - 184);
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed class LimitArcConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

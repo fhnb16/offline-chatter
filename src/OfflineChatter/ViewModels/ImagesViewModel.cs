@@ -190,6 +190,7 @@ public sealed class GalleryItem
     }
 
     public string Path { get; }
+    internal string? JobKey { get; set; }
     public string WebId => _webId ??= ImageGalleryIndex.Key(Path);
     private string? _webId;
     public BitmapSource? Thumb { get; }
@@ -1334,6 +1335,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             });
             foreach (var item in saved)
             {
+                item.JobKey = job.Key;
                 item.Before = before;
                 Gallery.Insert(0, item);
             }

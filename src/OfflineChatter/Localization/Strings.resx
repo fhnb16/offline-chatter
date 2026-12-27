@@ -1708,7 +1708,11 @@ Install anyway?</value></data>
   <data name="ImgWeb_Lang" xml:space="preserve"><value>en</value></data>
   <data name="ImgWeb_Studio" xml:space="preserve"><value>Image studio</value></data>
   <data name="ImgWeb_Create" xml:space="preserve"><value>Create</value></data>
-  <data name="ImgWeb_Queue" xml:space="preserve"><value>Queue</value></data>
+  <data name="ImgWeb_UpNext" xml:space="preserve"><value>Up next</value></data>
+  <data name="ImgWeb_RecentJobs" xml:space="preserve"><value>History</value></data>
+  <data name="ImgWeb_Attempt" xml:space="preserve"><value>Attempt</value></data>
+  <data name="ImgWeb_JobTitle" xml:space="preserve"><value>Image generation</value></data>
+  <data name="Img_Queue" xml:space="preserve"><value>Queue</value></data>
   <data name="ImgWeb_Gallery" xml:space="preserve"><value>Gallery</value></data>
   <data name="ImgWeb_Connect" xml:space="preserve"><value>Connect</value></data>
   <data name="ImgWeb_Auth" xml:space="preserve"><value>Enter the password set in Offline Chatter on your PC</value></data>
@@ -1727,6 +1731,10 @@ Install anyway?</value></data>
   <data name="ImgWeb_Images" xml:space="preserve"><value>Use as source</value></data>
   <data name="ImgWeb_Brush" xml:space="preserve"><value>Brush size</value></data>
   <data name="ImgWeb_Reapply" xml:space="preserve"><value>Use settings</value></data>
+  <data name="ImgWeb_ImageLoading" xml:space="preserve"><value>Loading image…</value></data>
+  <data name="ImgWeb_ImageFailed" xml:space="preserve"><value>Could not open this image. Try again or check the connection to the PC.</value></data>
+  <data name="ImgWeb_CopyManual" xml:space="preserve"><value>To copy the picture, press and hold it or right-click and choose Copy image. You can also download the PNG.</value></data>
+  <data name="ImgWeb_CopySelection" xml:space="preserve"><value>Selection copied. If the picture does not paste, hold it or right-click and choose Copy image.</value></data>
   <data name="ImgWeb_Added" xml:space="preserve"><value>Added to queue</value></data>
   <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>Model defaults</value></data>
   <data name="ImgWeb_Sending" xml:space="preserve"><value>Sending job</value></data>

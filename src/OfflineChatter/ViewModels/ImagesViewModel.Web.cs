@@ -108,6 +108,19 @@ public sealed partial class ImagesViewModel
                     next = page.HasMore ? page.Items.Last().Id : null
                 });
             }
+            if (method == "POST" && target.StartsWith("/api/job-thumb/", StringComparison.Ordinal))
+            {
+                var match = Regex.Match(target, @"\A/api/job-thumb/([a-f0-9]{32})/([0-9]|1[01])\z");
+                if (!match.Success) return Problem("ImgWeb_Gone", 404);
+                var index = int.Parse(match.Groups[2].Value);
+                var owner = Encoding.ASCII.GetString(body);
+                var inputs = await ui.InvokeAsync(() => _queue.Jobs
+                    .FirstOrDefault(j => j.Id == match.Groups[1].Value && j.Input.Owner != null && j.Input.Owner == owner)?.Input.Inputs);
+                if (inputs == null) return Problem("Img_ForeignJob", 403);
+                ct.ThrowIfCancellationRequested();
+                var thumb = InputThumbnail(inputs, index);
+                return thumb == null ? Problem("ImgWeb_Gone", 404) : Bytes(thumb, "image/png");
+            }
             if (method == "GET" && target == "/api/preview")
             {
                 var image = await ui.InvokeAsync(() => LivePreview);
@@ -178,13 +191,37 @@ public sealed partial class ImagesViewModel
             && ((day.Attributes | file.Attributes) & FileAttributes.ReparsePoint) == 0;
     }
 
+    // Decode and re-encode on the request thread. Never send the original file or its metadata.
+    private static byte[]? InputThumbnail(InputSnapshot inputs, int index)
+    {
+        GenImage? image = null;
+        if (inputs.Init != null && index == 0) image = inputs.Init;
+        else
+        {
+            if (inputs.Init != null) index--;
+            if (index < inputs.Refs.Count) image = inputs.Refs[index];
+            else if (index == inputs.Refs.Count && inputs.Mask is { } mask && PngMeta.ReadSize(mask) is { } size)
+                image = new GenImage(mask, size.width, size.height, false);
+        }
+        if (image == null) return null;
+        var thumbnail = QueueThumbnail(image, 160);
+        return thumbnail == null ? null : ImagePrep.EncodePng(thumbnail);
+    }
+
     private object WebState(string owner) => new
     {
         paused = _queue.Paused,
         jobs = _queue.Jobs.Select(j => new
         {
-            mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
-            active = j == _queue.Active, j.Input.Parameters.Prompt, j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),
+            mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt,
+            kind = j.State.ToString(), state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
+            j.Input.Parameters.Width, j.Input.Parameters.Height,
+            attachments = j.Input.Owner != null && j.Input.Owner == owner
+                ? j.Input.Inputs.Refs.Count + (j.Input.Inputs.Init == null ? 0 : 1) + (j.Input.Inputs.Mask == null ? 0 : 1) : 0,
+            output = j.State == ImageJobState.Completed
+                ? Gallery.Take(GalleryLimit).Where(g => g.JobKey == j.Input.Key && IsOutput(g)).Select(g => new { id = g.WebId, g.Caption }).FirstOrDefault()
+                : null,
+            active = j == _queue.Active, Prompt = JobTitle(j.Input), j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),
             error = j.Error == null ? null : Regex.Replace(j.Error.Split('\n')[0], @"(?i)([a-z]:\\|\\\\).*", "…")
         }).ToArray(),
         gallery = Gallery.Where(IsOutput).Take(GalleryLimit).Select(g => new { id = g.WebId, g.Caption }).ToArray(),
