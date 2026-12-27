@@ -21,6 +21,7 @@
 <form class="login panel" id="login" hidden>
   <h1>{{ImgWeb_Studio}}</h1>
   <p>{{ImgWeb_Auth}}</p>
+  <p class="notice--error" id="httpLogin" hidden>{{ImgWeb_HttpWarning}}</p>
   <label>{{ImgWeb_Password}}<input id="password" type="password" autocomplete="current-password" required></label>
   <button class="action">{{ImgWeb_Connect}}</button>
 </form>
@@ -37,6 +38,10 @@
       <label>{{Img_Model}}<select id="model" required></select></label>
       <label>{{Img_Mode}}<select id="mode"></select></label>
       <label>{{Img_Prompt}}<textarea id="Prompt" required maxlength="16384" rows="4" placeholder="{{Img_PromptHint}}"></textarea></label>
+      <details class="history" id="history">
+        <summary>{{Img_PromptHistory}} <span class="stat" id="historyCount"></span></summary>
+        <div class="history__list" id="historyList"></div>
+      </details>
       <label id="refsRow" hidden>{{Img_Refs}}<input type="file" id="refs" accept="image/*" multiple></label>
       <small id="tags" hidden>{{Img_TagsHint}}</small>
       <div id="strip" class="strip" hidden></div>
@@ -100,7 +105,7 @@
         <button class="action" id="send">{{Img_AddQueue}}</button>
         <button id="retry">{{Img_AddRetry}}</button>
       </div>
-      <small>{{Img_RetryHint}}</small>
+      <small>{{ImgWeb_RetryHint}}</small>
     </form>
     <aside class="stage panel">
       <h2 id="stageTitle">{{ImgWeb_Output}}</h2>
@@ -135,8 +140,15 @@
       <label>{{ImgWeb_Interval}}<input id="interval" type="number" min="1" max="100" required></label>
       <small>{{ImgWeb_LocalPreferences}}</small>
     </div>
+    <div class="preferences__group panel">
+      <h2>{{Img_PromptHistory}}</h2>
+      <label class="check"><input id="saveHistory" type="checkbox" checked>{{ImgWeb_SaveHistory}}</label>
+      <small id="historyWarning" hidden>{{ImgWeb_HistoryStorage}}</small>
+      <button id="clearHistory">{{ImgWeb_ClearHistory}}</button>
+    </div>
     <div class="preferences__group panel" id="session">
       <h2>{{ImgWeb_App}}</h2>
+      <p class="notice--error" id="httpHint" hidden>{{ImgWeb_HttpBrowser}}</p>
       <button id="install">{{ImgWeb_Install}}</button>
       <p id="installHint" hidden>{{ImgWeb_InstallHint}}</p>
       <button id="logout" hidden>{{ImgWeb_Exit}}</button>

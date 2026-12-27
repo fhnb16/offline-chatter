@@ -41,7 +41,8 @@ public sealed class ImageQueue<T>
         var job = _jobs.FirstOrDefault(j => j.Id == id && j != Active && !j.Finished);
         if (job == null) return false;
         _jobs.Remove(job);
-        _jobs.Insert(Active == null ? 0 : _jobs.IndexOf(Active) + 1, job);
+        var index = _jobs.FindIndex(j => !j.Finished && j != Active);
+        _jobs.Insert(index < 0 ? _jobs.Count : index, job);
         return true;
     }
 
@@ -89,7 +90,7 @@ public sealed class ImageQueue<T>
             job.RetryAt = utcNow.AddSeconds(job.Attempt == 1 ? 3 : 10);
         }
         else job.State = ImageJobState.Failed;
-        Trim();
+        if (job.Finished) RecordCompletion(job);
     }
 
     public bool CancelPending(string id)
@@ -99,12 +100,15 @@ public sealed class ImageQueue<T>
         job.State = ImageJobState.Cancelled;
         job.RetryAt = null;
         job.Error = null;
-        Trim();
+        RecordCompletion(job);
         return true;
     }
 
-    private void Trim()
+    private void RecordCompletion(ImageJob<T> job)
     {
+        _jobs.Remove(job);
+        var next = _jobs.FindIndex(j => !j.Finished);
+        _jobs.Insert(next < 0 ? _jobs.Count : next, job);
         while (_jobs.Count(j => j.Finished) > 16)
             _jobs.Remove(_jobs.First(j => j.Finished));
     }

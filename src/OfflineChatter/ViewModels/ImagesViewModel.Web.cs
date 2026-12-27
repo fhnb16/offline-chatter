@@ -181,7 +181,7 @@ public sealed partial class ImagesViewModel
     private object WebState(string owner) => new
     {
         paused = _queue.Paused,
-        jobs = _queue.Jobs.OrderByDescending(j => j == _queue.Active).Select(j => new
+        jobs = _queue.Jobs.Select(j => new
         {
             mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
             active = j == _queue.Active, j.Input.Parameters.Prompt, j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),

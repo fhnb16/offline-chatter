@@ -69,12 +69,21 @@ public sealed class AuthProxy : IDisposable
         Func<string, string, byte[], CancellationToken, Task<HttpResponseMessage>> api, bool openWeb = false)
         : this(address, port, 0, key)
     {
-        if (certificate == null && !IPAddress.IsLoopback(IPAddress.Parse(_listen)))
-            throw new ArgumentException("HTTPS required for LAN");
+        if (certificate == null && !AllowsWebHttp(IPAddress.Parse(_listen)))
+            throw new ArgumentException("HTTP requires a local address", nameof(address));
         _certificate = certificate;
         _asset = asset;
         _openWeb = openWeb;
         _relay = (request, body, ct) => api(request.Method, request.Target, body, ct);
+    }
+
+    public static bool AllowsWebHttp(IPAddress ip)
+    {
+        if (IPAddress.IsLoopback(ip)) return true;
+        if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = ip.GetAddressBytes();
+        return b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 ||
+               b[0] == 192 && b[1] == 168 || b[0] == 169 && b[1] == 254;
     }
 
     public int Port => _port;
@@ -138,6 +147,8 @@ public sealed class AuthProxy : IDisposable
         {
             try
             {
+                if (_asset != null && _certificate == null &&
+                    (client.Client.RemoteEndPoint is not IPEndPoint remote || !AllowsWebHttp(remote.Address))) return;
                 client.NoDelay = true;
                 using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
                 if (_asset != null) lifetime.CancelAfter(TimeSpan.FromSeconds(60));

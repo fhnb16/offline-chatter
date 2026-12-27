@@ -1359,7 +1359,7 @@ public sealed partial class ImagesViewModel : PageViewModel
                 refs = request.RefImages.Count, promptImages = request.PromptImages.Count, mask = request.MaskImage != null, tiling = request.VaeTiling,
                 condMs = (long?)result.ConditioningTime?.TotalMilliseconds, spi = result.SecondsPerStep,
             });
-            return new(null);
+            return new(null, SecondsPerStep: result.SecondsPerStep);
         }
         catch (OperationCanceledException)
         {

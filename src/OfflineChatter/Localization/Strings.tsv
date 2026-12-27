@@ -1690,7 +1690,14 @@ ImgWeb_Installed	Caddy is installed	Caddy установлен
 ImgWeb_Domain	Public domain	Публичный домен
 ImgWeb_DomainHint	Enter a DNS name such as images.example.com. Forward external TCP 443 to this PC and the port above. Caddy uses the internet directly to obtain and renew the certificate while running. Requires online mode and Windows 10 x64 or later.	Укажите DNS-имя, например images.example.com. Направьте внешний TCP 443 на этот ПК и порт выше. Пока Caddy запущен, он обращается в интернет напрямую для выпуска и продления сертификата. Нужны сетевой режим и Windows 10 x64 или новее.
 ImgWeb_Cert	SSL certificate thumbprint	Отпечаток сертификата SSL
-ImgWeb_CertHint	For LAN, use a trusted certificate for the selected IP with a private key in CurrentUser\My. Leave blank for HTTP on this PC only.	Для локальной сети нужен доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My. Оставьте поле пустым для HTTP только на этом ПК.
+ImgWeb_CertHint	Leave blank for HTTP on this PC or your local network. For HTTPS, use a trusted certificate for the selected IP with a private key in CurrentUser\My.	Для HTTP на этом ПК или в локальной сети оставьте поле пустым. Для HTTPS укажите доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My.
+ImgWeb_HttpWarning	HTTP sends passwords, prompts and images without encryption. Use only a trusted local network. Do not forward this port to the internet.	HTTP передаёт пароль, промпты и изображения без шифрования. Используйте только в доверенной локальной сети. Не открывайте этот порт в интернет.
+ImgWeb_LocalOnly	For HTTP, select a private local IP address. Use HTTPS for public access.	Для HTTP выберите частный IP локальной сети. Для внешнего доступа используйте HTTPS.
+ImgWeb_HttpBrowser	HTTP connection. Use a trusted network. To install the app, connect over HTTPS.	Подключение по HTTP. Используйте доверенную сеть. Для установки приложения откройте его по HTTPS.
+ImgWeb_SaveHistory	Save the last 40 prompts in this browser	Хранить последние 40 промптов в этом браузере
+ImgWeb_ClearHistory	Clear prompt history	Очистить историю промптов
+ImgWeb_HistoryStorage	Browser storage unavailable. History is kept only until this tab closes.	Хранилище браузера недоступно. История сохранится только до закрытия вкладки.
+ImgWeb_RetryHint	Temporary errors get up to three attempts with delays of 3 and 10 seconds	При временном сбое до трёх попыток с паузами 3 и 10 секунд
 ImgWeb_Open	Open access without password	Открытый доступ без пароля
 ImgWeb_OpenHint	Anyone with access can read prompts, download images and run jobs. Each browser may cancel its own jobs.	Любой посетитель сможет читать промпты, скачивать изображения и запускать задания. Браузер может отменять только свои задания.
 ImgWeb_Password	Web password	Пароль веб-интерфейса
@@ -1762,7 +1769,7 @@ Img_CompareMemory	Compare memory use	Сравнить расход памяти
 Img_TrialHint	Queue up to five renders with one seed at 1536 and 1760 px. Compare CPU and GPU encoding, reference sizes and prefix caching.	Добавляет в очередь до пяти рендеров с одним зерном на 1536 и 1760 пикселей. Сравнивает кодировщик на CPU и GPU, размеры референса и кэш префикса.
 Img_TrialStopped	Comparison stopped because free RAM fell below 1536 MiB	Сравнение остановлено, осталось меньше 1536 МиБ свободной ОЗУ
 Img_NoPrefix	No prefix cache	Без кэша префикса
-Img_TrialResult	{0} · {1} s · server peak {2} MB · total GPU peak {3} MB · min. free RAM {4} MB · commit headroom {5} / {6} MB	{0} · {1} с · пик сервера {2} МБ · пик всей карты {3} МБ · мин. свободно ОЗУ {4} МБ · резерв выделения {5} из {6} МБ
+Img_TrialResult	{0} · {1} s · {7} s/step · retries without prefix cache {8} · server peak {2} MiB · total GPU peak {3} MiB · min. free RAM {4} MiB · commit headroom {5} / {6} MiB	{0} · {1} с · {7} с/шаг · повторов без кэша префикса {8} · пик сервера {2} МиБ · пик всей карты {3} МиБ · мин. свободно ОЗУ {4} МиБ · резерв выделения {5} из {6} МиБ
 ImgWeb_Bind	Failed to start on port {0}. {1}	Не удалось запустить сервер на порту {0}. {1}
 ImgWeb_Expiry	Certificate valid until {0}.	Сертификат действует до {0}.
 ImgWeb_Renewed	Certificate replacement detected on {0}.	Обновление сертификата обнаружено {0}.

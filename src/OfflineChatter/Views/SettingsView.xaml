@@ -777,6 +777,8 @@
                                             <TextBox Text="{Binding WebCertificate, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource MonoFontFamily}" />
                                         </c:AdaptiveRow>
                                         <TextBlock Text="{l:Loc ImgWeb_CertHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" />
+                                        <TextBlock Text="{l:Loc ImgWeb_HttpWarning}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource StatusWarnBrush}" Visibility="{Binding ShowWebHttpWarning, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                     <CheckBox Content="{l:Loc ImgWeb_Open}" IsChecked="{Binding WebOpen}" Margin="0,12,0,4" />
                                     <TextBlock Text="{l:Loc ImgWeb_OpenHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}"

@@ -19,7 +19,7 @@ public sealed partial class ImagesViewModel
         public string Key { get; init; } = Guid.NewGuid().ToString("N");
     }
     private sealed record AttemptResult(string? Error, bool Retryable = false, bool Cancelled = false,
-        ImageFailureReport? Failure = null);
+        ImageFailureReport? Failure = null, double? SecondsPerStep = null);
     public sealed record QueueRow(string Id, string Title, string State, string? Error, string Action, bool CanMove);
 
     private readonly Random _seeds = new();
@@ -49,7 +49,7 @@ public sealed partial class ImagesViewModel
 
     public string QueueTitle => L.F("Img_QueueTitle", _queue.Jobs.Count(j => !j.Finished));
     public string GenerateLabel => L.Get(_queue.Jobs.Any(j => !j.Finished) ? "Img_AddQueue" : "Img_Generate");
-    public IEnumerable<QueueRow> QueueRows => _queue.Jobs.Where(j => !j.Finished).OrderByDescending(j => j == _queue.Active)
+    public IEnumerable<QueueRow> QueueRows => _queue.Jobs.Where(j => !j.Finished)
         .Concat(_queue.Jobs.Reverse().Where(j => j.Finished))
         .Select(j => new QueueRow(j.Id, j.Input.Parameters.Prompt,
             $"{Origin(j.Input)} · {L.Get("Enum_ImageJobState_" + j.State)} · {j.Attempt}/{j.MaxAttempts} · {j.Input.Model.DisplayName}",

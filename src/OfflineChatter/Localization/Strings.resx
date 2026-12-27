@@ -1681,7 +1681,14 @@ Install anyway?</value></data>
   <data name="ImgWeb_Domain" xml:space="preserve"><value>Public domain</value></data>
   <data name="ImgWeb_DomainHint" xml:space="preserve"><value>Enter a DNS name such as images.example.com. Forward external TCP 443 to this PC and the port above. Caddy uses the internet directly to obtain and renew the certificate while running. Requires online mode and Windows 10 x64 or later.</value></data>
   <data name="ImgWeb_Cert" xml:space="preserve"><value>SSL certificate thumbprint</value></data>
-  <data name="ImgWeb_CertHint" xml:space="preserve"><value>For LAN, use a trusted certificate for the selected IP with a private key in CurrentUser\My. Leave blank for HTTP on this PC only.</value></data>
+  <data name="ImgWeb_CertHint" xml:space="preserve"><value>Leave blank for HTTP on this PC or your local network. For HTTPS, use a trusted certificate for the selected IP with a private key in CurrentUser\My.</value></data>
+  <data name="ImgWeb_HttpWarning" xml:space="preserve"><value>HTTP sends passwords, prompts and images without encryption. Use only a trusted local network. Do not forward this port to the internet.</value></data>
+  <data name="ImgWeb_LocalOnly" xml:space="preserve"><value>For HTTP, select a private local IP address. Use HTTPS for public access.</value></data>
+  <data name="ImgWeb_HttpBrowser" xml:space="preserve"><value>HTTP connection. Use a trusted network. To install the app, connect over HTTPS.</value></data>
+  <data name="ImgWeb_SaveHistory" xml:space="preserve"><value>Save the last 40 prompts in this browser</value></data>
+  <data name="ImgWeb_ClearHistory" xml:space="preserve"><value>Clear prompt history</value></data>
+  <data name="ImgWeb_HistoryStorage" xml:space="preserve"><value>Browser storage unavailable. History is kept only until this tab closes.</value></data>
+  <data name="ImgWeb_RetryHint" xml:space="preserve"><value>Temporary errors get up to three attempts with delays of 3 and 10 seconds</value></data>
   <data name="ImgWeb_Open" xml:space="preserve"><value>Open access without password</value></data>
   <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Anyone with access can read prompts, download images and run jobs. Each browser may cancel its own jobs.</value></data>
   <data name="ImgWeb_Password" xml:space="preserve"><value>Web password</value></data>
@@ -1753,7 +1760,7 @@ Install anyway?</value></data>
   <data name="Img_TrialHint" xml:space="preserve"><value>Queue up to five renders with one seed at 1536 and 1760 px. Compare CPU and GPU encoding, reference sizes and prefix caching.</value></data>
   <data name="Img_TrialStopped" xml:space="preserve"><value>Comparison stopped because free RAM fell below 1536 MiB</value></data>
   <data name="Img_NoPrefix" xml:space="preserve"><value>No prefix cache</value></data>
-  <data name="Img_TrialResult" xml:space="preserve"><value>{0} · {1} s · server peak {2} MB · total GPU peak {3} MB · min. free RAM {4} MB · commit headroom {5} / {6} MB</value></data>
+  <data name="Img_TrialResult" xml:space="preserve"><value>{0} · {1} s · {7} s/step · retries without prefix cache {8} · server peak {2} MiB · total GPU peak {3} MiB · min. free RAM {4} MiB · commit headroom {5} / {6} MiB</value></data>
   <data name="ImgWeb_Bind" xml:space="preserve"><value>Failed to start on port {0}. {1}</value></data>
   <data name="ImgWeb_Expiry" xml:space="preserve"><value>Certificate valid until {0}.</value></data>
   <data name="ImgWeb_Renewed" xml:space="preserve"><value>Certificate replacement detected on {0}.</value></data>

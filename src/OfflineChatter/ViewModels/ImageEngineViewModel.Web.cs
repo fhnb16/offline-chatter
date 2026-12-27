@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OfflineChatter.Core.Engine;
 using OfflineChatter.Core.Images;
+using OfflineChatter.Core.Net;
 using OfflineChatter.Core.Storage;
 using OfflineChatter.Localization;
 using OfflineChatter.Theming;
@@ -17,8 +18,9 @@ public sealed partial class ImageEngineViewModel
 {
     [ObservableProperty] private string _webPort = "";
     [ObservableProperty] private string _webDomain = "";
-    [ObservableProperty] private string _webCertificate = "";
-    [ObservableProperty] private ListenOption _webAddress = null!;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowWebHttpWarning))] private string _webCertificate = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowWebHttpWarning))] private ListenOption _webAddress = null!;
+    public bool ShowWebHttpWarning => WebAddress?.Address != EngineSettings.Loopback && string.IsNullOrWhiteSpace(WebCertificate);
     [ObservableProperty] private bool _webOpen;
     [ObservableProperty] private bool _webCaddy;
     [ObservableProperty] private string? _webMessage;
@@ -101,8 +103,8 @@ public sealed partial class ImageEngineViewModel
         { WebMessage = L.Get("ImgWeb_NewPassword"); return; }
         if (WebCaddy && (!SupportsCaddy || !CaddyPlugin.ValidDomain(domain) || _s.Settings.Current.Network.OfflineMode))
         { WebMessage = L.Get("ImgWeb_DomainHint"); return; }
-        if (address != EngineSettings.Loopback && thumb.Length == 0)
-        { WebMessage = L.Get("ImgWeb_CertHint"); return; }
+        if (thumb.Length == 0 && (!System.Net.IPAddress.TryParse(address, out var ip) || !AuthProxy.AllowsWebHttp(ip)))
+        { WebMessage = L.Get("ImgWeb_LocalOnly"); return; }
 
         WebEditable = false;
         WebMessage = L.Get("ImgWeb_Starting");
@@ -129,7 +131,7 @@ public sealed partial class ImageEngineViewModel
             }, ct);
             ct.ThrowIfCancellationRequested();
             _s.ImageWeb = host;
-            if (images.Gallery.Count == 0) images.EnsureWebGallery();
+            images.EnsureWebGallery();
             var checks = 0;
             while (host!.Running)
             {

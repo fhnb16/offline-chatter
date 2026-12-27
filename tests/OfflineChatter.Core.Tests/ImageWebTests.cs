@@ -149,6 +149,27 @@ public sealed class ImageWebTests
     }
 
     [Theory]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("::1", true)]
+    [InlineData("192.168.10.8", true)]
+    [InlineData("10.7.0.4", true)]
+    [InlineData("169.254.1.1", true)]
+    [InlineData("172.16.0.1", true)]
+    [InlineData("172.31.9.9", true)]
+    [InlineData("172.32.0.1", false)]
+    [InlineData("172.15.0.1", false)]
+    [InlineData("192.169.0.1", false)]
+    [InlineData("0.0.0.0", false)]
+    [InlineData("203.0.113.12", false)]
+    public void HttpWebListenerOnlyAcceptsLocalAddresses(string address, bool local)
+    {
+        Assert.Equal(local, AuthProxy.AllowsWebHttp(IPAddress.Parse(address)));
+        if (!local) return;
+        using var web = new ImageWebHost(address, 8082, "", "test", false, _ => null,
+            (_, _, _, _) => throw new InvalidOperationException());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task WebAccessIsSeparateFromBearerProxy(bool open)

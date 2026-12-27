@@ -51,6 +51,28 @@ public class ImageWorkflowTests
     }
 
     [Fact]
+    public void PromotedAndCancelledJobsRemainInRecentHistory()
+    {
+        var q = new ImageQueue<int>();
+        var now = DateTime.UtcNow;
+        for (int i = 0; i < 16; i++)
+        {
+            q.Add(i, false, 1);
+            q.StartNext(now);
+            q.Finish(now);
+        }
+        var active = q.Add(16, false, 1)!;
+        var moved = q.Add(17, false, 1)!;
+        var cancelled = q.Add(18, false, 1)!;
+        Assert.True(q.MoveNext(moved.Id));
+        Assert.Same(moved, q.StartNext(now));
+        Assert.True(q.CancelPending(cancelled.Id));
+        q.Finish(now);
+        Assert.Equal(new[] { cancelled, moved }, q.Jobs.Where(j => j.Finished).Skip(14));
+        Assert.Same(active, q.StartNext(now));
+    }
+
+    [Fact]
     public void GalleryUsesIndependentCursorsAndSkipsForeignWebFiles()
     {
         using var root = new TempDir();

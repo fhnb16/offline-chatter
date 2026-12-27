@@ -1,10 +1,21 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const tabs = document.querySelectorAll('.tabs__item');
-let owner = localStorage.getItem('imageOwner');
+const memory = new Map();
+function readLocal(key) {
+  if (memory.has(key)) return memory.get(key);
+  try { return localStorage.getItem(key); }
+  catch { $('historyWarning').hidden = false; return null; }
+}
+function saveLocal(key, value) {
+  memory.set(key, value);
+  try { localStorage.setItem(key, value); memory.delete(key); }
+  catch { $('historyWarning').hidden = false; }
+}
+let owner = readLocal('imageOwner');
 if (!owner || !/^[a-f0-9]{32}$/.test(owner)) {
   owner = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
-  localStorage.setItem('imageOwner', owner);
+  saveLocal('imageOwner', owner);
 }
 const android = /Android/.test(navigator.userAgent);
 let auth = '', options, state, timer, epoch = 0, installEvent, current, latest, source;
@@ -23,25 +34,27 @@ function applyAppearance() {
 }
 for (const id of ['style','theme','rows','glass']) {
   const el = $(id);
-  const stored = localStorage.getItem(id);
+  const stored = readLocal(id);
   if (id === 'glass') el.checked = stored !== 'false';
   else if (Array.from(el.options).some(o => o.value === stored)) el.value = stored;
   else if (id === 'style') el.value = android ? 'android' : 'apple';
   el.onchange = () => {
-    localStorage.setItem(id, id === 'glass' ? String(el.checked) : el.value);
+    saveLocal(id, id === 'glass' ? String(el.checked) : el.value);
     applyAppearance();
   };
 }
 if (darkMode.addEventListener) darkMode.addEventListener('change', applyAppearance);
 else darkMode.addListener(applyAppearance);
 applyAppearance();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => show('{{ImgWeb_Offline}}'));
+const localHttp = location.protocol === 'http:' && !window.isSecureContext;
+$('httpHint').hidden = $('httpLogin').hidden = !localHttp;
+if (!localHttp && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => show('{{ImgWeb_Offline}}'));
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 $('install').onclick = () => {
   if (installEvent) { installEvent.prompt(); installEvent = null; }
   else $('installHint').hidden = !$('installHint').hidden;
 };
-if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('install').hidden = true;
+if (localHttp || matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('install').hidden = true;
 
 function show(message) {
   $('error').textContent = message || '';
@@ -70,7 +83,8 @@ function disconnect() {
   $('login').hidden = false;
   if ($('viewer').open) $('viewer').close();
   $('editor').reset();
-  for (const id of ['jobs','grid','strip','recent']) $(id).replaceChildren();
+  $('history').open = false;
+  for (const id of ['jobs','grid','strip','recent','historyList']) $(id).replaceChildren();
   for (const id of ['result','full','photo','download']) $(id).removeAttribute(id === 'download' ? 'href' : 'src');
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
@@ -296,14 +310,14 @@ async function connect() {
     choices('Scheduler', data.Schedulers);
     choices('CacheMode', data.caches, '{{Img_CacheOff}}');
     choices('lora', data.loras, '{{Img_LoraNone}}');
-    $('previewMode').value = localStorage.getItem('previewMode') || data.PreviewMode;
+    $('previewMode').value = readLocal('previewMode') || data.PreviewMode;
     if (!$('previewMode').value) $('previewMode').value = data.PreviewMode;
-    $('interval').value = localStorage.getItem('interval') || data.PreviewInterval;
+    $('interval').value = readLocal('interval') || data.PreviewInterval;
     if (!$('interval').validity.valid) $('interval').value = data.PreviewInterval;
     for (const id of ['previewMode','interval']) $(id).onchange = () => {
       if (!$(id).validity.valid) $(id).value = data.PreviewInterval;
       $('interval').disabled = $('previewMode').value === 'none';
-      localStorage.setItem(id, $(id).value);
+      saveLocal(id, $(id).value);
     };
     $('interval').disabled = $('previewMode').value === 'none';
     $('tile').value = data.VaeTileSize;
@@ -313,7 +327,8 @@ async function connect() {
     $('login').hidden = true;
     $('workspace').hidden = false;
     $('logout').hidden = !auth;
-    $('session').hidden = !auth && $('install').hidden;
+    $('session').hidden = !auth && $('install').hidden && !localHttp;
+    renderHistory();
     $('send').disabled = $('retry').disabled = !model() || !data.engine;
     if (!model() || !data.engine) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
     page('create');
@@ -337,6 +352,51 @@ function node(tag, name, text) {
   el.textContent = text || '';
   return el;
 }
+$('saveHistory').checked = readLocal('saveHistory') !== 'false';
+$('saveHistory').onchange = () => saveLocal('saveHistory', String($('saveHistory').checked));
+function entries() {
+  try {
+    const data = JSON.parse(readLocal('promptHistory') || '[]');
+    return data.filter(p => typeof p?.Prompt === 'string' && typeof p.NegativePrompt === 'string').slice(0,40);
+  } catch { return []; }
+}
+function saveEntries(list) {
+  saveLocal('promptHistory', JSON.stringify(list));
+  renderHistory();
+}
+function remember({Prompt, NegativePrompt}) {
+  if (!$('saveHistory').checked || !Prompt) return;
+  const rest = entries().filter(p => p.Prompt !== Prompt || p.NegativePrompt !== NegativePrompt);
+  saveEntries([{Prompt, NegativePrompt}, ...rest.slice(0,39)]);
+}
+function renderHistory() {
+  const list = entries();
+  $('historyCount').textContent = list.length || '';
+  $('clearHistory').disabled = !list.length;
+  const rows = list.map(p => {
+    const row = node('div','history__row');
+    const use = node('button','history__use');
+    use.type = 'button';
+    use.append(node('span','',p.Prompt));
+    if (p.NegativePrompt) use.append(node('small','',p.NegativePrompt));
+    use.onclick = () => {
+      $('Prompt').value = p.Prompt;
+      $('NegativePrompt').value = p.NegativePrompt;
+      $('history').open = false;
+      $('Prompt').scrollIntoView({block:'center'});
+    };
+    const remove = node('button','history__remove','{{Common_Remove}}');
+    remove.type = 'button';
+    remove.onclick = () => saveEntries(entries().filter(x => x.Prompt !== p.Prompt || x.NegativePrompt !== p.NegativePrompt));
+    row.append(use, remove);
+    return row;
+  });
+  $('historyList').replaceChildren(...(rows.length ? rows : [node('p','','{{Img_PromptHistoryEmpty}}')]));
+}
+$('clearHistory').onclick = () => saveEntries([]);
+window.addEventListener('storage', e => {
+  if (e.key === 'promptHistory' && !$('workspace').hidden) renderHistory();
+});
 function renderJobs(jobs) {
   const key = JSON.stringify(jobs);
   if (key === jobKey) return;
@@ -630,8 +690,10 @@ $('editor').onsubmit = async e => {
   $('feedback').hidden = false;
   $('feedback').textContent = '{{ImgWeb_Sending}}';
   try {
+    const prompts = {Prompt:$('Prompt').value.trim(), NegativePrompt:$('NegativePrompt').value.trim()};
     const result = await api('jobs', request(e.submitter === $('retry')));
     if (result) {
+      remember(prompts);
       $('force').checked = false;
       $('feedback').textContent = '{{ImgWeb_Added}}';
       page('queue');

@@ -1681,7 +1681,14 @@
   <data name="ImgWeb_Domain" xml:space="preserve"><value>Публичный домен</value></data>
   <data name="ImgWeb_DomainHint" xml:space="preserve"><value>Укажите DNS-имя, например images.example.com. Направьте внешний TCP 443 на этот ПК и порт выше. Пока Caddy запущен, он обращается в интернет напрямую для выпуска и продления сертификата. Нужны сетевой режим и Windows 10 x64 или новее.</value></data>
   <data name="ImgWeb_Cert" xml:space="preserve"><value>Отпечаток сертификата SSL</value></data>
-  <data name="ImgWeb_CertHint" xml:space="preserve"><value>Для локальной сети нужен доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My. Оставьте поле пустым для HTTP только на этом ПК.</value></data>
+  <data name="ImgWeb_CertHint" xml:space="preserve"><value>Для HTTP на этом ПК или в локальной сети оставьте поле пустым. Для HTTPS укажите доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My.</value></data>
+  <data name="ImgWeb_HttpWarning" xml:space="preserve"><value>HTTP передаёт пароль, промпты и изображения без шифрования. Используйте только в доверенной локальной сети. Не открывайте этот порт в интернет.</value></data>
+  <data name="ImgWeb_LocalOnly" xml:space="preserve"><value>Для HTTP выберите частный IP локальной сети. Для внешнего доступа используйте HTTPS.</value></data>
+  <data name="ImgWeb_HttpBrowser" xml:space="preserve"><value>Подключение по HTTP. Используйте доверенную сеть. Для установки приложения откройте его по HTTPS.</value></data>
+  <data name="ImgWeb_SaveHistory" xml:space="preserve"><value>Хранить последние 40 промптов в этом браузере</value></data>
+  <data name="ImgWeb_ClearHistory" xml:space="preserve"><value>Очистить историю промптов</value></data>
+  <data name="ImgWeb_HistoryStorage" xml:space="preserve"><value>Хранилище браузера недоступно. История сохранится только до закрытия вкладки.</value></data>
+  <data name="ImgWeb_RetryHint" xml:space="preserve"><value>При временном сбое до трёх попыток с паузами 3 и 10 секунд</value></data>
   <data name="ImgWeb_Open" xml:space="preserve"><value>Открытый доступ без пароля</value></data>
   <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Любой посетитель сможет читать промпты, скачивать изображения и запускать задания. Браузер может отменять только свои задания.</value></data>
   <data name="ImgWeb_Password" xml:space="preserve"><value>Пароль веб-интерфейса</value></data>
@@ -1753,7 +1760,7 @@
   <data name="Img_TrialHint" xml:space="preserve"><value>Добавляет в очередь до пяти рендеров с одним зерном на 1536 и 1760 пикселей. Сравнивает кодировщик на CPU и GPU, размеры референса и кэш префикса.</value></data>
   <data name="Img_TrialStopped" xml:space="preserve"><value>Сравнение остановлено, осталось меньше 1536 МиБ свободной ОЗУ</value></data>
   <data name="Img_NoPrefix" xml:space="preserve"><value>Без кэша префикса</value></data>
-  <data name="Img_TrialResult" xml:space="preserve"><value>{0} · {1} с · пик сервера {2} МБ · пик всей карты {3} МБ · мин. свободно ОЗУ {4} МБ · резерв выделения {5} из {6} МБ</value></data>
+  <data name="Img_TrialResult" xml:space="preserve"><value>{0} · {1} с · {7} с/шаг · повторов без кэша префикса {8} · пик сервера {2} МиБ · пик всей карты {3} МиБ · мин. свободно ОЗУ {4} МиБ · резерв выделения {5} из {6} МиБ</value></data>
   <data name="ImgWeb_Bind" xml:space="preserve"><value>Не удалось запустить сервер на порту {0}. {1}</value></data>
   <data name="ImgWeb_Expiry" xml:space="preserve"><value>Сертификат действует до {0}.</value></data>
   <data name="ImgWeb_Renewed" xml:space="preserve"><value>Обновление сертификата обнаружено {0}.</value></data>

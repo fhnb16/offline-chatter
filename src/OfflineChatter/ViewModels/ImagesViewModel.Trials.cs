@@ -52,6 +52,12 @@ public sealed partial class ImagesViewModel
         using var sampleToken = new CancellationTokenSource();
         var sample = new ImageMemorySample();
         var stopped = false;
+        int prefixRetries = 0;
+        void Observe(object? sender, string line)
+        {
+            if (line.Contains("insufficient memory for prefix caching")) Interlocked.Increment(ref prefixRetries);
+        }
+        _s.ImageServer.OutputLine += Observe;
         var monitor = Task.Run(() => sample.MeasureAsync(_s.ImageServer, sampleToken.Token, () =>
         {
             stopped = true;
@@ -65,6 +71,7 @@ public sealed partial class ImagesViewModel
         }
         finally
         {
+            _s.ImageServer.OutputLine -= Observe;
             sampleToken.Cancel();
             await monitor;
             if (stopped)
@@ -75,10 +82,11 @@ public sealed partial class ImagesViewModel
             }
             var ok = outcome is { Error: null, Cancelled: false };
             var text = L.F("Img_TrialResult", TrialName(job.Benchmark!), (sample.DurationMs / 1000d).ToString("0.0", CultureInfo.CurrentCulture),
-                sample.PeakPrivateMb, sample.PeakGpuUsedMb, sample.MinFreeRamMb, sample.MinFreeCommitMb, sample.CommitLimitMb);
+                sample.PeakPrivateMb, sample.PeakGpuUsedMb, sample.MinFreeRamMb, sample.MinFreeCommitMb, sample.CommitLimitMb,
+                outcome?.SecondsPerStep?.ToString("0.00", CultureInfo.CurrentCulture) ?? "—", prefixRetries);
             TrialResults.Insert(0, text + " · " + L.Get(ok ? "Enum_ImageJobState_Completed" : outcome?.Cancelled == true ? "Img_Canceled" : "Enum_ImageJobState_Failed"));
             while (TrialResults.Count > 20) TrialResults.RemoveAt(TrialResults.Count - 1);
-            Log.Info("Images", "Memory trial", new { job.Benchmark, sample, ok });
+            Log.Info("Images", "Memory trial", new { job.Benchmark, sample, ok, prefixRetries, secondsPerStep = outcome?.SecondsPerStep });
         }
     }
 }
