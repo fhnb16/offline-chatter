@@ -1584,6 +1584,20 @@ Install anyway?</value></data>
   <data name="ImgStage_vae_encode" xml:space="preserve"><value>Encoding pictures</value></data>
   <data name="ImgStage_vae_decode" xml:space="preserve"><value>Decoding the result</value></data>
   <data name="ImgStage_upscaling" xml:space="preserve"><value>Upscaling</value></data>
+  <data name="Enum_ImageWorkspace_Generate" xml:space="preserve"><value>Generate</value></data>
+  <data name="Enum_ImageWorkspace_Upscale" xml:space="preserve"><value>Upscale</value></data>
+  <data name="Img_Upscale" xml:space="preserve"><value>Upscale</value></data>
+  <data name="Img_UpscaleTitle" xml:space="preserve"><value>Real-ESRGAN · {0}×</value></data>
+  <data name="Img_UpscaleScale" xml:space="preserve"><value>Enlargement factor</value></data>
+  <data name="Img_UpscaleAuto" xml:space="preserve"><value>Upscale after generation</value></data>
+  <data name="Img_UpscaleKeep" xml:space="preserve"><value>The original and the enlarged PNG are saved separately</value></data>
+  <data name="Img_UpscaleDrop" xml:space="preserve"><value>Drop a picture here or choose a file</value></data>
+  <data name="Img_UpscaleInstall" xml:space="preserve"><value>Download Real-ESRGAN · 43.4 MiB</value></data>
+  <data name="Img_UpscaleIntro" xml:space="preserve"><value>Enlarge pictures without a generation model. Requires 64-bit Windows and a GPU with Vulkan support.</value></data>
+  <data name="Img_UpscaleMissing" xml:space="preserve"><value>Install Real-ESRGAN on the PC under Images → Upscale</value></data>
+  <data name="Img_UpscaleIllustration" xml:space="preserve"><value>Fast mode for illustrations and anime</value></data>
+  <data name="Img_UpscaleSize" xml:space="preserve"><value>Use an input up to 4 MP or select 2× in fast mode for images up to 16 MP</value></data>
+  <data name="Img_UpscaleError" xml:space="preserve"><value>Upscaling failed. Check Vulkan support and available GPU memory. {0}</value></data>
   <data name="ImgStage_adetailer" xml:space="preserve"><value>Refining details</value></data>
   <data name="ImgStage_encoding" xml:space="preserve"><value>Saving the picture</value></data>
   <data name="ImgWarn_DistilledCfg" xml:space="preserve"><value>This model is distilled: CFG above 1 burns colors and works twice as slow</value></data>
@@ -1696,6 +1710,7 @@ Install anyway?</value></data>
   <data name="ImgWeb_SavedPassword" xml:space="preserve"><value>Leave blank to use the saved password</value></data>
   <data name="ImgWeb_Start" xml:space="preserve"><value>Start web interface</value></data>
   <data name="ImgWeb_Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="ImgWeb_AutoStartHint" xml:space="preserve"><value>The web interface will start again when you reopen the app. Select Stop to disable automatic startup.</value></data>
   <data name="ImgWeb_Starting" xml:space="preserve"><value>Starting web interface</value></data>
   <data name="ImgWeb_Private" xml:space="preserve"><value>Access by password. Stop the interface to change settings.</value></data>
   <data name="ImgWeb_Wait" xml:space="preserve"><value>Waiting for a trusted certificate. Check DNS, firewall and TCP 443 forwarding if this takes too long.</value></data>
@@ -1733,8 +1748,8 @@ Install anyway?</value></data>
   <data name="ImgWeb_Reapply" xml:space="preserve"><value>Use settings</value></data>
   <data name="ImgWeb_ImageLoading" xml:space="preserve"><value>Loading image…</value></data>
   <data name="ImgWeb_ImageFailed" xml:space="preserve"><value>Could not open this image. Try again or check the connection to the PC.</value></data>
-  <data name="ImgWeb_CopyManual" xml:space="preserve"><value>To copy the picture, press and hold it or right-click and choose Copy image. You can also download the PNG.</value></data>
-  <data name="ImgWeb_CopySelection" xml:space="preserve"><value>Selection copied. If the picture does not paste, hold it or right-click and choose Copy image.</value></data>
+  <data name="ImgWeb_CopyManual" xml:space="preserve"><value>Press and hold the image or right-click it, then choose Copy Image. If unavailable, download the PNG.</value></data>
+  <data name="ImgWeb_CopyHelp" xml:space="preserve"><value>How to copy</value></data>
   <data name="ImgWeb_Added" xml:space="preserve"><value>Added to queue</value></data>
   <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>Model defaults</value></data>
   <data name="ImgWeb_Sending" xml:space="preserve"><value>Sending job</value></data>

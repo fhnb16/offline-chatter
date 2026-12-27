@@ -88,6 +88,10 @@ public sealed class ImageSettings
 
     public bool SavePendingJobs { get; set; }
     public int PendingDays { get; set; } = 7;
+    public bool WebEnabled { get; set; }
+    public string WebListenAddress { get; set; } = Engine.EngineSettings.Loopback;
+    public bool WebOpen { get; set; }
+    public bool WebCaddy { get; set; }
     public int WebPort { get; set; } = 8082;
     public string WebDomain { get; set; } = string.Empty;
     public string WebCertificate { get; set; } = string.Empty;

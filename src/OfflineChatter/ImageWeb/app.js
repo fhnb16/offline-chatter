@@ -80,6 +80,8 @@ function disconnect() {
   $('login').hidden = false;
   if ($('viewer').open) $('viewer').close();
   $('editor').reset();
+  $('upscale').reset();
+  resetUpscale();
   $('history').open = false;
   for (const id of ['jobs','grid','strip','recent','historyList']) $(id).replaceChildren();
   for (const id of ['result','full','photo','download']) $(id).removeAttribute(id === 'download' ? 'href' : 'src');
@@ -241,11 +243,14 @@ function updateSize() {
   }
   const [w,h] = dimensions().map(n => Math.floor(n/model().SizeMultiple)*model().SizeMultiple);
   $('size').value = mode === 'source' && !img ? '—' : w+' × '+h;
+  const scale = +$('autoScale').value;
+  $('autoSize').textContent = $('size').value === '—' ? '' : w+' × '+h+' → '+(w*scale)+' × '+(h*scale);
 }
 $('final').onclick = () => {
   const [x,y] = dimensions();
   if (!model()?.NativeEditSide || !x || !y) return;
-  const area = model().NativeEditSide ** 2;
+  const factor = options.esrgan && $('autoUpscale').checked ? +$('autoScale').value : 1;
+  const area = (model().NativeEditSide / factor) ** 2;
   const width = Math.sqrt(area*x/y);
   setSize(align(width),align(area/width));
   $('aspect').value = 'custom';
@@ -300,6 +305,8 @@ async function connect() {
     const data = await api('options');
     if (!data) return;
     options = data;
+    setUpscaler(data.esrgan);
+    selectWorkspace(!!data.esrgan && (!data.models.length || !data.engine));
     setLongSideOptions(data.LongSidePresets);
     choices('model', data.models.map(m => [m.Id, m.DisplayName]));
     if (data.models.some(m => m.Id === data.ActiveModelId)) $('model').value = data.ActiveModelId;
@@ -327,7 +334,7 @@ async function connect() {
     $('session').hidden = !auth && $('install').hidden && !localHttp;
     renderHistory();
     $('send').disabled = $('retry').disabled = !model() || !data.engine;
-    if (!model() || !data.engine) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
+    if (!data.esrgan && (!model() || !data.engine)) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
     page('create');
     poll();
   } catch (e) { $('login').hidden = false; failure(e); }
@@ -456,7 +463,7 @@ function jobRow(job, expanded) {
     status.append(jobIcon('error'));
   }
   const size = job.Width && job.Height ? job.Width+' × '+job.Height : '';
-  const label = job.kind === 'Waiting' && size ? size : job.state;
+  const label = job.kind === 'Waiting' && size ? size + (job.upscale ? ' · '+job.upscale+'×' : '') : job.state;
   status.append(node('span','',label + (job.mine ? '' : ' · '+job.origin)));
   if (job.active) status.append(node('span','job__percent'));
   status.append(jobIcon('more'));
@@ -614,6 +621,11 @@ function renderTiles(container, images) {
   container.replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
 }
 const viewer = $('viewer');
+const canCopyPng = !!(navigator.clipboard?.write && window.ClipboardItem &&
+  (!ClipboardItem.supports || ClipboardItem.supports('image/png')));
+if (!canCopyPng) {
+  $('copyImage').textContent = $('copyImage').title = '{{ImgWeb_CopyHelp}}';
+}
 function clearViewer() {
   current?.controller.abort();
   current = null;
@@ -642,7 +654,7 @@ async function view(item, cached) {
     request.blob = blob;
     $('download').href = $('full').src;
     $('download').download = item.Caption + '.png';
-    $('reuse').hidden = !item.id;
+    $('reuse').hidden = !item.id || !model();
     $('asSource').hidden = !model()?.SupportsImg2Img;
     $('copyImage').disabled = false;
     $('viewerStatus').textContent = '';
@@ -659,32 +671,24 @@ $('result').onkeydown = e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('result').click(); }
 };
 
-// Plain HTTP may only support copying a selection, depending on the browser.
-function copySelection() {
-  const selection = window.getSelection();
-  if (!selection || !document.execCommand) return false;
-  const range = document.createRange();
-  range.selectNode($('full'));
-  selection.removeAllRanges();
-  selection.addRange(range);
-  try { return document.execCommand('copy'); }
-  finally { selection.removeAllRanges(); }
-}
+// Copying a DOM selection can put the alt text on the clipboard instead of PNG data.
 $('copyImage').onclick = async () => {
   const selected = current;
   if (!selected?.blob) return;
+  if (!canCopyPng) {
+    $('viewerStatus').textContent = '{{ImgWeb_CopyManual}}';
+    return;
+  }
   $('copyImage').disabled = true;
-  let message = '{{ImgWeb_CopyManual}}';
   try {
-    if (navigator.clipboard?.write && window.ClipboardItem) {
-      // Use the already decoded PNG in the click handler to keep Safari's user activation.
-      await navigator.clipboard.write([new ClipboardItem({'image/png': selected.blob})]);
-      message = '{{Preview_Copied}}';
-    } else if (copySelection()) message = '{{ImgWeb_CopySelection}}';
-  } catch { /* Clipboard permission denied. Leave the image available for a long press. */ }
-  if (selected === current) {
-    $('viewerStatus').textContent = message;
-    $('copyImage').disabled = false;
+    // Keep Safari's user activation by writing the already loaded PNG in the click handler.
+    const item = new ClipboardItem({'image/png': selected.blob});
+    await navigator.clipboard.write([item]);
+    if (selected === current) $('viewerStatus').textContent = '{{Preview_Copied}}';
+  } catch {
+    if (selected === current) $('viewerStatus').textContent = '{{ImgWeb_CopyManual}}';
+  } finally {
+    if (selected === current) $('copyImage').disabled = false;
   }
 };
 $('reuse').onclick = async () => {
@@ -695,6 +699,7 @@ $('reuse').onclick = async () => {
     const m = options.models.find(m => m.DisplayName === p.ModelName);
     if (m) $('model').value = m.Id;
     apply(p);
+    selectWorkspace(false);
     page('create');
   } catch (e) { failure(e); }
 };
@@ -709,6 +714,7 @@ async function poll() {
     if (lost) { show(); lost = false; }
     const old = state?.gallery || [];
     state = data;
+    if (typeof data.esrgan === 'boolean' && options.esrgan !== data.esrgan) setUpscaler(data.esrgan);
     renderJobs(data.jobs);
     if (JSON.stringify(old) !== JSON.stringify(data.gallery)) {
       $('recent').hidden = !data.gallery.length;
@@ -758,8 +764,6 @@ async function poll() {
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-connect();
-
 async function picture(file) {
   const img = new Image();
   const url = URL.createObjectURL(file);
@@ -796,6 +800,7 @@ async function setSource(file) {
 }
 $('asSource').onclick = () => {
   $('viewer').close();
+  selectWorkspace(false);
   $('init').value = '';
   $('mode').value = 2;
   changeMode();
@@ -869,6 +874,93 @@ function paint(e) {
   ctx.stroke();
   maskPainted = true;
 }
+let upscaleSource, upscaleRevision = 0;
+function resetUpscale() {
+  upscaleSource = null;
+  upscaleRevision++;
+  $('upscaleInput').removeAttribute('src');
+  $('upscaleInput').hidden = true;
+  $('dropHint').hidden = false;
+  $('upscaleSize').textContent = $('upscaleFeedback').textContent = '';
+  $('upscaleSend').disabled = true;
+}
+function setUpscaler(available) {
+  options.esrgan = !!available;
+  $('autoRow').hidden = !available;
+  $('moduleHint').hidden = !!available;
+  $('autoOptions').hidden = !available || !$('autoUpscale').checked;
+  updateUpscale();
+}
+function selectWorkspace(upscale) {
+  $('upscale').hidden = !upscale;
+  $('editor').hidden = upscale;
+  $('generateTab').setAttribute('aria-pressed',String(!upscale));
+  $('upscaleTab').setAttribute('aria-pressed',String(upscale));
+}
+function scaleOptions(prefix) {
+  return {Scale:+$(prefix+'Scale').value, Illustration:$(prefix+'Fast').checked};
+}
+function updateUpscale() {
+  $('upscaleSend').disabled = !options.esrgan || !upscaleSource;
+  if (!upscaleSource) return;
+  const {width:w,height:h} = upscaleSource, {Scale:s} = scaleOptions('up');
+  $('upscaleSize').textContent = w+' × '+h+' → '+(w*s)+' × '+(h*s);
+}
+async function loadUpscale(file) {
+  resetUpscale();
+  const version = upscaleRevision;
+  if (!file) return;
+  try {
+    const input = await picture(file);
+    if (version !== upscaleRevision) return;
+    upscaleSource = input;
+    $('upscaleInput').src = input.src;
+    $('upscaleInput').hidden = false;
+    $('dropHint').hidden = true;
+    updateUpscale();
+  } catch (e) { if (version === upscaleRevision) failure(e); }
+}
+$('autoUpscale').onchange = () => { $('autoOptions').hidden = !$('autoUpscale').checked; updateSize(); };
+$('autoScale').onchange = updateSize;
+$('upScale').onchange = updateUpscale;
+$('generateTab').onclick = () => {
+  selectWorkspace(false);
+  if (!model() || !options.engine) show(!options.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
+};
+$('upscaleTab').onclick = () => { show(); selectWorkspace(true); };
+$('upscaleFile').onchange = e => loadUpscale(e.target.files[0]);
+$('upscale').ondragover = e => e.preventDefault();
+$('upscale').ondrop = e => {
+  e.preventDefault();
+  $('upscaleFile').value = '';
+  loadUpscale(e.dataTransfer.files[0]);
+};
+$('upscaleResult').onclick = () => {
+  if (!current?.blob) return;
+  const blob = current.blob;
+  viewer.close();
+  page('create');
+  $('upscaleTab').click();
+  $('upscaleFile').value = '';
+  loadUpscale(blob);
+};
+$('upscale').onsubmit = async e => {
+  e.preventDefault();
+  if (!upscaleSource || !options.esrgan) return;
+  const version = upscaleRevision;
+  show();
+  $('upscaleSend').disabled = true;
+  $('upscaleFeedback').textContent = '{{ImgWeb_Sending}}';
+  try {
+    const body = JSON.stringify({Owner:owner, UpscaleOnly:true, Upscale:scaleOptions('up'), Init:upscaleSource.src.split(',')[1]});
+    if (body.length > 32*1024*1024) throw new Error('{{ImgWeb_Inputs}}');
+    if (await api('jobs',body)) {
+      if (version === upscaleRevision) $('upscaleFeedback').textContent = '{{ImgWeb_Added}}';
+      poll();
+    }
+  } catch (e) { $('upscaleFeedback').textContent = ''; failure(e); }
+  finally { updateUpscale(); }
+};
 function request(retry) {
   const p = { Mode: +$('mode').value, InitFit: $('InitFit').selectedIndex, Seed: $('Seed').value || '-1', Loras: [] };
   for (const id of ['Prompt','NegativePrompt','Sampler','Scheduler','CacheMode','Sigmas']) p[id] = $(id).value.trim();
@@ -883,6 +975,7 @@ function request(retry) {
   const result = {
     Owner: owner, Model: model().Id, Params: p, Retry: retry, FitToVram: $('fit').checked, Force: $('force').checked,
     Preview: $('previewMode').value, Interval: +$('interval').value, TileSize: +$('tile').value,
+    Upscale: options.esrgan && $('autoUpscale').checked ? scaleOptions('auto') : null,
     AutoTiling: $('tiling').checked, LimitSize: $('limit').checked,
     Refs: $('refsRow').hidden ? [] : refs.map(ref => ref.src.split(',')[1])
   };
@@ -912,3 +1005,4 @@ $('editor').onsubmit = async e => {
   } catch (error) { $('feedback').hidden = true; failure(error); }
   finally { $('send').disabled = $('retry').disabled = $('final').disabled = false; }
 };
+connect();

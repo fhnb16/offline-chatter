@@ -1593,6 +1593,20 @@ ImgStage_sampling	Drawing	Рисование
 ImgStage_vae_encode	Encoding pictures	Кодирование картинок
 ImgStage_vae_decode	Decoding the result	Декодирование результата
 ImgStage_upscaling	Upscaling	Увеличение
+Enum_ImageWorkspace_Generate	Generate	Генерация
+Enum_ImageWorkspace_Upscale	Upscale	Увеличение
+Img_Upscale	Upscale	Увеличить
+Img_UpscaleTitle	Real-ESRGAN · {0}×	Real-ESRGAN · {0}×
+Img_UpscaleScale	Enlargement factor	Во сколько раз увеличить
+Img_UpscaleAuto	Upscale after generation	Увеличить после генерации
+Img_UpscaleKeep	The original and the enlarged PNG are saved separately	Оригинал и увеличенный PNG сохраняются отдельно
+Img_UpscaleDrop	Drop a picture here or choose a file	Перетащите сюда картинку или выберите файл
+Img_UpscaleInstall	Download Real-ESRGAN · 43.4 MiB	Скачать Real-ESRGAN · 43,4 МиБ
+Img_UpscaleIntro	Enlarge pictures without a generation model. Requires 64-bit Windows and a GPU with Vulkan support.	Увеличение картинок без модели генерации. Нужны 64-разрядная Windows и видеокарта с поддержкой Vulkan.
+Img_UpscaleMissing	Install Real-ESRGAN on the PC under Images → Upscale	Установите Real-ESRGAN на ПК в разделе «Изображения → Увеличение»
+Img_UpscaleIllustration	Fast mode for illustrations and anime	Быстрый режим для рисунков и аниме
+Img_UpscaleSize	Use an input up to 4 MP or select 2× in fast mode for images up to 16 MP	Выберите исходник до 4 Мп или включите быстрый режим 2× для картинок до 16 Мп
+Img_UpscaleError	Upscaling failed. Check Vulkan support and available GPU memory. {0}	Не удалось увеличить картинку. Проверьте поддержку Vulkan и свободную видеопамять. {0}
 ImgStage_adetailer	Refining details	Доработка деталей
 ImgStage_encoding	Saving the picture	Сохранение картинки
 ImgWarn_DistilledCfg	This model is distilled: CFG above 1 burns colors and works twice as slow	Модель дистиллирована: CFG выше 1 пережигает цвета и работает вдвое медленнее
@@ -1705,6 +1719,7 @@ ImgWeb_NewPassword	Set a separate strong password for the web interface	Зада
 ImgWeb_SavedPassword	Leave blank to use the saved password	Оставьте поле пустым для использования сохранённого пароля
 ImgWeb_Start	Start web interface	Запустить веб-интерфейс
 ImgWeb_Stop	Stop	Остановить
+ImgWeb_AutoStartHint	The web interface will start again when you reopen the app. Select Stop to disable automatic startup.	После перезапуска программы веб-интерфейс включится снова. Чтобы отключить автозапуск, нажмите «Остановить».
 ImgWeb_Starting	Starting web interface	Запуск веб-интерфейса
 ImgWeb_Private	Access by password. Stop the interface to change settings.	Доступ по паролю. Для изменения настроек остановите веб-интерфейс.
 ImgWeb_Wait	Waiting for a trusted certificate. Check DNS, firewall and TCP 443 forwarding if this takes too long.	Ожидание доверенного сертификата. Если выпуск затянулся, проверьте DNS, брандмауэр и перенаправление TCP 443.
@@ -1742,8 +1757,8 @@ ImgWeb_Brush	Brush size	Размер кисти
 ImgWeb_Reapply	Use settings	Взять параметры
 ImgWeb_ImageLoading	Loading image…	Загрузка изображения…
 ImgWeb_ImageFailed	Could not open this image. Try again or check the connection to the PC.	Не удалось открыть изображение. Повторите попытку или проверьте связь с ПК.
-ImgWeb_CopyManual	To copy the picture, press and hold it or right-click and choose Copy image. You can also download the PNG.	Удерживайте картинку или нажмите на неё правой кнопкой и выберите «Копировать изображение». Также можно скачать PNG.
-ImgWeb_CopySelection	Selection copied. If the picture does not paste, hold it or right-click and choose Copy image.	Выделение скопировано. Если картинка не вставляется, удерживайте её или нажмите правой кнопкой и выберите «Копировать изображение».
+ImgWeb_CopyManual	Press and hold the image or right-click it, then choose Copy Image. If unavailable, download the PNG.	Удерживайте картинку или нажмите на неё правой кнопкой и выберите «Копировать изображение». Если такого пункта нет, скачайте PNG.
+ImgWeb_CopyHelp	How to copy	Как скопировать
 ImgWeb_Added	Added to queue	Добавлено в очередь
 ImgWeb_ApplyPreset	Model defaults	По модели
 ImgWeb_Sending	Sending job	Отправка задания

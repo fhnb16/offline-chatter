@@ -128,6 +128,13 @@ public sealed class SettingsStore
         s.Engine ??= new Engine.EngineSettings();
         s.Engine.ExternalEngines ??= new System.Collections.Generic.List<string>();
         s.Images ??= new Images.ImageSettings();
+        // Never start a web listener on all interfaces or silently switch a malformed address.
+        if (!System.Net.IPAddress.TryParse(s.Images.WebListenAddress, out var webIp)
+            || webIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || webIp.Equals(System.Net.IPAddress.Any))
+        {
+            s.Images.WebListenAddress = Engine.EngineSettings.Loopback;
+            s.Images.WebEnabled = false;
+        }
         s.Images.VramCalibration ??= new System.Collections.Generic.Dictionary<string, double>();
         s.Engine.ApiKeyProtected ??= string.Empty;
         s.Engine.CustomBuildRepo ??= string.Empty;

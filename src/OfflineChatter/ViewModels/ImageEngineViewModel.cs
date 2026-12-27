@@ -88,7 +88,13 @@ public sealed partial class ImageEngineViewModel : ObservableObject
         _exposeApi = _i.ExposeApi;
         _port = (_i.Port > 0 ? _i.Port : ImageSettings.DefaultPort).ToString(CultureInfo.InvariantCulture);
         ListenOptions = BuildListenOptions(_i.ListenAddress);
-        _webAddress = ListenOptions[0];
+        var addresses = ListenOptions.Where(o => o.Address != EngineSettings.AnyAddress).ToList();
+        if (!addresses.Any(o => o.Address == _i.WebListenAddress))
+            addresses.Add(new ListenOption(_i.WebListenAddress, L.F("Api_ListenAdapter", _i.WebListenAddress, L.Get("Common_Unknown"))));
+        WebAddresses = addresses;
+        _webAddress = addresses.First(o => o.Address == _i.WebListenAddress);
+        _webOpen = _i.WebOpen;
+        _webCaddy = _i.WebCaddy;
         _webPort = _i.WebPort.ToString(CultureInfo.InvariantCulture);
         _webDomain = _i.WebDomain;
         _webCertificate = _i.WebCertificate;

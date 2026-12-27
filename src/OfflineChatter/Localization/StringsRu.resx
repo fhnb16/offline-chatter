@@ -1584,6 +1584,20 @@
   <data name="ImgStage_vae_encode" xml:space="preserve"><value>Кодирование картинок</value></data>
   <data name="ImgStage_vae_decode" xml:space="preserve"><value>Декодирование результата</value></data>
   <data name="ImgStage_upscaling" xml:space="preserve"><value>Увеличение</value></data>
+  <data name="Enum_ImageWorkspace_Generate" xml:space="preserve"><value>Генерация</value></data>
+  <data name="Enum_ImageWorkspace_Upscale" xml:space="preserve"><value>Увеличение</value></data>
+  <data name="Img_Upscale" xml:space="preserve"><value>Увеличить</value></data>
+  <data name="Img_UpscaleTitle" xml:space="preserve"><value>Real-ESRGAN · {0}×</value></data>
+  <data name="Img_UpscaleScale" xml:space="preserve"><value>Во сколько раз увеличить</value></data>
+  <data name="Img_UpscaleAuto" xml:space="preserve"><value>Увеличить после генерации</value></data>
+  <data name="Img_UpscaleKeep" xml:space="preserve"><value>Оригинал и увеличенный PNG сохраняются отдельно</value></data>
+  <data name="Img_UpscaleDrop" xml:space="preserve"><value>Перетащите сюда картинку или выберите файл</value></data>
+  <data name="Img_UpscaleInstall" xml:space="preserve"><value>Скачать Real-ESRGAN · 43,4 МиБ</value></data>
+  <data name="Img_UpscaleIntro" xml:space="preserve"><value>Увеличение картинок без модели генерации. Нужны 64-разрядная Windows и видеокарта с поддержкой Vulkan.</value></data>
+  <data name="Img_UpscaleMissing" xml:space="preserve"><value>Установите Real-ESRGAN на ПК в разделе «Изображения → Увеличение»</value></data>
+  <data name="Img_UpscaleIllustration" xml:space="preserve"><value>Быстрый режим для рисунков и аниме</value></data>
+  <data name="Img_UpscaleSize" xml:space="preserve"><value>Выберите исходник до 4 Мп или включите быстрый режим 2× для картинок до 16 Мп</value></data>
+  <data name="Img_UpscaleError" xml:space="preserve"><value>Не удалось увеличить картинку. Проверьте поддержку Vulkan и свободную видеопамять. {0}</value></data>
   <data name="ImgStage_adetailer" xml:space="preserve"><value>Доработка деталей</value></data>
   <data name="ImgStage_encoding" xml:space="preserve"><value>Сохранение картинки</value></data>
   <data name="ImgWarn_DistilledCfg" xml:space="preserve"><value>Модель дистиллирована: CFG выше 1 пережигает цвета и работает вдвое медленнее</value></data>
@@ -1696,6 +1710,7 @@
   <data name="ImgWeb_SavedPassword" xml:space="preserve"><value>Оставьте поле пустым для использования сохранённого пароля</value></data>
   <data name="ImgWeb_Start" xml:space="preserve"><value>Запустить веб-интерфейс</value></data>
   <data name="ImgWeb_Stop" xml:space="preserve"><value>Остановить</value></data>
+  <data name="ImgWeb_AutoStartHint" xml:space="preserve"><value>После перезапуска программы веб-интерфейс включится снова. Чтобы отключить автозапуск, нажмите «Остановить».</value></data>
   <data name="ImgWeb_Starting" xml:space="preserve"><value>Запуск веб-интерфейса</value></data>
   <data name="ImgWeb_Private" xml:space="preserve"><value>Доступ по паролю. Для изменения настроек остановите веб-интерфейс.</value></data>
   <data name="ImgWeb_Wait" xml:space="preserve"><value>Ожидание доверенного сертификата. Если выпуск затянулся, проверьте DNS, брандмауэр и перенаправление TCP 443.</value></data>
@@ -1733,8 +1748,8 @@
   <data name="ImgWeb_Reapply" xml:space="preserve"><value>Взять параметры</value></data>
   <data name="ImgWeb_ImageLoading" xml:space="preserve"><value>Загрузка изображения…</value></data>
   <data name="ImgWeb_ImageFailed" xml:space="preserve"><value>Не удалось открыть изображение. Повторите попытку или проверьте связь с ПК.</value></data>
-  <data name="ImgWeb_CopyManual" xml:space="preserve"><value>Удерживайте картинку или нажмите на неё правой кнопкой и выберите «Копировать изображение». Также можно скачать PNG.</value></data>
-  <data name="ImgWeb_CopySelection" xml:space="preserve"><value>Выделение скопировано. Если картинка не вставляется, удерживайте её или нажмите правой кнопкой и выберите «Копировать изображение».</value></data>
+  <data name="ImgWeb_CopyManual" xml:space="preserve"><value>Удерживайте картинку или нажмите на неё правой кнопкой и выберите «Копировать изображение». Если такого пункта нет, скачайте PNG.</value></data>
+  <data name="ImgWeb_CopyHelp" xml:space="preserve"><value>Как скопировать</value></data>
   <data name="ImgWeb_Added" xml:space="preserve"><value>Добавлено в очередь</value></data>
   <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>По модели</value></data>
   <data name="ImgWeb_Sending" xml:space="preserve"><value>Отправка задания</value></data>

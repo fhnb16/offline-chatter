@@ -793,7 +793,8 @@
                                     <Button HorizontalAlignment="Left" Content="{l:Loc ImgWeb_Start}" Command="{Binding StartWebCommand}" Margin="0,12,0,0" />
                                 </StackPanel>
                                 <Button HorizontalAlignment="Left" Content="{l:Loc ImgWeb_Stop}" Command="{Binding StopWebCommand}" Margin="0,8,0,0"
-                                        Visibility="{Binding WebEditable, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        Visibility="{Binding CanStopWeb, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{l:Loc ImgWeb_AutoStartHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
                                 <TextBox Text="{Binding WebUrl, Mode=OneWay}" FontFamily="{DynamicResource MonoFontFamily}" IsReadOnly="True" Margin="0,8,0,0"
                                          Visibility="{Binding WebUrl, Converter={StaticResource NullToCollapsed}}" />
                                 <TextBlock Text="{Binding WebMessage}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Margin="0,4,0,0"

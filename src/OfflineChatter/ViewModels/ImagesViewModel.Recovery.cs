@@ -17,7 +17,8 @@ public sealed partial class ImagesViewModel
 {
     private sealed record PendingHeader(string ModelId, string Family, string Name, ImageGenParams Parameters, bool Retry,
         string Preview, int Interval, bool Fit, int References, bool Init, bool Mask, string? SourceName,
-        bool Limit, int RefLimit, int Multiple, bool AutoTiling, int TileSize, string? Owner, string? Route, string? ContentType);
+        bool Limit, int RefLimit, int Multiple, bool AutoTiling, int TileSize, string? Owner, string? Route, string? ContentType,
+        UpscaleOptions? Upscale = null, bool UpscaleOnly = false);
 
     public sealed record PendingRow(string Id, string Title, string Detail, bool CanResume);
     public ObservableCollection<PendingRow> Interrupted { get; } = new();
@@ -85,7 +86,7 @@ public sealed partial class ImagesViewModel
         var s = g.Inputs;
         var h = new PendingHeader(g.Model.Id, g.Model.Family, g.Model.DisplayName, g.Parameters, job.MaxAttempts > 1,
             g.Preview, g.Interval, g.FitToVram, s.Refs.Count, s.Init != null, s.Mask != null, s.SourceImageName,
-            s.LimitSize, s.RefLimit, s.Multiple, s.AutoTiling, s.TileSize, g.Owner, g.Api?.Request.Route, g.Api?.Request.ContentType);
+            s.LimitSize, s.RefLimit, s.Multiple, s.AutoTiling, s.TileSize, g.Owner, g.Api?.Request.Route, g.Api?.Request.ContentType, g.Upscale, g.UpscaleOnly);
         var attachments = s.Refs.Select(r => r.Data).ToList();
         if (s.Init != null) attachments.Add(s.Init.Data);
         if (s.Mask != null) attachments.Add(s.Mask);
@@ -119,8 +120,8 @@ public sealed partial class ImagesViewModel
     {
         if (!_interruptedHeaders.TryGetValue(row.Id, out var h) || !row.CanResume) return;
         RecoveryMessage = null;
-        var model = _s.ImageModels.Find(h.ModelId);
-        if (model == null || model.Family != h.Family || !await Task.Run(() => model.IsReady))
+        var model = h.UpscaleOnly ? Upscaler : _s.ImageModels.Find(h.ModelId);
+        if (model == null || model.Family != h.Family || (!h.UpscaleOnly && !await Task.Run(() => model.IsReady)))
         { RecoveryMessage = L.Get("Img_NoModel"); return; }
         try
         {
@@ -137,7 +138,7 @@ public sealed partial class ImagesViewModel
                 var mask = h.Mask ? files[i++] : null;
                 var api = h.Route == null ? null : new ImageApiCall(new ImageApiRequest(h.Route, h.ContentType!, files[i]), false);
                 var inputs = new InputSnapshot(refs, h.SourceName, init, mask, h.Limit, h.RefLimit, h.Multiple, h.AutoTiling, h.TileSize);
-                return new Generation(model, h.Parameters, inputs, h.Preview, h.Interval, h.Fit, Owner: h.Owner, Api: api) { Key = row.Id };
+                return new Generation(model, h.Parameters, inputs, h.Preview, h.Interval, h.Fit, Owner: h.Owner, Api: api, Upscale: h.Upscale, UpscaleOnly: h.UpscaleOnly) { Key = row.Id };
             });
             if (!Interrupted.Contains(row)) return;
             _saving[row.Id] = Task.CompletedTask;

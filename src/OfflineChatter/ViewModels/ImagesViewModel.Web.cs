@@ -90,7 +90,7 @@ public sealed partial class ImagesViewModel
                 var loras = await ui.InvokeAsync(() => Loras.Select(l => l.Value).ToArray());
                 return Json(new { models, loras, settings.ActiveModelId, settings.KeepAspect, ImageInputPolicy.LongSidePresets, settings.PreviewMode, settings.PreviewInterval,
                     settings.AutoVaeTiling, settings.VaeTileSize, settings.LimitInputSize, ImagePresets.Samplers, ImagePresets.Schedulers,
-                    caches = CacheModes.Select(x => x.Value), engine = _s.ImageEngines.Active != null });
+                    caches = CacheModes.Select(x => x.Value), engine = _s.ImageEngines.Active != null, esrgan = Esrgan.IsInstalled });
             }
             if (method == "POST" && target == "/api/state")
             {
@@ -210,11 +210,11 @@ public sealed partial class ImagesViewModel
 
     private object WebState(string owner) => new
     {
-        paused = _queue.Paused,
+        paused = _queue.Paused, esrgan = UpscaleReady,
         jobs = _queue.Jobs.Select(j => new
         {
             mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt,
-            kind = j.State.ToString(), state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
+            upscale = j.Input.Upscale?.Scale, kind = j.State.ToString(), state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
             j.Input.Parameters.Width, j.Input.Parameters.Height,
             attachments = j.Input.Owner != null && j.Input.Owner == owner
                 ? j.Input.Inputs.Refs.Count + (j.Input.Inputs.Init == null ? 0 : 1) + (j.Input.Inputs.Mask == null ? 0 : 1) : 0,
@@ -233,10 +233,22 @@ public sealed partial class ImagesViewModel
         var data = JsonConvert.DeserializeObject<ImageWebRequest>(Encoding.UTF8.GetString(body),
             new JsonSerializerSettings { MaxDepth = 10, CheckAdditionalContent = true, MissingMemberHandling = MissingMemberHandling.Error });
         if (data?.Owner == null || !Guid.TryParseExact(data.Owner, "N", out _)) return Problem("ImgWeb_Invalid");
+        var ui = Application.Current.Dispatcher;
+        if (data.Upscale != null && !Esrgan.IsInstalled) return Problem("Img_UpscaleMissing");
+        if (data.UpscaleOnly)
+        {
+            if (data.ValidateUpscaleInput() is { } issue) return Problem(issue);
+            ct.ThrowIfCancellationRequested();
+            var job = UpscaleJob(ImagePrep.FromBytes(data.Init!), data.Upscale!, null, data.Owner);
+            return await ui.InvokeAsync(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                return Enqueue(job, data.Retry) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
+            });
+        }
         var model = _s.ImageModels.Find(data.Model);
         if (model == null || !model.IsReady) return Problem("Img_NoModel");
         if (_s.ImageEngines.Active == null) return Problem("Img_NoEngine");
-        var ui = Application.Current.Dispatcher;
         var loras = await ui.InvokeAsync(() => Loras.Select(x => x.Value).ToArray());
         if (data.Validate(model, loras) is { } problem) return Problem(problem);
         var p = data.Params;
@@ -250,7 +262,7 @@ public sealed partial class ImagesViewModel
         {
             ct.ThrowIfCancellationRequested();
             if (p.Seed < 0) p.Seed = _seeds.Next();
-            var job = new Generation(model, p, inputs, data.Preview, data.Interval, data.FitToVram, data.Force, Owner: data.Owner);
+            var job = new Generation(model, p, inputs, data.Preview, data.Interval, data.FitToVram, data.Force, Owner: data.Owner, Upscale: data.Upscale);
             return Enqueue(job, data.Retry) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
         });
     }

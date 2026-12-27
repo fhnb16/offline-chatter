@@ -121,13 +121,13 @@ public sealed partial class ImagesViewModel
         // Финал: 2K с теми же пропорциями или наибольшее, что поместится
         if (Preset is { NativeEditSide: { } side } p)
         {
-            var (tw, th) = ImageInputPolicy.SizeForSource(Width, Height, side, p.RoundTo);
+            var (tw, th) = ImageInputPolicy.SizeForSource(Width, Height, side / FinalScale, p.RoundTo);
             var refsCount = refs.Count;
             var final = ImageVram.Plan(model, avail, tw, th, multiple, refs,
-                LimitInputSize ? ImageInputPolicy.RefMaxSide(refsCount, nativeSize: true) : 0, LimitInputSize);
+                LimitInputSize ? ImageInputPolicy.RefMaxSide(refsCount, nativeSize: !AutoUpscale) : 0, LimitInputSize);
             if (final.Reduced && final.Fits)
             {
-                Final2KText = L.F("Img_FinalAt", final.Width, final.Height);
+                Final2KText = L.F("Img_FinalAt", final.Width * FinalScale, final.Height * FinalScale);
                 Final2KHint = L.F("Img_FinalReducedHint", Gb(ImageVram.NeedMb(model, tw, th, SentSizes(refs, final.RefLimit, InputMultiple()))), Gb(avail));
             }
             else

@@ -18,7 +18,8 @@ namespace OfflineChatter.ViewModels;
 public sealed partial class ImagesViewModel
 {
     private sealed record Generation(ImageModel Model, ImageGenParams Parameters, InputSnapshot Inputs,
-        string Preview, int Interval, bool FitToVram, bool Force = false, string? Owner = null, ImageApiCall? Api = null, ImageTrial? Benchmark = null, Guid? TrialGroup = null)
+        string Preview, int Interval, bool FitToVram, bool Force = false, string? Owner = null, ImageApiCall? Api = null, ImageTrial? Benchmark = null, Guid? TrialGroup = null,
+        UpscaleOptions? Upscale = null, bool UpscaleOnly = false)
     {
         public string Key { get; init; } = Guid.NewGuid().ToString("N");
     }
@@ -150,6 +151,7 @@ public sealed partial class ImagesViewModel
                 {
                     if (_saving.TryGetValue(job.Input.Key, out var saved)) await saved;
                     outcome = cts.IsCancellationRequested ? new(null, Cancelled: true)
+                        : job.Input.UpscaleOnly ? await RunUpscaleAsync(job.Input, job.Input.Parameters, null, cts)
                         : job.Input.Benchmark == null ? await RunGenerationAsync(job.Input, cts)
                         : await RunTrialAsync(job.Input, cts);
                 }

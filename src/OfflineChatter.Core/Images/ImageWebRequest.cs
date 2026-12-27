@@ -11,6 +11,15 @@ public sealed class ImageWebRequest
     public string Model { get; set; } = "";
     public ImageGenParams Params { get; set; } = new();
     public bool Retry { get; set; }
+    public UpscaleOptions? Upscale { get; set; }
+    public bool UpscaleOnly { get; set; }
+
+    public string? ValidateUpscaleInput()
+    {
+        if (!UpscaleOnly || Upscale == null || Init == null || Mask != null || Refs is not { Length: 0 } ||
+            PngMeta.ReadSize(Init) is not { } size) return "ImgWeb_Inputs";
+        return Upscale.CanProcess(size.width, size.height) ? null : "Img_UpscaleSize";
+    }
     public bool FitToVram { get; set; }
     public bool Force { get; set; }
     public string Preview { get; set; } = "auto";
@@ -78,6 +87,7 @@ public sealed class ImageWebRequest
         if (p.Width is < 64 or > 4096 || p.Height is < 64 or > 4096 ||
             p.Width % preset.SizeMultiple != 0 || p.Height % preset.SizeMultiple != 0) return "ImgWeb_Size";
 
+        if (UpscaleOnly || Upscale != null && !Upscale.CanProcess(p.Width, p.Height)) return "Img_UpscaleSize";
         p.Family = preset.Id;
         p.ModelName = model.DisplayName;
         p.SizeScale = Math.Max(p.Width, p.Height) >= 1536 ? 2 : 1;

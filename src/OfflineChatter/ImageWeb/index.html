@@ -33,8 +33,26 @@
     <button class="tabs__item" data-page="settings" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h3m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>{{Nav_Settings}}</button>
   </nav>
   <section id="create" class="page page--current">
-    <form class="editor panel" id="editor">
+    <div class="studio-tools panel">
       <h1>{{ImgWeb_Studio}}</h1>
+      <div class="studio-tools__switch">
+        <button id="generateTab" aria-pressed="true">{{Enum_ImageWorkspace_Generate}}</button>
+        <button id="upscaleTab" aria-pressed="false">{{Enum_ImageWorkspace_Upscale}}</button>
+      </div>
+      <form class="upscale" id="upscale" hidden>
+        <p id="moduleHint" hidden>{{Img_UpscaleMissing}}</p>
+        <label class="upscale__source"><span id="dropHint">{{Img_UpscaleDrop}}</span>
+          <img id="upscaleInput" alt="{{Img_PickInit}}" hidden>
+          <input type="file" id="upscaleFile" accept="image/*">
+        </label>
+        <label>{{Img_UpscaleScale}}<select id="upScale"><option value="2">2×</option><option value="4">4×</option></select></label>
+        <label class="check"><input type="checkbox" id="upFast">{{Img_UpscaleIllustration}}</label>
+        <output class="stat" id="upscaleSize"></output>
+        <small>{{Img_UpscaleKeep}}</small>
+        <button class="action" id="upscaleSend">{{Img_Upscale}}</button>
+        <p class="stat" role="status" id="upscaleFeedback"></p>
+      </form>
+    <form class="editor" id="editor">
       <label>{{Img_Model}}<select id="model" required></select></label>
       <label>{{Img_Mode}}<select id="mode"></select></label>
       <label>{{Img_Prompt}}<textarea id="Prompt" required maxlength="16384" rows="4" placeholder="{{Img_PromptHint}}"></textarea></label>
@@ -99,6 +117,13 @@
           <button type="button" id="defaults" class="fields__wide">{{ImgWeb_ApplyPreset}}</button>
         </div>
       </details>
+      <label id="autoRow" class="check" hidden><input type="checkbox" id="autoUpscale">{{Img_UpscaleAuto}}</label>
+      <div class="upscale" id="autoOptions" hidden>
+        <label>{{Img_UpscaleScale}}<select id="autoScale"><option value="2">2×</option><option value="4">4×</option></select></label>
+        <label class="check"><input type="checkbox" id="autoFast">{{Img_UpscaleIllustration}}</label>
+        <output class="stat" id="autoSize"></output>
+        <small>{{Img_UpscaleKeep}}</small>
+      </div>
       <button id="final" type="button" hidden>{{Img_Final2K}}</button>
       <p class="stat" role="status" id="feedback" hidden></p>
       <div class="submit">
@@ -107,6 +132,7 @@
       </div>
       <small>{{ImgWeb_RetryHint}}</small>
     </form>
+    </div>
     <aside class="stage panel">
       <h2 id="stageTitle">{{ImgWeb_Output}}</h2>
       <div class="stage__frame"><img id="result" tabindex="0" role="button" alt="{{ImgWeb_Output}}" hidden><p id="empty">{{Img_NoResults}}</p></div>
@@ -166,6 +192,7 @@
   <div class="viewer__actions" id="imageActions" hidden>
     <a class="action" id="download" download>{{ImgWeb_DownloadPng}}</a>
     <button id="copyImage" title="{{Img_Copy}}">{{Preview_Copy}}</button>
+    <button id="upscaleResult">{{Img_Upscale}}</button>
     <button id="asSource">{{ImgWeb_Images}}</button>
     <button id="reuse">{{ImgWeb_Reapply}}</button>
   </div>

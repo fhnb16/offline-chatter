@@ -89,6 +89,67 @@ public class SettingsStoreTests
     }
 
     [Fact]
+    public void ImageWeb_OldProfileDoesNotStartWebOrInheritApiAddress()
+    {
+        using var tmp = new TempDir();
+        var path = tmp.Combine("settings.json");
+        File.WriteAllText(path, @"{""Images"":{""ExposeApi"":true,""ListenAddress"":""0.0.0.0"",""WebPort"":8085}}");
+        var images = new SettingsStore(path).Load().Images;
+        Assert.False(images.WebEnabled);
+        Assert.False(images.WebOpen);
+        Assert.False(images.WebCaddy);
+        Assert.Equal("127.0.0.1", images.WebListenAddress);
+        Assert.Equal(8085, images.WebPort);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ImageWeb_RestoresSeparateAddressAndAccessModeEvenAfterStop(bool open, bool caddy)
+    {
+        using var tmp = new TempDir();
+        var path = tmp.Combine("settings.json");
+        var store = new SettingsStore(path);
+        var images = store.Load().Images;
+        images.WebListenAddress = "192.168.10.22";
+        images.WebPort = 9011;
+        images.WebOpen = open;
+        images.WebCaddy = caddy;
+        images.WebDomain = "images.example.com";
+        images.WebEnabled = true;
+        store.Save();
+
+        var restarted = new SettingsStore(path);
+        Assert.True(restarted.Load().Images.WebEnabled);
+        restarted.Update(s => s.Images.WebEnabled = false);
+        var stopped = new SettingsStore(path).Load().Images;
+        Assert.False(stopped.WebEnabled);
+        Assert.Equal("127.0.0.1", stopped.ListenAddress);
+        Assert.Equal(images.WebListenAddress, stopped.WebListenAddress);
+        Assert.Equal(9011, stopped.WebPort);
+        Assert.Equal(open, stopped.WebOpen);
+        Assert.Equal(caddy, stopped.WebCaddy);
+        Assert.Equal(images.WebDomain, stopped.WebDomain);
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0")]
+    [InlineData("::")]
+    [InlineData("invalid")]
+    public void ImageWeb_InvalidOrWildcardAddressDisablesAutomaticStart(string address)
+    {
+        using var tmp = new TempDir();
+        var path = tmp.Combine("settings.json");
+        var store = new SettingsStore(path);
+        store.Current.Images.WebListenAddress = address;
+        store.Current.Images.WebEnabled = true;
+        store.Save();
+        var images = new SettingsStore(path).Load().Images;
+        Assert.False(images.WebEnabled);
+        Assert.Equal("127.0.0.1", images.WebListenAddress);
+    }
+
+    [Fact]
     public void SaveThenLoad_RoundTrips()
     {
         using var tmp = new TempDir();

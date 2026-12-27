@@ -28,6 +28,20 @@
             <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
         </DataTemplate>
         <DataTemplate x:Key="EmptyTemplate" />
+        <DataTemplate x:Key="UpscaleOptionsTemplate">
+            <StackPanel>
+                <c:AdaptiveRow ControlMinWidth="84" Margin="0,8,0,4">
+                    <TextBlock Text="{l:Loc Img_UpscaleScale}" Style="{StaticResource BodyText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ComboBox ItemsSource="{Binding UpscaleScales}" SelectedItem="{Binding UpscaleScale}" AutomationProperties.Name="{l:Loc Img_UpscaleScale}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding StringFormat={}{0}×}" Style="{StaticResource StatText}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </c:AdaptiveRow>
+                <CheckBox Content="{l:Loc Img_UpscaleIllustration}" IsChecked="{Binding Illustration}" Margin="0,4,0,0" />
+                <TextBlock Text="{l:Loc Img_UpscaleKeep}" Style="{StaticResource FieldHint}" />
+            </StackPanel>
+        </DataTemplate>
         <ItemsPanelTemplate x:Key="WrapItems">
             <WrapPanel />
         </ItemsPanelTemplate>
@@ -51,7 +65,8 @@
                               ItemTemplate="{StaticResource EnumItemTemplate}" ToolTip="{l:Loc Ui_DetailHint}" />
                 </StackPanel>
             </c:AdaptiveRow>
-            <TextBlock Grid.Row="1" Text="{l:Loc Img_PageIntro}" Style="{StaticResource CaptionText}" Margin="0,4,0,12" Visibility="{DynamicResource UiHintVisibility}" />
+            <TabControl Grid.Row="1" Style="{DynamicResource TabStrip}" ItemsSource="{Binding Workspaces}" SelectedItem="{Binding Workspace}"
+                        Margin="0,4,0,12" ItemTemplate="{StaticResource EnumItemTemplate}" ContentTemplate="{StaticResource EmptyTemplate}" />
 
             <!-- ===== Что нужно для начала: движок и модель ===== -->
             <Border Grid.Row="2" Style="{StaticResource NoticeCard}" Visibility="{Binding IsSetupNeeded, Converter={StaticResource BoolToVisibility}}">
@@ -118,6 +133,9 @@
                         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12">
                             <StackPanel>
                                 <WrapPanel>
+                                    <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding QueueUpscaleCommand}" IsEnabled="{Binding UpscaleReady}"
+                                            Visibility="{Binding IsUpscale, Converter={StaticResource BoolToVisibility}}" Content="{l:Loc Img_Upscale}" Margin="0,0,8,4" />
+                                    <WrapPanel Visibility="{Binding IsUpscale, Converter={StaticResource InverseBoolToVisibility}}">
                                     <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" />
@@ -127,6 +145,7 @@
                                     <Button Command="{Binding Final2KCommand}" Content="{Binding Final2KText}" Margin="0,0,8,4" ToolTip="{Binding Final2KHint}"
                                             Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" />
                                     <Button Command="{Binding QueueRetryCommand}" Content="{l:Loc Img_AddRetry}" ToolTip="{l:Loc Img_RetryHint}" Margin="0,0,8,4" />
+                                    </WrapPanel>
                                     <Button Command="{Binding CancelCommand}" Margin="0,0,8,4"
                                             Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" ToolTip="{l:Loc Img_CancelHint}">
                                         <StackPanel Orientation="Horizontal">
@@ -209,6 +228,32 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </Expander>
+                            <StackPanel Visibility="{Binding IsUpscale, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Visibility="{Binding UpscaleReady, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <TextBlock Text="{l:Loc Img_UpscaleIntro}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" Margin="0,0,0,8" />
+                                    <WrapPanel>
+                                        <Button Content="{l:Loc Img_UpscaleInstall}" Command="{Binding InstallUpscalerCommand}" Margin="0,0,8,4" />
+                                        <Button Content="{l:Loc Common_Cancel}" Command="{Binding InstallUpscalerCancelCommand}"
+                                                Visibility="{Binding InstallingUpscaler, Converter={StaticResource BoolToVisibility}}" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding InstallMessage}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Command="{Binding PickUpscaleCommand}" HorizontalContentAlignment="Stretch" Margin="0,8,0,8"
+                                        MinHeight="112" Height="Auto" Padding="12" ToolTip="{l:Loc Img_UpscaleDrop}">
+                                    <StackPanel>
+                                        <Image Source="{Binding UpscaleImage.Thumb}" MaxHeight="112" Stretch="Uniform" />
+                                        <TextBlock Text="{Binding UpscaleImage.Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{l:Loc Img_UpscaleDrop}" TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource CaptionText}" />
+                                    </StackPanel>
+                                </Button>
+                                <WrapPanel>
+                                    <Button Content="{l:Loc Img_PickInitButton}" Command="{Binding PickUpscaleCommand}" Margin="0,0,8,4" />
+                                    <Button Content="{l:Loc Img_Paste}" Command="{Binding PasteImageCommand}" Margin="0,0,8,4" />
+                                </WrapPanel>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UpscaleOptionsTemplate}" HorizontalContentAlignment="Stretch" />
+                                <TextBlock Text="{Binding UpscaleSummary}" Style="{StaticResource StatText}" Margin="0,12,0,0" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding IsUpscale, Converter={StaticResource InverseBoolToVisibility}}">
                             <!-- Модель и состояние генератора -->
                             <TextBlock Text="{l:Loc Img_Model}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
                             <DockPanel>
@@ -532,6 +577,13 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
+                            <StackPanel Visibility="{Binding UpscaleReady, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
+                                <CheckBox Content="{l:Loc Img_UpscaleAuto}" IsChecked="{Binding AutoUpscale}" />
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UpscaleOptionsTemplate}" HorizontalContentAlignment="Stretch"
+                                                Visibility="{Binding AutoUpscale, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding AutoUpscaleSummary}" Style="{StaticResource StatText}" Margin="0,4,0,0"
+                                           Visibility="{Binding AutoUpscale, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
                             <!-- Дополнительно -->
                             <Expander Header="{l:Loc Img_Advanced}" Margin="0,12,0,0" IsExpanded="{DynamicResource UiAdvancedExpanded}"
                                       Visibility="{DynamicResource UiAdvancedVisibility}">
@@ -645,7 +697,7 @@
                                             ToolTip="{l:Loc Img_ResetPresetHint}" />
                                 </StackPanel>
                             </Expander>
-
+                            </StackPanel>
                         </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
@@ -768,6 +820,7 @@
                                     </Button>
                                     <CheckBox IsChecked="{Binding IsComparing}" Content="{l:Loc Img_Compare}" Margin="12,0,0,0" VerticalAlignment="Center"
                                               Visibility="{Binding CanCompare, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Command="{Binding UpscaleSelectedCommand}" CommandParameter="{Binding SelectedImage}" Content="{l:Loc Img_Upscale}" Margin="8,0,0,0" />
                                     <Button Command="{Binding UseAsRefCommand}" CommandParameter="{Binding SelectedImage}" Content="{l:Loc Img_UseAsRef}" Margin="12,0,0,0"
                                             ToolTip="{l:Loc Img_UseAsRefHint}" />
                                     <Button Command="{Binding ReuseParamsCommand}" CommandParameter="{Binding SelectedImage}" Content="{l:Loc Img_Reuse}" Margin="8,0,0,0"

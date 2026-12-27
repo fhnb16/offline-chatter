@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,13 +25,30 @@ public sealed partial class ImageEngineViewModel
     [ObservableProperty] private bool _webCaddy;
     [ObservableProperty] private string? _webMessage;
     [ObservableProperty] private string? _webUrl;
-    [ObservableProperty] private bool _webEditable = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanStopWeb))] private bool _webEditable = true;
+    public bool CanStopWeb => !WebEditable || _i.WebEnabled;
     private CancellationTokenSource? _webOperation;
     private bool _passwordError;
     public bool SupportsCaddy => OsInfo.IsWin10OrNewer && Environment.Is64BitOperatingSystem;
-    public ListenOption[] WebAddresses => ListenOptions.Where(x => x.Address != EngineSettings.AnyAddress).ToArray();
+    public IReadOnlyList<ListenOption> WebAddresses { get; }
     public string PasswordHint => L.Get(string.IsNullOrEmpty(_i.WebPasswordProtected) ? "ImgWeb_NewPassword" : "ImgWeb_SavedPassword");
     private CaddyPlugin Caddy => new(_s.Paths.Plugins);
+
+    partial void OnWebAddressChanged(ListenOption value) => SaveWebChoices();
+    partial void OnWebOpenChanged(bool value) => SaveWebChoices();
+    partial void OnWebCaddyChanged(bool value) => SaveWebChoices();
+
+    private void SaveWebChoices()
+    {
+        if (!WebEditable || WebAddress == null) return;
+        // After a failed automatic start, never expose a changed address or access mode without a new start.
+        _i.WebEnabled = false;
+        _i.WebListenAddress = WebAddress.Address;
+        _i.WebOpen = WebOpen;
+        _i.WebCaddy = WebCaddy;
+        OnPropertyChanged(nameof(CanStopWeb));
+        _ = Task.Run(_s.Settings.Save);
+    }
 
     // PasswordBox has no bindable Password property.
     public void SetWebPassword(string password)
@@ -72,8 +89,13 @@ public sealed partial class ImageEngineViewModel
         _s.ImageWeb = null;
         WebUrl = null;
         WebMessage = null;
-        WebOpen = false;
         WebEditable = _webOperation == null;
+        if (_i.WebEnabled)
+        {
+            _i.WebEnabled = false;
+            OnPropertyChanged(nameof(CanStopWeb));
+            _ = Task.Run(_s.Settings.Save);
+        }
     }
 
     private static string ConnectionStatus(ImageWebHost host, int port, bool ready)
@@ -118,12 +140,6 @@ public sealed partial class ImageEngineViewModel
             await Task.Run(() =>
             {
                 if (plugin != null && !File.Exists(plugin.Exe)) throw new FileNotFoundException(L.Get("ImgWeb_Download"));
-                _s.Settings.Update(s =>
-                {
-                    s.Images.WebPort = port;
-                    s.Images.WebDomain = domain;
-                    s.Images.WebCertificate = savedThumb;
-                });
                 ct.ThrowIfCancellationRequested();
                 host = new ImageWebHost(address, plugin == null ? port : EngineProcess.FreePort(),
                     thumb, password, open, ImagesViewModel.WebAsset, images.HandleWebAsync);
@@ -143,6 +159,15 @@ public sealed partial class ImageEngineViewModel
                     var note = ConnectionStatus(host, port, ok);
                     WebMessage = ok ? (L.Get(open ? "ImgWeb_OpenHint" : "ImgWeb_Private") + " " + note).Trim() : note;
                     if (!ok && plugin == null) return;
+                    if (checks == 0 && (!_i.WebEnabled || _i.WebPort != port || _i.WebDomain != domain || _i.WebCertificate != savedThumb))
+                    {
+                        _i.WebPort = port;
+                        _i.WebDomain = domain;
+                        _i.WebCertificate = savedThumb;
+                        _i.WebEnabled = true;
+                        await Task.Run(_s.Settings.Save);
+                        ct.ThrowIfCancellationRequested();
+                    }
                     WebUrl = ok ? host.Url : null;
                 }
                 checks++;
@@ -160,7 +185,6 @@ public sealed partial class ImageEngineViewModel
             _s.ImageWeb = null;
             WebUrl = null;
             WebEditable = true;
-            WebOpen = false;
         }
     }
 }

@@ -166,7 +166,8 @@ public partial class ImagesView : UserControl
         if (Vm == null || Keyboard.Modifiers != ModifierKeys.Control) return;
         if (e.Key == Key.Enter)
         {
-            if (Vm.GenerateCommand.CanExecute(null)) Vm.GenerateCommand.Execute(null);
+            var command = Vm.IsUpscale ? Vm.QueueUpscaleCommand : Vm.GenerateCommand;
+            if (command.CanExecute(null)) command.Execute(null);
             e.Handled = true;
             return;
         }

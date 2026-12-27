@@ -34,7 +34,8 @@ public sealed partial class MainViewModel : ObservableObject
         Chat = new ChatPageViewModel(services, Server, InspectorLayout);
         Register(Chat);
         Register(new SettingsViewModel(services, this));
-        Register(new EngineViewModel(services, this));
+        var engine = new EngineViewModel(services, this);
+        Register(engine);
         Register(new ModelsViewModel(services, this));
         Register(new ProvidersViewModel(services));
         Register(new BenchmarksViewModel(services, this));
@@ -58,6 +59,10 @@ public sealed partial class MainViewModel : ObservableObject
         _currentPage = Chat;
         Chat.IsCompact = IsCompact;
         Chat.Endpoint.Active = true;
+
+        // Web requests need the shared queue and gallery even when the app opens in chat.
+        if (services.Settings.Current.Images.WebEnabled)
+            engine.ImageEngine.StartWebCommand.Execute(null);
     }
 
     public AppServices Services { get; }

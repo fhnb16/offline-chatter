@@ -280,6 +280,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     {
         _s = services;
         _main = main;
+        _ = CheckUpscalerAsync();
         _clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _clock.Tick += (_, _) => UpdateElapsed();
         _s.ImageModels.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshModels));
@@ -406,7 +407,7 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     public bool HasEngine => _activeEngine != null;
     public bool HasReadyModel => SelectedModel?.IsReady == true;
-    public bool IsSetupNeeded => !HasEngine || !HasReadyModel;
+    public bool IsSetupNeeded => !IsUpscale && (!HasEngine || !HasReadyModel);
 
     public string ServerStateText
     {
@@ -683,6 +684,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (_typingWidth != true) SetSizeText(width: true);
         RememberRatio();
         OnPropertyChanged(nameof(SizeText));
+        OnPropertyChanged(nameof(AutoUpscaleSummary));
         UpdateRefInfo();
         UpdateWarnings();
         SyncAspect();
@@ -694,6 +696,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (_typingWidth != false) SetSizeText(width: false);
         RememberRatio();
         OnPropertyChanged(nameof(SizeText));
+        OnPropertyChanged(nameof(AutoUpscaleSummary));
         UpdateRefInfo();
         UpdateWarnings();
         SyncAspect();
@@ -1188,12 +1191,14 @@ public sealed partial class ImagesViewModel : PageViewModel
     {
         if (Preset is not { } p) return;
         var seed = SelectedImage?.Params?.Seed is { } s and >= 0 ? s : long.TryParse(Seed, out var cur) ? cur : -1;
-        var (w, h) = ImageInputPolicy.SizeForSource(Width, Height, p.NativeEditSide ?? 2048, p.RoundTo);
+        var (w, h) = ImageInputPolicy.SizeForSource(Width, Height, (p.NativeEditSide ?? 2048) / FinalScale, p.RoundTo);
         QueueGeneration(g =>
         {
             g.Width = w;
             g.Height = h;
-            g.SizeScale = 2;
+            g.SizeScale = AutoUpscale ? 1 : 2;
+            g.LongSide = null;
+            g.SizeFromRef = false;
             if (seed >= 0) g.Seed = seed;
         }, fitToVram: true);
     }
@@ -1217,7 +1222,9 @@ public sealed partial class ImagesViewModel : PageViewModel
             return;
         }
         var settings = _s.Settings.Current.Images;
-        if (!Enqueue(new Generation(model, p, SnapshotInputs(p), settings.PreviewMode, Math.Max(1, settings.PreviewInterval), fitToVram), retry))
+        var upscale = AutoUpscale ? SelectedUpscale : null;
+        if (upscale != null && !CheckUpscale(upscale, p.Width, p.Height)) return;
+        if (!Enqueue(new Generation(model, p, SnapshotInputs(p), settings.PreviewMode, Math.Max(1, settings.PreviewInterval), fitToVram, Upscale: upscale), retry))
         {
             Error = L.Get("Img_QueueFull");
             return;
@@ -1333,21 +1340,7 @@ public sealed partial class ImagesViewModel : PageViewModel
                 var items = Save(result, p, model, request, inputs.SourceImageName, protectedId);
                 return (items, ComparisonPreview(request, inputs));
             });
-            foreach (var item in saved)
-            {
-                item.JobKey = job.Key;
-                item.Before = before;
-                Gallery.Insert(0, item);
-            }
-            if (Gallery.Count > _galleryLimit)
-            {
-                HasEarlier = true;
-                while (Gallery.Count > _galleryLimit) Gallery.RemoveAt(Gallery.Count - 1);
-            }
-            _cursor = Gallery.LastOrDefault()?.WebId;
-            OnPropertyChanged(nameof(HasGallery));
-            SelectedImage = saved.FirstOrDefault();
-            IsComparing = before != null;
+            PublishResults(saved, before, job.Key);
             LastStats = L.F("Img_Stats", result.Images.Count, result.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture),
                 p.Seed.ToString(CultureInfo.InvariantCulture), result.Endpoint);
             ConditioningText = DescribeConditioning(result, expectCached, request);
@@ -1361,6 +1354,7 @@ public sealed partial class ImagesViewModel : PageViewModel
                 refs = request.RefImages.Count, promptImages = request.PromptImages.Count, mask = request.MaskImage != null, tiling = request.VaeTiling,
                 condMs = (long?)result.ConditioningTime?.TotalMilliseconds, spi = result.SecondsPerStep,
             });
+            if (job.Upscale != null) return await RunUpscaleAsync(job, p, result.Images, cts);
             return new(null, SecondsPerStep: result.SecondsPerStep);
         }
         catch (OperationCanceledException)
@@ -1892,6 +1886,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     private void UseAsRef(GalleryItem? item)
     {
         if (item == null) return;
+        Workspace = ImageWorkspace.Generate;
         if (CanEdit)
         {
             Mode = ImageMode.Edit;
@@ -1909,6 +1904,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     private void ReuseParams(GalleryItem? item)
     {
         if (item?.Params is not { } p) return;
+        Workspace = ImageWorkspace.Generate;
         LoadParams(p);
         Seed = p.Seed >= 0 ? p.Seed.ToString(CultureInfo.InvariantCulture) : string.Empty;
     }
@@ -1956,7 +1952,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(HasDroppedParams))]
     private ImageGenParams? _droppedParams;
 
-    public bool HasDroppedParams => DroppedParams != null;
+    public bool HasDroppedParams => !IsUpscale && DroppedParams != null;
 
     [RelayCommand]
     private void RestoreDroppedParams()

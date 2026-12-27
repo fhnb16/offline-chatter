@@ -185,6 +185,7 @@ public sealed partial class ImagesViewModel
     private void AddImage(GenImage img, string name, bool forceRef = false, string? sourceImageName = null)
     {
         var item = RefImageItem.Create(img, name, sourceImageName);
+        if (IsUpscale) { UpscaleImage = item; return; }
         if (!forceRef && Mode == ImageMode.ImageToImage && (InitImage == null || !CanEdit))
         {
             InitImage = item;
@@ -210,7 +211,8 @@ public sealed partial class ImagesViewModel
     }
 
     /// <summary>Файлы (перетаскивание, выбор, «продолжить правку»): читаются в фоне; параметры PNG программы можно восстановить.</summary>
-    public Task AddFilesAsync(IEnumerable<string> paths, bool restoreParams = true) => AddFilesCoreAsync(paths.ToList(), restoreParams, forceRef: false);
+    public Task AddFilesAsync(IEnumerable<string> paths, bool restoreParams = true) =>
+        IsUpscale ? LoadUpscaleAsync(paths.FirstOrDefault()) : AddFilesCoreAsync(paths.ToList(), restoreParams, forceRef: false);
 
     private async Task AddFilesCoreAsync(IReadOnlyList<string> paths, bool restoreParams, bool forceRef)
     {

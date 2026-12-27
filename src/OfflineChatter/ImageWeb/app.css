@@ -49,7 +49,15 @@ button:active,a:active { opacity: .7 }
 .tabs__item[aria-pressed=true] { background: var(--bg); color: var(--accent); font-weight: 600 }
 .tabs__item svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 .panel { padding: 20px; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line); min-width: 0 }
-.login,.editor,.stage,.page--current { display: grid !important; gap: 16px; align-content: start }
+.studio-tools,.upscale { display: grid; gap: 12px; min-width: 0 }
+.studio-tools__switch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 4px; background: var(--bg); border-radius: var(--radius) }
+.studio-tools__switch button { padding: 8px 4px }
+.studio-tools__switch [aria-pressed=true] { color: var(--accent); background: var(--paper); font-weight: 600 }
+.upscale__source { border: 1px dashed var(--line); padding: 12px; border-radius: var(--field); text-align: center; cursor: pointer }
+.upscale__source img { width: 100%; max-height: 240px; object-fit: contain }
+.upscale__source input { width: 100% }
+.upscale .stat:empty { display: none }
+.login,.editor:not([hidden]),.stage,.page--current { display: grid !important; gap: 16px; align-content: start }
 .login[hidden] { display: none !important }
 .login { width: min(440px,calc(100% - 32px)); margin: 12vh auto 0; padding: 24px }
 #create { grid-template-columns: minmax(360px, 40%) minmax(0,1fr); align-items: start }
@@ -149,6 +157,8 @@ summary { padding: 12px 0; color: var(--ink) }
   #create { grid-template-columns: minmax(0,1fr) }
   .stage { position: static }
   .editor { gap: 12px }
+  .upscale__source img { max-height: min(164px,22vh) }
+  .upscale { gap: 8px }
   .editor .fields { gap: 8px 12px }
   .stage__frame { min-height: 168px }
   .tabs { position: fixed; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); inset-inline: 8px; margin: 0 auto; width: min(96%,460px); flex-wrap: nowrap; border: 1px solid var(--line) }
