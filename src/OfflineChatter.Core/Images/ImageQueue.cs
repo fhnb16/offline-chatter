@@ -34,6 +34,17 @@ public sealed class ImageQueue<T>
     public IReadOnlyList<ImageJob<T>> Jobs => _jobs;
     public ImageJob<T>? Active { get; private set; }
 
+    public bool Paused { get; set; }
+
+    public bool MoveNext(string id)
+    {
+        var job = _jobs.FirstOrDefault(j => j.Id == id && j != Active && !j.Finished);
+        if (job == null) return false;
+        _jobs.Remove(job);
+        _jobs.Insert(0, job);
+        return true;
+    }
+
     public ImageJob<T>? Add(T input, bool retry, long bytes)
     {
         if (bytes < 0 || bytes > MaxBytes || _jobs.Count(j => !j.Finished) >= 32) return null;
@@ -47,7 +58,7 @@ public sealed class ImageQueue<T>
 
     public ImageJob<T>? StartNext(DateTime utcNow)
     {
-        if (Active != null) return null;
+        if (Paused || Active != null) return null;
         var job = _jobs.FirstOrDefault(j => !j.Finished && (j.RetryAt == null || j.RetryAt <= utcNow));
         if (job == null) return null;
         Active = job;

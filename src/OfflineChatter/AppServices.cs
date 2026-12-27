@@ -60,7 +60,6 @@ public sealed class AppServices : IDisposable
         ImageServer = new ImageServer(paths.ImageEngine);
         ImageLog = new JsonlLogger(paths.Logs, "image-engine", log.MaxFileSizeMb * 1024L * 1024L, log.MaxFiles, LogLevel.Info);
         ImageServer.OutputLine += (_, line) => ImageLog.Write(LogLevel.Info, "sd-server", line);
-        ImageServer.StateChanged += (_, _) => UpdateImageProxy();
         Webp = new Core.Images.WebpPlugin(System.IO.Path.Combine(paths.Plugins, "webp"));
     }
 
@@ -202,13 +201,18 @@ public sealed class AppServices : IDisposable
     /// Убедиться, что sd-server запущен с этой моделью и параметрами; иначе (пере)запустить.
     /// При общей видеопамяти сначала останавливается llama-server (если его не держит публичный API).
     /// </summary>
-    public async Task<bool> EnsureImageServerAsync(ImageModel model, CancellationToken ct, bool forGeneration = false, bool restart = false)
+    public async Task<bool> EnsureImageServerAsync(ImageModel model, CancellationToken ct, bool forGeneration = false, bool restart = false, ImageTrial? trial = null)
     {
         using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct);
         await _imageGate.WaitAsync(ct).ConfigureAwait(false);
         lock (_imageStartupLock) _imageStartup = startup;
         try
         {
+            if (!forGeneration && ImageBusy)
+            {
+                ImageServerError = Localization.L.Get("Img_EngineBusy");
+                return false;
+            }
             var engine = ImageEngines.Active;
             if (engine == null)
             {
@@ -224,6 +228,7 @@ public sealed class AppServices : IDisposable
             startup.Token.ThrowIfCancellationRequested();
             var memory = HardwareProbe.Memory();
             var options = ResolveImageLaunch(model, flags, memory.total);
+            trial?.Apply(options);
             var signature = engine.Id + "|" + Newtonsoft.Json.JsonConvert.SerializeObject(options) + "|" + model.Family;
             if (!restart && ImageServer.State == ServerState.Ready && signature == _imageSignature)
             {
@@ -317,12 +322,19 @@ public sealed class AppServices : IDisposable
         await _imageGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (Settings.Current.Images.ExposeApi || ImageServer.StartedAt != session) return false;
+            if (ImageServer.StartedAt != session || (Settings.Current.Images.ExposeApi && !cancelled && failure == ImageFailureKind.Unknown)) return false;
             if (failure == ImageFailureKind.RamExhausted) _imageRamRecoveryModelId = ImageServer.Model?.Id;
             if (!ImageServer.IsRunning || (!cancelled && failure == ImageFailureKind.Unknown && !NeedsImageMemoryRelease())) return false;
 
-            Log.Info("Images", "Releasing sd-server memory after generation", new { failure, cancelled });
-            return await StopImageServerCoreAsync().ConfigureAwait(false);
+            var availableMb = HardwareProbe.Memory().available >> 20;
+            var serverPrivateMb = ImageServer.PrivateMemoryBytes() >> 20;
+            var stopped = await StopImageServerCoreAsync().ConfigureAwait(false);
+            Log.Info("Images", "Releasing sd-server memory after generation", new
+            {
+                failure, cancelled, availableMb, serverPrivateMb, stopped,
+                availableAfterMb = HardwareProbe.Memory().available >> 20,
+            });
+            return stopped;
         }
         finally
         {
@@ -385,7 +397,7 @@ public sealed class AppServices : IDisposable
         EnsureImageApiKey();
         var model = ActiveImageModel;
         if (model == null) return Localization.L.Get("Img_NoModel");
-        if (await EnsureImageServerAsync(model, ct).ConfigureAwait(false))
+        if ((Settings.Current.Images.ExposeApi && ImageBusy) || await EnsureImageServerAsync(model, ct).ConfigureAwait(false))
         {
             UpdateImageProxy();
             return ImageProxyError;
@@ -395,6 +407,8 @@ public sealed class AppServices : IDisposable
 
     public Core.Images.ImageWebHost? ImageWeb { get; set; }
     private AuthProxy? _imageProxy;
+    internal Func<string, string, string, byte[], CancellationToken, Task<System.Net.Http.HttpResponseMessage>>? ImageApiHandler { get; set; }
+    private readonly object _imageProxyLock = new();
     private ProviderRelay? _providerRelay;
     private readonly object _relayLock = new();
 
@@ -431,14 +445,18 @@ public sealed class AppServices : IDisposable
 
     /// <summary>
     /// Публичный API изображений: прокси с проверкой ключа на выбранном адресе и порту → sd-server на петле.
-    /// Пересоздаётся при перезапуске генератора (новый внутренний порт) и при смене настроек.
+    /// Порт клиентов не зависит от перезапусков sd-server и смены модели.
     /// </summary>
     public void UpdateImageProxy()
     {
+        lock (_imageProxyLock) UpdateImageProxyLocked();
+    }
+
+    private void UpdateImageProxyLocked()
+    {
         var i = Settings.Current.Images;
-        var srv = ImageServer;
-        var wanted = i.ExposeApi && srv.State == ServerState.Ready;
-        if (wanted && _imageProxy != null && _imageProxy.UpstreamPort == srv.Port && _imageProxy.Port == i.Port && _imageProxy.ListenAddress == i.ListenAddress)
+        var wanted = i.ExposeApi && ImageApiHandler != null;
+        if (wanted && _imageProxy != null && _imageProxy.Port == i.Port && _imageProxy.ListenAddress == i.ListenAddress)
             return;
         _imageProxy?.Dispose();
         _imageProxy = null;
@@ -446,7 +464,7 @@ public sealed class AppServices : IDisposable
         if (wanted)
         {
             EnsureImageApiKey();
-            var proxy = new AuthProxy(i.ListenAddress, i.Port, srv.Port, () => Secrets.UnprotectOrEmpty(Settings.Current.Images.ApiKeyProtected));
+            var proxy = new AuthProxy(i.ListenAddress, i.Port, () => Secrets.UnprotectOrEmpty(Settings.Current.Images.ApiKeyProtected), ImageApiHandler!);
             ImageProxyError = proxy.Start();
             if (ImageProxyError == null) _imageProxy = proxy;
         }
@@ -834,8 +852,11 @@ public sealed class AppServices : IDisposable
 
     private int _forwarderPort;
 
+    public bool ShuttingDown { get; private set; }
+
     public void Dispose()
     {
+        ShuttingDown = true;
         // MCP-серверы получают свой срок на выход параллельно друг с другом и с остановкой движков, а не по очереди
         var mcpStop = Task.Run(() => Core.Mcp.McpClient.DisposeAll(Tools.Clients.Values.ToArray(), TimeSpan.FromSeconds(3)));
         ImageWeb?.Dispose();

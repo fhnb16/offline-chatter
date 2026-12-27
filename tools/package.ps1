@@ -22,6 +22,8 @@ foreach ($f in 'OfflineChatter.exe', 'OfflineChatter.exe.config') {
     Copy-Item (Join-Path $BinDir $f) $app
 }
 
+& (Join-Path $PSScriptRoot 'size-report.ps1') -Exe (Join-Path $app 'OfflineChatter.exe') -Report (Join-Path $Out 'size-report.csv')
+
 function Write-Text([string]$Path, [string]$Text) {
     New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
     [IO.File]::WriteAllText($Path, $Text.Replace("`r`n", "`n").Replace("`n", "`r`n"), [Text.UTF8Encoding]::new($true))

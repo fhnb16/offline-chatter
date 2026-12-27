@@ -28,6 +28,7 @@ public sealed class AppPaths
     public string ImageEngine => Path.Combine(Root, "engine-sd");
     /// <summary>Сгенерированные изображения по умолчанию.</summary>
     public string Images => Path.Combine(Root, "images");
+    public string ImageQueue => Path.Combine(Root, "image-queue");
     public string ImageModelsFile => Path.Combine(Config, "image-models.json");
     public string ImagePromptHistoryFile => Path.Combine(Config, "image-prompt-history.json");
     public string Config => Path.Combine(Root, "config");

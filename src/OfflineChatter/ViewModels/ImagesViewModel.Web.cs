@@ -86,13 +86,28 @@ public sealed partial class ImagesViewModel
                         }).ToArray() };
                 }).ToArray();
                 var settings = _s.Settings.Current.Images;
+                await _loraScan;
                 var loras = await ui.InvokeAsync(() => Loras.Select(l => l.Value).ToArray());
                 return Json(new { models, loras, settings.ActiveModelId, settings.KeepAspect, ImageInputPolicy.LongSidePresets, settings.PreviewMode, settings.PreviewInterval,
                     settings.AutoVaeTiling, settings.VaeTileSize, settings.LimitInputSize, ImagePresets.Samplers, ImagePresets.Schedulers,
                     caches = CacheModes.Select(x => x.Value), engine = _s.ImageEngines.Active != null });
             }
-            if (method == "GET" && target == "/api/state")
-                return Json(await ui.InvokeAsync(WebState));
+            if (method == "POST" && target == "/api/state")
+            {
+                var owner = Encoding.ASCII.GetString(body);
+                return Json(await ui.InvokeAsync(() => WebState(owner)));
+            }
+            if (method == "GET" && Regex.IsMatch(target, @"\A/api/gallery(?:/[0-9a-f]{32})?\z"))
+            {
+                var cursor = target.Length == 12 ? null : target.Substring(13);
+                var page = _index.Page(_s.ImagesFolder, cursor, GalleryLimit, true, ct);
+                return Json(new
+                {
+                    items = page.Items.Where(f => SafeOutput(f.Path) && ReadSidecar(f.Path)?.Params != null)
+                        .Select(f => new { id = f.Id, f.Caption }).ToArray(),
+                    next = page.HasMore ? page.Items.Last().Id : null
+                });
+            }
             if (method == "GET" && target == "/api/preview")
             {
                 var image = await ui.InvokeAsync(() => LivePreview);
@@ -101,8 +116,16 @@ public sealed partial class ImagesViewModel
             }
             if (method == "GET" && Regex.IsMatch(target, @"\A/api/(thumb|image|params)/[a-f0-9]{32}\z"))
             {
-                var item = await ui.InvokeAsync(() => Gallery.FirstOrDefault(g => g.WebId == target.Substring(target.LastIndexOf('/') + 1) && IsOutput(g)));
-                if (item == null || !SafeOutput(item.Path)) return Problem("ImgWeb_Gone", 404);
+                var id = target.Substring(target.LastIndexOf('/') + 1);
+                var item = await ui.InvokeAsync(() => Gallery.FirstOrDefault(g => g.WebId == id && IsOutput(g)));
+                var path = item?.Path ?? _index.Resolve(id)?.Path;
+                if (path == null || !SafeOutput(path)) return Problem("ImgWeb_Gone", 404);
+                if (item == null)
+                {
+                    var sidecar = ReadSidecar(path);
+                    if (sidecar?.Params == null) return Problem("ImgWeb_Gone", 404);
+                    item = new GalleryItem(path, null, sidecar.Params, null);
+                }
                 if (target.StartsWith("/api/params/", StringComparison.Ordinal))
                 {
                     var p = item.Params!;
@@ -110,8 +133,8 @@ public sealed partial class ImagesViewModel
                     json["Seed"] = p.Seed.ToString();
                     return Json(json);
                 }
-                if (target.StartsWith("/api/thumb/", StringComparison.Ordinal) && item.Thumb != null)
-                    return Bytes(ImagePrep.EncodePng(item.Thumb), "image/png");
+                if (target.StartsWith("/api/thumb/", StringComparison.Ordinal) && (item.Thumb ?? GalleryThumb(item.Path)) is { } thumb)
+                    return Bytes(ImagePrep.EncodePng(thumb), "image/png");
                 ct.ThrowIfCancellationRequested();
                 var content = new StreamContent(new FileStream(item.Path, FileMode.Open, FileAccess.Read,
                     FileShare.Read | FileShare.Delete, 81920, true));
@@ -124,16 +147,19 @@ public sealed partial class ImagesViewModel
                 return await ui.InvokeAsync(() =>
                 {
                     ct.ThrowIfCancellationRequested();
+                    var job = _queue.Jobs.FirstOrDefault(j => j.Id == id);
+                    if (job?.Input.Owner == null || job.Input.Owner != Encoding.ASCII.GetString(body))
+                        return Problem("Img_ForeignJob", 403);
                     if (target.StartsWith("/api/cancel/", StringComparison.Ordinal))
                         return CancelJob(id) ? Json(new { }) : Problem("ImgWeb_Gone", 409);
-                    var job = _queue.Jobs.FirstOrDefault(j => j.Id == id && j.Finished);
-                    if (job == null) return Problem("ImgWeb_Gone", 409);
+                    if (!job.Finished) return Problem("ImgWeb_Gone", 409);
                     return Enqueue(job.Input, job.MaxAttempts > 1) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
                 });
             }
             if (method == "POST" && target == "/api/jobs") return await SubmitWebAsync(body, ct);
             return Problem("ImgWeb_Gone", 404);
         }
+        catch (FileNotFoundException) { return Problem("ImgWeb_Gone", 404); }
         catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or NotSupportedException)
         { return Problem("ImgWeb_Invalid"); }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -152,15 +178,16 @@ public sealed partial class ImagesViewModel
             && ((day.Attributes | file.Attributes) & FileAttributes.ReparsePoint) == 0;
     }
 
-    private object WebState() => new
+    private object WebState(string owner) => new
     {
+        paused = _queue.Paused,
         jobs = _queue.Jobs.Select(j => new
         {
-            j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
+            mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
             active = j == _queue.Active, j.Input.Parameters.Prompt, j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),
             error = j.Error == null ? null : Regex.Replace(j.Error.Split('\n')[0], @"(?i)([a-z]:\\|\\\\).*", "…")
         }).ToArray(),
-        gallery = Gallery.Where(IsOutput).Select(g => new { id = g.WebId, g.Caption }).ToArray(),
+        gallery = Gallery.Where(IsOutput).Take(GalleryLimit).Select(g => new { id = g.WebId, g.Caption }).ToArray(),
         progress = (int)ProgressValue, ProgressText, Status, preview = ShowLivePreview,
     };
 
@@ -168,7 +195,7 @@ public sealed partial class ImagesViewModel
     {
         var data = JsonConvert.DeserializeObject<ImageWebRequest>(Encoding.UTF8.GetString(body),
             new JsonSerializerSettings { MaxDepth = 10, CheckAdditionalContent = true, MissingMemberHandling = MissingMemberHandling.Error });
-        if (data == null) return Problem("ImgWeb_Invalid");
+        if (data?.Owner == null || !Guid.TryParseExact(data.Owner, "N", out _)) return Problem("ImgWeb_Invalid");
         var model = _s.ImageModels.Find(data.Model);
         if (model == null || !model.IsReady) return Problem("Img_NoModel");
         if (_s.ImageEngines.Active == null) return Problem("Img_NoEngine");
@@ -186,7 +213,7 @@ public sealed partial class ImagesViewModel
         {
             ct.ThrowIfCancellationRequested();
             if (p.Seed < 0) p.Seed = _seeds.Next();
-            var job = new Generation(model, p, inputs, data.Preview, data.Interval, data.FitToVram, data.Force);
+            var job = new Generation(model, p, inputs, data.Preview, data.Interval, data.FitToVram, data.Force, Owner: data.Owner);
             return Enqueue(job, data.Retry) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
         });
     }

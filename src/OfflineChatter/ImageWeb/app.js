@@ -1,6 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const tabs = document.querySelectorAll('.tabs__item');
+let owner = localStorage.getItem('imageOwner');
+if (!owner || !/^[a-f0-9]{32}$/.test(owner)) {
+  owner = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
+  localStorage.setItem('imageOwner', owner);
+}
 const android = /Android/.test(navigator.userAgent);
 let auth = '', options, state, timer, epoch = 0, installEvent, current, latest, source;
 let refs = [], maskPainted = false, drawing = false;
@@ -35,7 +40,7 @@ function page(name) {
   if (name === 'queue') $('queue').append(stage);
   else $('create').append(stage);
   window.scrollTo(0, 0);
-  if (name === 'gallery' && state) renderGallery(state.gallery);
+  if (name === 'gallery' && state) loadGallery(false);
 }
 for (const tab of tabs) tab.onclick = () => page(tab.dataset.page);
 
@@ -63,6 +68,7 @@ function disconnect() {
   $('mask').width = $('mask').height = 1;
   thumbs.disconnect();
   galleryKey = jobKey = '';
+  previousImages = []; cursor = null; galleryVersion++;
   refs = [];
   $('canvasArea').hidden = true;
   show();
@@ -72,7 +78,7 @@ async function api(path, body, binary = false) {
   const session = epoch;
   const headers = { 'X-Image-Web': '1' };
   if (auth) headers.Authorization = 'Bearer ' + auth;
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body) headers['Content-Type'] = body === owner ? 'text/plain' : 'application/json';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), body ? 55000 : 20000);
   try {
@@ -311,17 +317,18 @@ function renderJobs(jobs) {
   const rows = [...pending, ...jobs.filter(j => j.Finished).reverse()].map(job => {
     const row = node('article','job');
     const info = node('div','job__body');
-    info.append(node('p','job__prompt',job.Prompt), node('p','stat',job.state + ' · ' + job.Attempt + '/' + job.MaxAttempts + ' · ' + job.DisplayName + ' · ' + job.seed));
+    info.append(node('p','job__prompt',job.Prompt), node('p','stat',job.origin + ' · ' + job.state + ' · ' + job.Attempt + '/' + job.MaxAttempts + ' · ' + job.DisplayName + ' · ' + job.seed));
     if (job.error) info.append(node('p','job__error',job.error));
     const action = node('button','job__button',job.Finished ? '{{Common_Retry}}' : '{{Common_Cancel}}');
     action.onclick = async () => {
       action.disabled = true;
       show();
-      try { await api((job.Finished ? 'repeat/' : 'cancel/') + job.Id, '{}'); poll(); }
+      try { await api((job.Finished ? 'repeat/' : 'cancel/') + job.Id, owner); poll(); }
       catch (e) { failure(e); }
       finally { action.disabled = false; }
     };
-    row.append(info, action);
+    row.append(info);
+    if (job.mine) row.append(action);
     return row;
   });
   $('jobs').replaceChildren(...(rows.length ? rows : [node('p','','{{ImgWeb_Empty}}')]));
@@ -334,13 +341,30 @@ const thumbs = new IntersectionObserver(entries => {
     }).catch(failure);
   }
 });
+let previousImages = [], cursor, galleryVersion = 0;
+async function loadGallery(more) {
+  const version = ++galleryVersion;
+  $('earlier').disabled = true;
+  try {
+    const data = await api('gallery' + (more && cursor ? '/' + cursor : ''));
+    if (!data || version !== galleryVersion) return;
+    if (!more) previousImages = [];
+    previousImages.push(...data.items);
+    cursor = data.next;
+    $('earlier').hidden = !cursor;
+    renderGallery(previousImages);
+  } catch (e) { failure(e); }
+  finally { if (version === galleryVersion) $('earlier').disabled = false; }
+}
+$('earlier').onclick = () => loadGallery(true);
 function renderGallery(images) {
   const key = JSON.stringify(images);
   if (key === galleryKey) return;
   galleryKey = key;
-  thumbs.disconnect();
-  for (const img of $('grid').querySelectorAll('img')) if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
+  const existing = new Map(Array.from($('grid').querySelectorAll('img'), img => [img.dataset.id,img]));
   const items = images.map(item => {
+    const old = existing.get(item.id);
+    if (old) { existing.delete(item.id); return old.parentElement; }
     const button = node('button','gallery__tile');
     const img = new Image();
     img.alt = item.Caption;
@@ -350,6 +374,10 @@ function renderGallery(images) {
     button.onclick = () => view(item);
     return button;
   });
+  for (const img of existing.values()) {
+    thumbs.unobserve(img);
+    if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
+  }
   $('grid').replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
 }
 async function view(item) {
@@ -386,17 +414,22 @@ async function poll() {
   if ($('workspace').hidden) return;
   const seq = ++revision;
   try {
-    const data = await api('state');
+    const data = await api('state',owner);
     if (!data || seq !== revision) return;
     if (lost) { show(); lost = false; }
+    const old = state?.gallery || [];
     state = data;
     renderJobs(data.jobs);
-    if ($('gallery').classList.contains('page--current')) renderGallery(data.gallery);
+    if ($('gallery').classList.contains('page--current') && old[0]?.id !== data.gallery[0]?.id) {
+      const known = new Set(previousImages.map(i => i.id));
+      previousImages.unshift(...data.gallery.filter(i => !known.has(i.id)));
+      renderGallery(previousImages);
+    }
     const active = data.jobs.find(j => j.active);
     $('progress').hidden = !active;
     $('progress').value = data.progress;
     $('status').textContent = active ? (data.ProgressText || data.Status || active.state) : (data.jobs.at(-1)?.error || data.jobs.at(-1)?.state || '');
-    $('queueProgress').textContent = active ? $('status').textContent : '';
+    $('queueProgress').textContent = data.paused ? '{{Img_Paused}}' : active ? $('status').textContent : '';
     $('stageTitle').textContent = data.preview ? '{{Img_PreviewMode}}' : '{{ImgWeb_Output}}';
     const first = data.gallery[0];
     if (data.preview || first?.id !== latest?.id || $('result').dataset.live === 'yes') {
@@ -537,7 +570,7 @@ function request(retry) {
   p.Height -= p.Height % model().SizeMultiple;
   if ($('lora').value) p.Loras.push({ Path: $('lora').value, Multiplier: +$('multiplier').value });
   const result = {
-    Model: model().Id, Params: p, Retry: retry, FitToVram: $('fit').checked, Force: $('force').checked,
+    Owner: owner, Model: model().Id, Params: p, Retry: retry, FitToVram: $('fit').checked, Force: $('force').checked,
     Preview: $('previewMode').value, Interval: +$('interval').value, TileSize: +$('tile').value,
     AutoTiling: $('tiling').checked, LimitSize: $('limit').checked,
     Refs: $('refsRow').hidden ? [] : refs.map(ref => ref.src.split(',')[1])

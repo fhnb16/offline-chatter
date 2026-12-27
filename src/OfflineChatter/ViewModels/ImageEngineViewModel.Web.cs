@@ -74,6 +74,18 @@ public sealed partial class ImageEngineViewModel
         WebEditable = _webOperation == null;
     }
 
+    private static string ConnectionStatus(ImageWebHost host, int port, bool ready)
+    {
+        if (host.Stage == CertificateStage.Port) return L.F("Api_PortBusy", port);
+        if (!ready && host.PolicyErrors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch)) return L.Get("ImgWeb_Name");
+        if (!ready && host.PolicyErrors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors)) return L.Get("ImgWeb_Chain");
+        var text = ready && host.Expires is { } expiry ? L.F("ImgWeb_Expiry", expiry.ToString("g")) : "";
+        if (host.Renewed is { } renewed) text += " " + L.F("ImgWeb_Renewed", renewed.ToString("g"));
+        if (host.Stage is not (CertificateStage.None or CertificateStage.Ready))
+            text += " " + L.Get("Enum_CertificateStage_" + host.Stage);
+        return string.IsNullOrWhiteSpace(text) && !ready ? L.Get(host.UsesCaddy ? "ImgWeb_Wait" : "ImgWeb_CertHint") : text.Trim();
+    }
+
     [RelayCommand]
     private async Task StartWebAsync()
     {
@@ -126,21 +138,18 @@ public sealed partial class ImageEngineViewModel
                 {
                     var ok = !host.Url.StartsWith("https", StringComparison.Ordinal) || await host.CheckTlsAsync(port, ct);
                     ct.ThrowIfCancellationRequested();
-                    if (!ok && plugin == null)
-                    {
-                        WebMessage = L.Get("ImgWeb_CertHint");
-                        return;
-                    }
+                    var note = ConnectionStatus(host, port, ok);
+                    WebMessage = ok ? (L.Get(open ? "ImgWeb_OpenHint" : "ImgWeb_Private") + " " + note).Trim() : note;
+                    if (!ok && plugin == null) return;
                     WebUrl = ok ? host.Url : null;
-                    WebMessage = !ok ? L.Get("ImgWeb_Wait")
-                        : L.Get(open ? "ImgWeb_OpenHint" : "ImgWeb_Private");
                 }
                 checks++;
                 await Task.Delay(3000, ct);
             }
-            WebMessage = L.Get("ImgWeb_Stopped");
+            WebMessage = host.Stage == CertificateStage.None ? L.Get("ImgWeb_Stopped") : ConnectionStatus(host, port, false);
         }
         catch (OperationCanceledException) { WebMessage = null; }
+        catch (IOException ex) { WebMessage = L.F("ImgWeb_Bind", port, ex.Message); }
         catch (Exception ex) { WebMessage = ex.GetBaseException().Message; }
         finally
         {

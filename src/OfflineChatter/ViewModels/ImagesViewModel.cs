@@ -29,12 +29,41 @@ public sealed partial class ImageModelItem : ObservableObject
     {
         Model = model;
         _isActive = active;
+        Inspection = InspectAsync();
     }
 
     public ImageModel Model { get; }
     public string Title => Model.DisplayName;
     public string FamilyTitle => L.Get("Enum_ImageFamily_" + Model.Preset.Family);
-    public bool IsReady => Model.IsReady;
+    private long _size;
+    private HashSet<ImageComponent> _present = new();
+    private IReadOnlyList<ImageComponent> _missing = Array.Empty<ImageComponent>();
+    public Task Inspection { get; private set; }
+    public bool IsReady { get; private set; }
+    public bool NeedsVision { get; private set; }
+    public bool Has(ImageComponent component) => _present.Contains(component);
+
+    private int _revision;
+    private async Task InspectAsync()
+    {
+        var version = ++_revision;
+        var model = new ImageModel { Family = Model.Family, Files = new Dictionary<ImageComponent, string>(Model.Files) };
+        var snapshot = await Task.Run(() =>
+        {
+            long bytes = 0;
+            try { bytes = model.SizeBytes; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            var present = new HashSet<ImageComponent>(model.Files.Keys.Where(model.HasFile));
+            return (missing: model.Missing(), model.NeedsVisionForEdit, bytes, present);
+        });
+        if (version != _revision) return;
+        _present = snapshot.present;
+        _missing = snapshot.missing;
+        _size = snapshot.bytes;
+        NeedsVision = snapshot.NeedsVisionForEdit;
+        IsReady = model.MainFile != null && _missing.Count == 0;
+        NotifyInspection();
+    }
     public bool SupportsEdit => Model.Preset.SupportsRefImages;
 
     public string Details
@@ -42,7 +71,7 @@ public sealed partial class ImageModelItem : ObservableObject
         get
         {
             var parts = new List<string> { FamilyTitle };
-            var size = Model.SizeBytes;
+            var size = _size;
             if (size > 0) parts.Add(Units.FormatBytes(size));
             if (Model.HfRepo != null) parts.Add(Model.HfRepo);
             return string.Join(" · ", parts);
@@ -54,7 +83,7 @@ public sealed partial class ImageModelItem : ObservableObject
     {
         get
         {
-            var missing = Model.Missing();
+            var missing = _missing;
             return missing.Count == 0 ? null : L.F("Img_Missing", string.Join(", ", missing.Select(c => L.Get("Enum_ImageComponent_" + c))));
         }
     }
@@ -81,7 +110,9 @@ public sealed partial class ImageModelItem : ObservableObject
 
     public event EventHandler? FamilyChanged;
 
-    public void Refresh()
+    public void Refresh() => Inspection = InspectAsync();
+
+    private void NotifyInspection()
     {
         OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(MissingText));
@@ -108,7 +139,7 @@ public sealed class ImageComponentRow
     public string Flag => ImageServerOptions.Flag(Role);
     public bool IsRequired => Owner.Model.Preset.Required.Contains(Role);
     public string? Path => Owner.Model.Files.TryGetValue(Role, out var p) ? p : null;
-    public bool Exists => Path != null && File.Exists(Path);
+    public bool Exists => Owner.Has(Role);
     public string PathText => Path ?? L.Get(IsRequired ? "Img_FileNotSet" : "Img_FileOptional");
 }
 
@@ -159,7 +190,8 @@ public sealed class GalleryItem
     }
 
     public string Path { get; }
-    public string WebId { get; } = Guid.NewGuid().ToString("N");
+    public string WebId => _webId ??= ImageGalleryIndex.Key(Path);
+    private string? _webId;
     public BitmapSource? Thumb { get; }
     public ImageGenParams? Params { get; }
     public string Caption { get; }
@@ -235,13 +267,19 @@ public sealed partial class ImagesViewModel : PageViewModel
     private DateTime _startedAt;
     private bool _loading;
     private bool _nativeProgress;
+    private readonly ImageGalleryIndex _index = new();
     private bool _loadingGallery;
+    private string? _cursor;
+    [ObservableProperty] private bool _hasEarlier;
+    private int _galleryLimit = GalleryLimit;
     private CancellationTokenSource? _previewLoad;
 
     public ImagesViewModel(AppServices services, MainViewModel main)
     {
         _s = services;
         _main = main;
+        _s.ImageApiHandler = HandleApiAsync;
+        if (services.Settings.Current.Images.ExposeApi) _ = Task.Run(services.UpdateImageProxy);
         _clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _clock.Tick += (_, _) => UpdateElapsed();
         _s.ImageModels.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshModels));
@@ -256,6 +294,9 @@ public sealed partial class ImagesViewModel : PageViewModel
         RefImages.CollectionChanged += (_, _) => OnRefsChanged();
 
         var settings = _s.Settings.Current.Images;
+        _savePending = settings.SavePendingJobs;
+        _retentionDays = RetentionChoices.Contains(settings.PendingDays) ? settings.PendingDays : 7;
+        _ = LoadInterruptedAsync();
         _previewMode = settings.PreviewMode;
         _limitInputSize = settings.LimitInputSize;
         _keepAspect = settings.KeepAspect;
@@ -291,14 +332,24 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     public bool HasModels => Models.Count > 0;
 
-    private void RefreshModels()
+    private int _modelRevision;
+    private void RefreshModels() => _ = RefreshModelsAsync();
+
+    private async Task RefreshModelsAsync()
     {
-        var activeId = _s.ActiveImageModel?.Id;
+        var revision = ++_modelRevision;
+        var items = _s.ImageModels.Models.OrderByDescending(m => m.AddedAt).Select(m => new ImageModelItem(m, false)).ToList();
+        await Task.WhenAll(items.Select(m => m.Inspection));
+        if (revision != _modelRevision) return;
+        var activeId = _s.Settings.Current.Images.ActiveModelId ?? items.FirstOrDefault(m => m.IsReady)?.Model.Id;
         var keep = SelectedModel?.Model.Id ?? activeId;
         _loading = true;
         Models.Clear();
-        foreach (var m in _s.ImageModels.Models.OrderByDescending(m => m.AddedAt))
-            Models.Add(new ImageModelItem(m, m.Id == activeId));
+        foreach (var item in items)
+        {
+            item.IsActive = item.Model.Id == activeId;
+            Models.Add(item);
+        }
         SelectedModel = Models.FirstOrDefault(m => m.Model.Id == keep) ?? Models.FirstOrDefault(m => m.IsReady) ?? Models.FirstOrDefault();
         _loading = false;
         OnPropertyChanged(nameof(HasModels));
@@ -470,7 +521,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     public bool ShowPromptTags => Preset?.SupportsPromptImages == true && Mode != ImageMode.TextToImage;
 
     /// <summary>Правка без mmproj у GGUF-кодировщика: sd.cpp откажет — предупреждаем заранее.</summary>
-    public bool VisionMissing => Mode == ImageMode.Edit && SelectedModel?.Model.NeedsVisionForEdit == true;
+    public bool VisionMissing => Mode == ImageMode.Edit && SelectedModel?.NeedsVision == true;
 
     public string SizeText => $"{Width} × {Height}";
 
@@ -963,29 +1014,37 @@ public sealed partial class ImagesViewModel : PageViewModel
     public bool HasLoraDir => !string.IsNullOrWhiteSpace(_s.Settings.Current.Images.Launch.LoraDir);
 
     /// <summary>Файлы LoRA из папки сервера (--lora-model-dir): относительный путь с прямыми слешами — так их называет sd-server.</summary>
-    private void RefreshLoras()
+    private int _loraRevision;
+    private Task _loraScan = Task.CompletedTask;
+    private void RefreshLoras() => _loraScan = RefreshLorasAsync();
+
+    private async Task RefreshLorasAsync()
     {
         var dir = _s.Settings.Current.Images.Launch.LoraDir;
-        var keep = SelectedLora;
-        Loras.Clear();
-        Loras.Add(new ValueOption(string.Empty, L.Get("Img_LoraNone")));
-        if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+        var revision = ++_loraRevision;
+        var names = await Task.Run(() =>
         {
+            if (string.IsNullOrWhiteSpace(dir)) return Array.Empty<string>();
             try
             {
                 var root = Path.GetFullPath(dir!).TrimEnd('\\') + "\\";
-                foreach (var f in Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
-                             .Where(f => ImagePresets.IsWeightFile(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Take(500))
-                {
-                    var rel = f.Substring(root.Length).Replace('\\', '/');
-                    Loras.Add(new ValueOption(rel, rel));
-                }
+                if (!Directory.Exists(root)) return Array.Empty<string>();
+                return Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+                    .TakeWhile(_ => revision == Volatile.Read(ref _loraRevision))
+                    .Where(ImagePresets.IsWeightFile).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Take(500)
+                    .Select(f => f.Substring(root.Length).Replace('\\', '/')).ToArray();
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 Log.Warn("Images", "Cannot list LoRA folder", ex);
+                return Array.Empty<string>();
             }
-        }
+        });
+        if (revision != _loraRevision) return;
+        var keep = SelectedLora;
+        Loras.Clear();
+        Loras.Add(new ValueOption(string.Empty, L.Get("Img_LoraNone")));
+        foreach (var name in names) Loras.Add(new ValueOption(name, name));
         SelectedLora = Loras.Any(l => l.Value == keep) ? keep : string.Empty;
         OnPropertyChanged(nameof(HasLoraDir));
     }
@@ -1173,11 +1232,11 @@ public sealed partial class ImagesViewModel : PageViewModel
         ImageVramStatus? vram = null;
         try
         {
-            await RememberPromptAsync(p, cts.Token);
+            if (job.Api == null) await RememberPromptAsync(p, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
 
             // Память — до запуска генератора: иначе 2K на 8 ГБ минуты разбирает промпт и падает на первом шаге
-            var (fits, checkedInputs, measured) = await PreflightVramAsync(p, inputs, job);
+            var (fits, checkedInputs, measured) = job.Api == null ? await PreflightVramAsync(p, inputs, job) : (true, inputs, null);
             vram = measured;
             cts.Token.ThrowIfCancellationRequested();
             if (!fits) return new(Error);
@@ -1187,7 +1246,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             var previousSession = _s.ImageServer.StartedAt;
             if (!(_s.ImageServer.State == ServerState.Ready && _s.ImageServer.Model?.Id == model.Id))
                 Status = L.F("Img_LoadingModel", model.DisplayName);
-            var ok = await Task.Run(() => _s.EnsureImageServerAsync(model, cts.Token, forGeneration: true), cts.Token);
+            var ok = await Task.Run(() => _s.EnsureImageServerAsync(model, cts.Token, forGeneration: true, restart: job.Benchmark != null, trial: job.Benchmark), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             if (!ok)
             {
@@ -1228,14 +1287,25 @@ public sealed partial class ImagesViewModel : PageViewModel
                 if (_cts == cts && !cts.IsCancellationRequested) OnJobProgress(j, p);
             });
             outputMark = _s.ImageServer.LineMark;
-            var result = await Task.Run(() => client.GenerateAsync(request, cts.Token, progress));
+            var result = await Task.Run(() => job.Api == null
+                ? client.GenerateAsync(request, cts.Token, progress)
+                : job.Api.RunAsync(_s.LocalHttp, _s.ImageServer.BaseUrl, progress, cts.Token));
             cts.Token.ThrowIfCancellationRequested();
-            _condCache.Touch(condKey);
+            if (job.Api != null)
+            {
+                // Keep the original API response unchanged. Only PNGs belong to the desktop gallery.
+                var png = result.Images.Where(b => b.Length >= 8 && b[0] == 137 && b[1] == 80 && b[2] == 78 && b[3] == 71).ToList();
+                if (png.Count == 0) return new(null);
+                result = result with { Images = png };
+                if (PngMeta.ReadSize(png[0]) is { } size) (p.Width, p.Height) = size;
+            }
+            else _condCache.Touch(condKey);
             _lastConditioningUse = DateTime.UtcNow;
 
+            var protectedId = _saving.ContainsKey(job.Key) ? job.Key : null;
             var (saved, before) = await Task.Run(() =>
             {
-                var items = Save(result, p, model, request, inputs.SourceImageName);
+                var items = Save(result, p, model, request, inputs.SourceImageName, protectedId);
                 return (items, ComparisonPreview(request, inputs));
             });
             foreach (var item in saved)
@@ -1243,7 +1313,12 @@ public sealed partial class ImagesViewModel : PageViewModel
                 item.Before = before;
                 Gallery.Insert(0, item);
             }
-            while (Gallery.Count > GalleryLimit) Gallery.RemoveAt(Gallery.Count - 1);
+            if (Gallery.Count > _galleryLimit)
+            {
+                HasEarlier = true;
+                while (Gallery.Count > _galleryLimit) Gallery.RemoveAt(Gallery.Count - 1);
+            }
+            _cursor = Gallery.LastOrDefault()?.WebId;
             OnPropertyChanged(nameof(HasGallery));
             SelectedImage = saved.FirstOrDefault();
             IsComparing = before != null;
@@ -1253,7 +1328,7 @@ public sealed partial class ImagesViewModel : PageViewModel
             if (result.SecondsPerStep is { } spi && ImageInputPolicy.IsSlowStep(spi, p.Width, p.Height)) SlowHint = SlowStepText();
             // «2K не помещается — финал в …», «референсы уменьшены …» остаются видны после генерации
             if (!_resetGeneration) Status = preflightStatus;
-            LearnFromSuccess(vram, request, model.Preset);
+            if (job.Api == null && job.Benchmark == null) LearnFromSuccess(vram, request, model.Preset);
             Log.Info("Images", "Generated", new
             {
                 count = result.Images.Count, ms = (long)result.Elapsed.TotalMilliseconds, result.Endpoint, family = model.Family, mode = p.Mode, w = p.Width, h = p.Height,
@@ -1280,16 +1355,21 @@ public sealed partial class ImagesViewModel : PageViewModel
                 var report = ex is OutOfMemoryException ? new ImageFailureReport(ImageFailureKind.RamExhausted)
                     : ImageFailures.Analyze(outputMark >= 0 ? _s.ImageServer.TailSince(outputMark) : Array.Empty<string>(), ex.GetBaseException().Message);
                 failure = report.Kind;
-                LearnFromFailure(report, request, model.Preset);
+                if (job.Api == null && job.Benchmark == null) LearnFromFailure(report, request, model.Preset);
                 var hint = FailureHint(report).Trim();
                 var detail = L.F("Img_Failed", ex.GetBaseException().Message);
                 Error = hint.Length == 0 ? detail : hint + Environment.NewLine + detail;
                 Status = null;
-                Log.Warn("Images", "Generation failed", ex, new { kind = failure, needMb = report.NeedMb, availableMb = report.AvailableMb, report.PartialAllocation, w = p.Width, h = p.Height });
+                var commit = HardwareProbe.CommitMemory();
+                Log.Warn("Images", "Generation failed", ex, new
+                {
+                    kind = failure, needMb = report.NeedMb, availableMb = report.AvailableMb, report.PartialAllocation, w = p.Width, h = p.Height,
+                    freeRamMb = HardwareProbe.Memory().available >> 20, commitLimitMb = commit.limit >> 20, freeCommitMb = commit.available >> 20
+                });
                 var retry = failure == ImageFailureKind.Unknown &&
                     (ex is System.Net.Http.HttpRequestException or TimeoutException ||
                      ex is ImageApiException api && (int)api.Status is 200 or 408 or 429 or >= 500);
-                return new(Error, retry);
+                return new(Error, retry, Failure: report);
             }
         }
         finally
@@ -1422,7 +1502,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     /// PNG + .json с параметрами: images/гггг-мм-дд/ччммсс-зерно-N.png. Те же параметры пишутся и внутрь PNG (tEXt):
     /// перетащите картинку обратно — они восстановятся, даже без .json рядом.
     /// </summary>
-    private List<GalleryItem> Save(ImageResult result, ImageGenParams p, ImageModel model, ImageRequest request, string? sourceImageName)
+    private List<GalleryItem> Save(ImageResult result, ImageGenParams p, ImageModel model, ImageRequest request, string? sourceImageName, string? protectedId)
     {
         var dir = System.IO.Path.Combine(_s.ImagesFolder, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
@@ -1454,9 +1534,13 @@ public sealed partial class ImagesViewModel : PageViewModel
             {
                 Log.Warn("Images", "Cannot embed parameters", ex);
             }
-            using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) file.Write(bytes, 0, bytes.Length);
+            if (i == 0 && protectedId != null) Recovery.MarkOutput(protectedId, path);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try { File.WriteAllBytes(temp, bytes); File.Move(temp, path); }
+            finally { File.Delete(temp); }
             Core.Storage.JsonFile.WriteAtomic(System.IO.Path.ChangeExtension(path, ".json"), meta);
-            list.Add(new GalleryItem(path, LoadThumb(path), p, null, meta.SourceImageName));
+            _index.Invalidate(path);
+            list.Add(new GalleryItem(path, GalleryThumb(path), p, null, meta.SourceImageName));
         }
         return list;
     }
@@ -1490,6 +1574,13 @@ public sealed partial class ImagesViewModel : PageViewModel
     public bool ShowResultTools => HasSelectedImage && !ShowLivePreview;
     private bool ComparingActive => IsComparing && CanCompare;
 
+    [RelayCommand]
+    private void RefreshLibrary()
+    {
+        RefreshModels();
+        RefreshLoras();
+    }
+
     public override void OnNavigatedTo()
     {
         RefreshModels();
@@ -1499,47 +1590,67 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (!IsGenerating) _ = RefreshVramAsync();
     }
 
+    [RelayCommand]
+    private Task LoadEarlierAsync() => LoadGalleryAsync();
+
     private async Task LoadGalleryAsync()
     {
+        if (_loadingGallery) return;
         _loadingGallery = true;
         try
         {
             var folder = _s.ImagesFolder;
-            var items = await Task.Run(() =>
-            {
-                if (!Directory.Exists(folder)) return new List<GalleryItem>();
-                try
-                {
-                    return Directory.EnumerateFiles(folder, "*.png", SearchOption.AllDirectories)
-                        .Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).Take(GalleryLimit)
-                        .Select(f =>
-                        {
-                            var sidecar = ReadSidecar(f.FullName);
-                            return new GalleryItem(f.FullName, LoadThumb(f.FullName), sidecar?.Params, null, sidecar?.SourceImageName);
-                        })
-                        .ToList();
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    Log.Warn("Images", "Cannot read gallery", ex);
-                    return new List<GalleryItem>();
-                }
-            }, CancellationToken.None);
+            var cursor = _cursor;
+            var page = await Task.Run(() => _index.Page(folder, cursor, GalleryLimit, false, CancellationToken.None));
             var paths = new HashSet<string>(Gallery.Select(item => item.Path), StringComparer.OrdinalIgnoreCase);
-            foreach (var item in items)
+            if (cursor != null) _galleryLimit += GalleryLimit;
+            var prompts = new List<ImagePromptEntry?>();
+            for (var offset = 0; offset < page.Items.Count; offset += 8)
             {
-                if (Gallery.Count >= GalleryLimit) break;
-                if (paths.Add(item.Path)) Gallery.Add(item);
+                var chunk = page.Items.Skip(offset).Take(8).ToList();
+                var items = await Task.Run(() => chunk.Select(file =>
+                {
+                    var sidecar = ReadSidecar(file.Path);
+                    return new GalleryItem(file.Path, GalleryThumb(file.Path), sidecar?.Params, null, sidecar?.SourceImageName);
+                }).ToList());
+                foreach (var item in items)
+                {
+                    if (item.Thumb == null || !paths.Add(item.Path) || Gallery.Any(g => g.Path == item.Path)) continue;
+                    Gallery.Add(item);
+                    prompts.Add(ImagePromptEntry.FromParams(item.Params));
+                }
+                OnPropertyChanged(nameof(HasGallery));
             }
-            OnPropertyChanged(nameof(HasGallery));
-
+            _cursor = page.Items.LastOrDefault()?.Id;
+            HasEarlier = page.HasMore;
             await EnsurePromptHistoryLoadedAsync();
-            PromptHistory = ImagePromptHistory.Recent(PromptHistory.Concat(items.Select(item => ImagePromptEntry.FromParams(item.Params))));
+            PromptHistory = ImagePromptHistory.Recent(PromptHistory.Concat(prompts));
         }
-        finally
+        catch (FileNotFoundException) { _cursor = null; HasEarlier = true; Error = L.Get("ImgWeb_Gone"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = ex.Message; }
+        finally { _loadingGallery = false; }
+    }
+
+    private BitmapSource? GalleryThumb(string path)
+    {
+        try
         {
-            _loadingGallery = false;
+            var file = ImageGalleryIndex.Thumbnail(_s.Paths.Cache, path);
+            if (File.Exists(file) && LoadThumb(file, 0) is { } cached) return cached;
+            var image = LoadThumb(path, 144);
+            if (image == null) return null;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temp, ImagePrep.EncodePng(image));
+                if (!File.Exists(file)) File.Move(temp, file);
+            }
+            finally { File.Delete(temp); }
+            return image;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        { return LoadThumb(path, 144); }
     }
 
     /// <summary>Метаданные из соседнего .json; если его нет, параметры PNG читаются из tEXt.</summary>
@@ -1710,20 +1821,27 @@ public sealed partial class ImagesViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void DeleteImage(GalleryItem? item)
+    private async Task DeleteImageAsync(GalleryItem? item)
     {
         if (item == null) return;
         try
         {
-            File.Delete(item.Path);
-            File.Delete(System.IO.Path.ChangeExtension(item.Path, ".json"));
+            await Task.Run(() =>
+            {
+                try { File.Delete(ImageGalleryIndex.Thumbnail(_s.Paths.Cache, item.Path)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                File.Delete(item.Path);
+                File.Delete(Path.ChangeExtension(item.Path, ".json"));
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Error = ex.Message;
             return;
         }
+        _index.Invalidate(item.Path);
         Gallery.Remove(item);
+        _cursor = Gallery.LastOrDefault()?.WebId;
         if (ReferenceEquals(SelectedImage, item)) SelectedImage = Gallery.FirstOrDefault();
         OnPropertyChanged(nameof(HasGallery));
     }

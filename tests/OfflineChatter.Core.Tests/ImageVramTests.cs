@@ -119,6 +119,26 @@ public class ImageVramTests
     }
 
     [Fact]
+    public void Small_Encoder_Deficit_Retries_Once_Only_After_Release()
+    {
+        var failure = new ImageFailureReport(ImageFailureKind.TextEncoderVramExhausted, 1024, 938.27);
+        Assert.True(ImageMemoryPolicy.CanRetryEncoder(failure, 1, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure, 1, false));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure, 2, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure with { AvailableMb = null }, 1, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure with { AvailableMb = 890 }, 1, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure with { AvailableMb = 1030 }, 1, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure with { Kind = ImageFailureKind.RamExhausted }, 1, true));
+        Assert.False(ImageMemoryPolicy.CanRetryEncoder(failure with { Kind = ImageFailureKind.DiffusionVramExhausted }, 1, true));
+        var queue = new ImageQueue<int>();
+        var now = DateTime.UtcNow;
+        var job = queue.Add(1, false, 0)!;
+        queue.StartNext(now);
+        queue.Finish(now, "encoder", ImageMemoryPolicy.CanRetryEncoder(failure, job.Attempt, true));
+        Assert.Equal(ImageJobState.Failed, job.State);
+    }
+
+    [Fact]
     public void Recovered_Prefix_Cache_Error_Does_Not_Mask_Final_Ram_Failure()
     {
         var report = ImageFailures.Analyze(new[]

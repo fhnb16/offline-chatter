@@ -17,6 +17,8 @@ using OfflineChatter.Core.Net;
 
 namespace OfflineChatter.Core.Images;
 
+public enum CertificateStage { None, Obtaining, Validating, Renewing, Dns, Port, Route, RateLimit, Failed, Ready }
+
 public sealed class CaddyPlugin
 {
     public const string Version = "2.11.9";
@@ -53,6 +55,23 @@ public sealed class CaddyPlugin
             File.Delete(zip);
             File.Delete(zip + ".exe");
         }
+    }
+
+    // Never expose arbitrary stderr or ACME account fields to the UI.
+    public static CertificateStage Stage(string? line)
+    {
+        if (string.IsNullOrEmpty(line)) return CertificateStage.None;
+        var text = line!.ToLowerInvariant();
+        if (text.Contains("address already in use") || text.Contains("bind:") || text.Contains("listen tcp")) return CertificateStage.Port;
+        if (text.Contains("nxdomain") || text.Contains("dns problem") || text.Contains("no valid a records") || text.Contains("acme:error:dns")) return CertificateStage.Dns;
+        if (text.Contains("rate limit") || text.Contains("ratelimited")) return CertificateStage.RateLimit;
+        if (text.Contains("acme:error:connection") || text.Contains("timeout during connect") || text.Contains("connection refused") || text.Contains("acme:error:tls")) return CertificateStage.Route;
+        if (text.Contains("certificate renewed successfully") || text.Contains("certificate obtained successfully")) return CertificateStage.Ready;
+        if (text.Contains("renewing certificate")) return CertificateStage.Renewing;
+        if (text.Contains("trying to solve challenge")) return CertificateStage.Validating;
+        if (text.Contains("obtaining certificate")) return CertificateStage.Obtaining;
+        if (text.Contains("could not get certificate") || text.Contains("challenge failed")) return CertificateStage.Failed;
+        return CertificateStage.None;
     }
 
     public static bool ValidDomain(string name) =>
@@ -92,6 +111,12 @@ public sealed class ImageWebHost : IDisposable
     private Process? _process;
     private int _disposed;
     private volatile bool _ready;
+    private volatile CertificateStage _stage;
+    private string? _thumbprint;
+    public CertificateStage Stage => _stage;
+    public DateTime? Expires { get; private set; }
+    public DateTime? Renewed { get; private set; }
+    public SslPolicyErrors PolicyErrors { get; private set; }
     public bool UsesCaddy => _process != null;
     public bool Running => _disposed == 0 && (_process == null || !_process.HasExited);
     public string Url { get; private set; } = string.Empty;
@@ -136,6 +161,13 @@ public sealed class ImageWebHost : IDisposable
             _process.Kill();
             throw new InvalidOperationException("Caddy process job");
         }
+        _process.ErrorDataReceived += (_, e) =>
+        {
+            var stage = CaddyPlugin.Stage(e.Data);
+            if (stage == CertificateStage.None ||
+                stage == CertificateStage.Failed && _stage is CertificateStage.Dns or CertificateStage.Port or CertificateStage.Route or CertificateStage.RateLimit) return;
+            _stage = stage;
+        };
         _process.BeginErrorReadLine();
         _process.BeginOutputReadLine();
         using (var input = _process.StandardInput) input.Write(config);
@@ -152,9 +184,19 @@ public sealed class ImageWebHost : IDisposable
         try
         {
             await client.ConnectAsync(_process == null ? _listener.ListenAddress : "127.0.0.1", port).ConfigureAwait(false);
-            using var stream = new SslStream(client.GetStream());
+            using var stream = new SslStream(client.GetStream(), false, (_, _, _, errors) =>
+            {
+                PolicyErrors = errors;
+                return errors == SslPolicyErrors.None;
+            });
             await stream.AuthenticateAsClientAsync(new Uri(Url).Host).ConfigureAwait(false);
-            return _ready = stream.IsAuthenticated;
+            if (!stream.IsAuthenticated || stream.RemoteCertificate == null || !Running) return _ready = false;
+            using var certificate = new X509Certificate2(stream.RemoteCertificate);
+            Expires = certificate.NotAfter;
+            if (_thumbprint != null && _thumbprint != certificate.Thumbprint) Renewed = DateTime.Now;
+            _thumbprint = certificate.Thumbprint;
+            if (_stage == CertificateStage.Ready) _stage = CertificateStage.None;
+            return _ready = true;
         }
         catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or System.Security.Authentication.AuthenticationException)
         { return _ready = false; }

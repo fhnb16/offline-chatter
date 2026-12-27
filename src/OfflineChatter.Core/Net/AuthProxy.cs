@@ -45,6 +45,18 @@ public sealed class AuthProxy : IDisposable
     internal AuthProxy(int port, Func<string> key, Func<RequestHead, byte[], CancellationToken, Task<HttpResponseMessage>> relay)
         : this("127.0.0.1", port, 0, key) => _relay = relay;
 
+    public AuthProxy(string address, int port, Func<string> key,
+        Func<string, string, string, byte[], CancellationToken, Task<HttpResponseMessage>> imageApi)
+        : this(address, port, 0, key)
+    {
+        _relay = (request, body, ct) => imageApi(request.Method, request.Target,
+            request.Headers.FirstOrDefault(h => h.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)).Value
+                ?? "application/json", body, ct);
+        _imageApi = true;
+    }
+
+    private readonly bool _imageApi;
+    private readonly SemaphoreSlim _imageSlots = new(40);
     private readonly Func<string, HttpResponseMessage?>? _asset;
     private readonly X509Certificate2? _certificate;
     private readonly bool _openWeb;
@@ -110,11 +122,12 @@ public sealed class AuthProxy : IDisposable
             TcpClient client;
             try { client = await listener.AcceptTcpClientAsync().ConfigureAwait(false); }
             catch (Exception ex) when (ex is ObjectDisposedException or SocketException or InvalidOperationException) { return; }
-            if (_asset != null && !_webSlots.Wait(0)) { client.Dispose(); continue; }
+            var slots = _imageApi ? _imageSlots : _asset != null ? _webSlots : null;
+            if (slots != null && !slots.Wait(0)) { client.Dispose(); continue; }
             _ = Task.Run(async () =>
             {
                 try { await HandleAsync(client).ConfigureAwait(false); }
-                finally { if (_asset != null) _webSlots.Release(); }
+                finally { slots?.Release(); }
             });
         }
     }
@@ -233,6 +246,11 @@ public sealed class AuthProxy : IDisposable
         {
             await WriteSimpleAsync(client, 400, "Bad Request", "{\"error\":{\"message\":\"Invalid or unsupported request length\"}}").ConfigureAwait(false);
             return;
+        }
+        if (_imageApi && request.Headers.Any(h => h.Key.Equals("Expect", StringComparison.OrdinalIgnoreCase) && h.Value == "100-continue"))
+        {
+            var proceed = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
+            await client.WriteAsync(proceed, 0, proceed.Length, _cts.Token).ConfigureAwait(false);
         }
         var body = new byte[length];
         rest.CopyTo(body, 0);

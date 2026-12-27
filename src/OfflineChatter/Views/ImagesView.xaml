@@ -168,6 +168,13 @@
                             <Expander Header="{Binding QueueTitle}" Margin="0,0,0,12">
                                 <StackPanel Margin="0,8,0,0">
                                     <TextBlock Text="{l:Loc Img_RetryHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Command="{Binding RefreshLibraryCommand}" Content="{l:Loc Img_RefreshLibrary}" Margin="0,0,8,4" />
+                                        <Button Command="{Binding PauseQueueCommand}" Content="{Binding PauseLabel}" Margin="0,0,8,4" />
+                                        <Button Command="{Binding CancelCommand}" Content="{l:Loc Img_StopActive}" Margin="0,0,8,4" />
+                                    </WrapPanel>
+                                    <ProgressBar Style="{DynamicResource ProgressBarStyle}" Maximum="100" Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding ProgressIndeterminate}"
+                                                 Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibility}}" Margin="0,4,0,4" />
                                     <ItemsControl ItemsSource="{Binding QueueRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -175,6 +182,10 @@
                                                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                                                             Command="{Binding DataContext.JobActionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                             CommandParameter="{Binding Id}" Content="{Binding Action}" />
+                                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                            Visibility="{Binding CanMove, Converter={StaticResource BoolToVisibility}}"
+                                                            Command="{Binding DataContext.MoveNextCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding Id}" Content="{l:Loc Img_MoveNext}" />
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource BodyText}" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Text="{Binding State}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
@@ -182,6 +193,31 @@
                                                                    Foreground="{DynamicResource StatusErrorBrush}" Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
                                                     </StackPanel>
                                                 </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
+                            <Expander Header="{Binding InterruptedTitle}" Margin="0,0,0,12">
+                                <StackPanel Margin="0,8,0,0">
+                                    <CheckBox Content="{l:Loc Img_KeepQueue}" IsChecked="{Binding SavePending}" />
+                                    <TextBlock Text="{l:Loc Img_KeepHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                    <c:AdaptiveRow ControlMinWidth="80">
+                                        <TextBlock Text="{l:Loc Img_Retention}" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                        <ComboBox ItemsSource="{Binding RetentionChoices}" SelectedItem="{Binding RetentionDays}" />
+                                    </c:AdaptiveRow>
+                                    <TextBlock Text="{Binding RecoveryMessage}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Foreground="{DynamicResource StatusErrorBrush}" />
+                                    <ItemsControl ItemsSource="{Binding Interrupted}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Style="{StaticResource BodyText}" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                                    <WrapPanel Margin="0,4,0,0">
+                                                        <Button Command="{Binding DataContext.ResumeInterruptedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" IsEnabled="{Binding CanResume}" Content="{l:Loc Img_ResumeJob}" Margin="0,0,8,4" />
+                                                        <Button Command="{Binding DataContext.DeleteInterruptedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Content="{l:Loc Common_Remove}" Margin="0,0,0,4" />
+                                                    </WrapPanel>
+                                                </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -516,6 +552,17 @@
                                             <TextBlock Text="{l:Loc Img_TransparentHint}" Style="{StaticResource FieldHint}" />
                                         </StackPanel>
                                     </CheckBox>
+                                    <StackPanel Visibility="{Binding CanFinal2K, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,8">
+                                        <Button Command="{Binding CompareMemoryCommand}" Content="{l:Loc Img_CompareMemory}" HorizontalAlignment="Left" />
+                                        <TextBlock Text="{l:Loc Img_TrialHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,4" />
+                                        <ItemsControl ItemsSource="{Binding TrialResults}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" Style="{StaticResource StatText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                     <!-- Шаги и CFG: значения задаёт пресет модели, менять их нужно редко -->
                                     <c:ResponsiveGrid MinColumnWidth="160" MaxColumns="2">
                                         <StackPanel>
@@ -639,6 +686,8 @@
                                     <TextBlock Text="{l:Loc Img_OpenFolder}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
+                            <Button DockPanel.Dock="Right" Command="{Binding LoadEarlierCommand}" Content="{l:Loc Img_Earlier}" Margin="8,0,0,0"
+                                    Visibility="{Binding HasEarlier, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{l:Loc Img_Results}" Style="{StaticResource SubtitleText}" VerticalAlignment="Center" />
                         </DockPanel>
 

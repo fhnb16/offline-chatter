@@ -121,6 +121,12 @@ public static class HardwareProbe
         return Native.GlobalMemoryStatusEx(ref m) ? ((long)m.ullTotalPhys, (long)m.ullAvailPhys) : (0, 0);
     }
 
+    public static (long limit, long available) CommitMemory()
+    {
+        var m = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
+        return Native.GlobalMemoryStatusEx(ref m) ? ((long)m.ullTotalPageFile, (long)m.ullAvailPageFile) : (0, 0);
+    }
+
     private static bool VulkanPresent()
     {
         var h = Native.LoadLibrary("vulkan-1.dll");

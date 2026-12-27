@@ -7,6 +7,7 @@ namespace OfflineChatter.Core.Images;
 /// <summary>Web clients select installed models and LoRAs only. No server arguments or file system paths.</summary>
 public sealed class ImageWebRequest
 {
+    public string? Owner { get; set; }
     public string Model { get; set; } = "";
     public ImageGenParams Params { get; set; } = new();
     public bool Retry { get; set; }

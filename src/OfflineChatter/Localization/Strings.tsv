@@ -1692,7 +1692,7 @@ ImgWeb_DomainHint	Enter a DNS name such as images.example.com. Forward external 
 ImgWeb_Cert	SSL certificate thumbprint	Отпечаток сертификата SSL
 ImgWeb_CertHint	For LAN, use a trusted certificate for the selected IP with a private key in CurrentUser\My. Leave blank for HTTP on this PC only.	Для локальной сети нужен доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My. Оставьте поле пустым для HTTP только на этом ПК.
 ImgWeb_Open	Open access without password	Открытый доступ без пароля
-ImgWeb_OpenHint	Anyone with access can read prompts, download recent images, run and cancel jobs on this PC	Любой посетитель сможет читать промпты, скачивать последние изображения, запускать и отменять задания на этом ПК
+ImgWeb_OpenHint	Anyone with access can read prompts, download images and run jobs. Each browser may cancel its own jobs.	Любой посетитель сможет читать промпты, скачивать изображения и запускать задания. Браузер может отменять только свои задания.
 ImgWeb_Password	Web password	Пароль веб-интерфейса
 ImgWeb_NewPassword	Set a separate strong password for the web interface	Задайте отдельный надёжный пароль для веб-интерфейса
 ImgWeb_SavedPassword	Leave blank to use the saved password	Оставьте поле пустым для использования сохранённого пароля
@@ -1732,3 +1732,40 @@ ImgWeb_Reapply	Use settings	Взять параметры
 ImgWeb_Added	Added to queue	Добавлено в очередь
 ImgWeb_ApplyPreset	Model defaults	По модели
 ImgWeb_Sending	Sending job	Отправка задания
+Img_EngineBusy	The generator is busy or unavailable. Check the queue on the PC.	Генератор занят или недоступен. Проверьте очередь на ПК.
+Img_ApiRoute	Use an image generation endpoint or the identifier of your own job	Используйте запрос генерации или идентификатор своего задания
+Img_PauseQueue	Pause after current job	Пауза после текущего
+Img_ResumeQueue	Resume queue	Продолжить очередь
+Img_StopActive	Stop current job	Остановить текущее
+Img_MoveNext	Run next	Следующим
+Img_Paused	Queue paused on the PC	Очередь приостановлена на ПК
+Img_OriginPc	PC	ПК
+Img_OriginWeb	Web	Веб
+Img_ForeignJob	Manage this job on the PC or in the browser that submitted it	Управляйте заданием с ПК или из браузера, который его отправил
+Img_Earlier	Load earlier images	Ещё изображения
+Img_RefreshLibrary	Refresh models and LoRA	Обновить модели и LoRA
+Img_Interrupted	Unfinished jobs · {0}	Незавершённые задания · {0}
+Img_KeepQueue	Save unfinished jobs	Сохранять незавершённые задания
+Img_KeepHint	Prompts and inputs are encrypted on this PC. Choose which jobs to resume after restarting.	Промпты и вложения шифруются на этом ПК. После перезапуска выберите задания, которые нужно продолжить.
+Img_Retention	Keep for (days)	Срок хранения в днях
+Img_LockedJob	Cannot decrypt this job	Не удалось расшифровать задание
+Img_OutputExists	A result already exists. Check the gallery.	Результат уже сохранён. Проверьте галерею.
+Img_ResumeJob	Resume	Продолжить
+Img_DiskFull	Not enough space in the image folder	В папке изображений недостаточно места
+Img_RecoveryFailed	Could not save or restore the job. {0}	Не удалось сохранить или восстановить задание. {0}
+Img_CompareMemory	Compare memory use	Сравнить расход памяти
+Img_TrialHint	Queue up to five renders with one seed at 1536 and 1760 px. Compare CPU and GPU encoding, reference sizes and prefix caching.	Добавляет в очередь до пяти рендеров с одним зерном на 1536 и 1760 пикселей. Сравнивает кодировщик на CPU и GPU, размеры референса и кэш префикса.
+Img_NoPrefix	No prefix cache	Без кэша префикса
+Img_TrialResult	{0} · {1} s · server peak {2} MB · total GPU peak {3} MB · min. free RAM {4} MB · commit headroom {5} / {6} MB	{0} · {1} с · пик сервера {2} МБ · пик всей карты {3} МБ · мин. свободно ОЗУ {4} МБ · резерв выделения {5} из {6} МБ
+ImgWeb_Bind	Failed to start on port {0}. {1}	Не удалось запустить сервер на порту {0}. {1}
+ImgWeb_Expiry	Certificate valid until {0}.	Сертификат действует до {0}.
+ImgWeb_Renewed	Certificate replacement detected on {0}.	Обновление сертификата обнаружено {0}.
+ImgWeb_Name	The certificate does not cover this domain or IP. Check its SAN entries.	Сертификат не подходит для этого домена или IP. Проверьте список SAN.
+ImgWeb_Chain	Windows could not verify the certificate. Check its expiry and trust chain.	Windows не смогла проверить сертификат. Проверьте срок действия и цепочку доверия.
+Enum_CertificateStage_Obtaining	Caddy is requesting a certificate	Сaddy запрашивает сертификат
+Enum_CertificateStage_Validating	The certificate authority is checking TCP 443	Центр сертификации проверяет доступность TCP 443
+Enum_CertificateStage_Renewing	Caddy is renewing the certificate	Caddy продлевает сертификат
+Enum_CertificateStage_Dns	Domain lookup failed. Check the A and AAAA records.	Не удалось определить адрес домена. Проверьте записи A и AAAA.
+Enum_CertificateStage_Route	Domain validation failed. Check external TCP 443 forwarding and the firewall.	Не удалось подтвердить домен. Проверьте проброс внешнего TCP 443 и брандмауэр.
+Enum_CertificateStage_RateLimit	The certificate authority rate limit was reached. Wait before retrying.	Достигнут лимит запросов центра сертификации. Дождитесь следующей попытки.
+Enum_CertificateStage_Failed	Certificate request failed. Check DNS and access from outside the local network.	Запрос сертификата не удался. Проверьте DNS и доступ из внешней сети.

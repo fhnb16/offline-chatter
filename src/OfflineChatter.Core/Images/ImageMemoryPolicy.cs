@@ -32,6 +32,12 @@ public static class ImageMemoryPolicy
             options.ParamsBackend = "te=disk";
     }
 
+    // A small encoder deficit can disappear after stopping sd-server. Never loop on a graph that cannot fit.
+    public static bool CanRetryEncoder(ImageFailureReport? failure, int attempt, bool serverStopped) =>
+        serverStopped && attempt == 1 &&
+        failure is { Kind: ImageFailureKind.TextEncoderVramExhausted, NeedMb: { } need, AvailableMb: { } free } &&
+        free >= 0 && need - free is > 0 and <= 128;
+
     /// <summary>Освобождаем память работающего процесса, если он занимает существенный объём и у системы мало запаса.</summary>
     public static bool ShouldRelease(long totalRam, long availableRam, long serverPrivateBytes)
     {

@@ -79,6 +79,8 @@ public sealed class ImageSettings
     /// <summary>Bearer-ключ публичного API, зашифрован через Secrets. У sd-server ключа нет — его проверяет программа.</summary>
     public string ApiKeyProtected { get; set; } = string.Empty;
 
+    public bool SavePendingJobs { get; set; }
+    public int PendingDays { get; set; } = 7;
     public int WebPort { get; set; } = 8082;
     public string WebDomain { get; set; } = string.Empty;
     public string WebCertificate { get; set; } = string.Empty;
