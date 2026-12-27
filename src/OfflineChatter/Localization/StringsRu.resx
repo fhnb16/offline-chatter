@@ -936,6 +936,17 @@
   <data name="Appearance_RemoteSession" xml:space="preserve"><value>Это сеанс удалённого рабочего стола: по RDP Windows не рисует размытие и Acrylic</value></data>
   <data name="Appearance_OpenColors" xml:space="preserve"><value>Открыть параметры цвета</value></data>
   <data name="Preview_Open" xml:space="preserve"><value>Открыть просмотр</value></data>
+  <data name="Preview_Previous" xml:space="preserve"><value>Предыдущее изображение (←)</value></data>
+  <data name="Preview_Next" xml:space="preserve"><value>Следующее изображение (→)</value></data>
+  <data name="Preview_OpenDefault" xml:space="preserve"><value>Открыть в программе по умолчанию</value></data>
+  <data name="Img_QueueUpscale" xml:space="preserve"><value>В очередь на увеличение {0}×</value></data>
+  <data name="Img_KeepRepeatSeed" xml:space="preserve"><value>Сохранять зерно при повторной генерации</value></data>
+  <data name="Plugin_Esrgan" xml:space="preserve"><value>Real-ESRGAN</value></data>
+  <data name="Plugin_EsrganHint" xml:space="preserve"><value>Увеличение в 2 или 4 раза. Нужны 64-разрядная Windows и Vulkan. Размер загрузки 43,4 МиБ.</value></data>
+  <data name="Plugin_EsrganBusy" xml:space="preserve"><value>Перед удалением модуля дождитесь завершения заданий на увеличение или отмените их</value></data>
+  <data name="Plugin_Caddy" xml:space="preserve"><value>Caddy</value></data>
+  <data name="Plugin_CaddyHint" xml:space="preserve"><value>HTTPS и автоматическое продление сертификата веб-интерфейса изображений. Для Caddy {0} нужна Windows 10 x64 или новее.</value></data>
+  <data name="Plugin_CaddyBusy" xml:space="preserve"><value>Перед изменением модуля Caddy остановите веб-интерфейс</value></data>
   <data name="Preview_Copy" xml:space="preserve"><value>Копировать</value></data>
   <data name="Preview_Save" xml:space="preserve"><value>Сохранить как…</value></data>
   <data name="Preview_ZoomIn" xml:space="preserve"><value>Крупнее (+)</value></data>
@@ -1423,7 +1434,7 @@
   <data name="Img_UseAsRef" xml:space="preserve"><value>Продолжить правку</value></data>
   <data name="Img_UseAsRefHint" xml:space="preserve"><value>Добавить картинку в референсы (или исходником для перерисовки)</value></data>
   <data name="Img_Reuse" xml:space="preserve"><value>Повторить параметры</value></data>
-  <data name="Img_ReuseHint" xml:space="preserve"><value>Подставить промпт, размер, шаги и зерно этой картинки</value></data>
+  <data name="Img_ReuseHint" xml:space="preserve"><value>Подставить промпт и параметры. Зерно зависит от настройки повторной генерации.</value></data>
   <data name="ImgEngine_GuideTitle" xml:space="preserve"><value>Как устроена генерация изображений</value></data>
   <data name="ImgEngine_Guide" xml:space="preserve"><value>1. Установите сборку stable-diffusion.cpp ниже — программа подберёт её под вашу видеокарту.
 2. Скачайте модель в «Модели → Готовые наборы».

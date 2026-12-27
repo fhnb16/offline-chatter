@@ -31,6 +31,16 @@ public sealed class EsrganPlugin
     public EsrganPlugin(string plugins) => _folder = Path.Combine(plugins, "realesrgan-20220424");
     public bool IsInstalled => Files.All(f => File.Exists(Path.Combine(_folder, f)));
 
+    // Leave unrelated files and any in-flight images alone.
+    public void Remove()
+    {
+        foreach (var name in Files)
+        {
+            var file = Path.Combine(_folder, name);
+            if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
     public async Task InstallAsync(HttpService http, IProgress<int> progress, CancellationToken ct)
     {
         if (!Environment.Is64BitOperatingSystem) throw new PlatformNotSupportedException("Windows x64");

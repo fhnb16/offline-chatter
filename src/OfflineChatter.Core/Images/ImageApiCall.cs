@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -20,6 +21,18 @@ public sealed record ImageApiRequest(string Route, string ContentType, byte[] Bo
 
     public static bool IsGeneration(string method, string route) => method == "POST" && route is
         "/v1/images/generations" or "/v1/images/edits" or "/sdapi/v1/txt2img" or "/sdapi/v1/img2img" or "/sdcpp/v1/img_gen";
+
+    // A user-initiated replay may change the seed. Never modify the external caller's original payload.
+    public ImageApiRequest WithSeed(long seed)
+    {
+        if (ContentType.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase)) return this;
+        using var stream = new MemoryStream(Body, writable: false);
+        using var text = new StreamReader(stream, Encoding.UTF8);
+        using var json = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None };
+        var body = JObject.Load(json);
+        body["seed"] = seed;
+        return this with { Body = Encoding.UTF8.GetBytes(body.ToString(Formatting.None)) };
+    }
 
     public ImageGenParams Describe(ImageModel model)
     {

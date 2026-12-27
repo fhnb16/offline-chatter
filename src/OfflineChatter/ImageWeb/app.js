@@ -17,6 +17,8 @@ if (!owner || !/^[a-f0-9]{32}$/.test(owner)) {
   owner = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
   saveLocal('imageOwner', owner);
 }
+$('keepRepeatSeed').checked = readLocal('keepRepeatSeed') === 'true';
+$('keepRepeatSeed').onchange = e => saveLocal('keepRepeatSeed', String(e.target.checked));
 const android = /Android/.test(navigator.userAgent);
 let auth = '', options, state, timer, epoch = 0, installEvent, current, latest, source;
 let refs = [], maskPainted = false, drawing = false;
@@ -484,7 +486,8 @@ function jobRow(job, expanded) {
     action.onclick = async () => {
       action.disabled = true;
       show();
-      try { await api((job.Finished ? 'repeat/' : 'cancel/') + job.Id, owner); poll(); }
+      const repeat = $('keepRepeatSeed').checked ? 'repeat-same/' : 'repeat/';
+      try { await api((job.Finished ? repeat : 'cancel/') + job.Id, owner); poll(); }
       catch (e) { failure(e); }
       finally { action.disabled = false; }
     };
@@ -626,6 +629,60 @@ const canCopyPng = !!(navigator.clipboard?.write && window.ClipboardItem &&
 if (!canCopyPng) {
   $('copyImage').textContent = $('copyImage').title = '{{ImgWeb_CopyHelp}}';
 }
+function viewerImages() {
+  const list = [...(state?.gallery || []), ...previousImages];
+  return Array.from(new Map(list.map(item => [item.id,item])).values());
+}
+function updateViewerNav() {
+  const id = current?.item.id;
+  $('viewerNav').hidden = !id;
+  if (!id) return;
+  const items = viewerImages();
+  const index = items.findIndex(item => item.id === id);
+  $('previousImage').disabled = index <= 0;
+  $('nextImage').disabled = index < 0 || (index + 1 >= items.length && previousImages.length > 0 && !cursor);
+}
+async function moveViewer(delta) {
+  const request = current;
+  if (!request?.item.id || !viewer.open) return;
+  function adjacent() {
+    const items = viewerImages();
+    const index = items.findIndex(item => item.id === request.item.id);
+    return index >= 0 ? items[index + delta] : null;
+  }
+  let item = adjacent();
+  if (!item && delta > 0 && (!previousImages.length || cursor)) {
+    $('nextImage').disabled = true;
+    if (!previousImages.length) await loadGallery(false);
+    if (request !== current || !viewer.open) return;
+    if (!adjacent() && cursor) await loadGallery(true);
+    if (request !== current || !viewer.open) return;
+    item = adjacent();
+    updateViewerNav();
+  }
+  if (item) view(item, latest?.item.id === item.id ? latest.blob : null);
+}
+$('previousImage').onclick = () => moveViewer(-1);
+$('nextImage').onclick = () => moveViewer(1);
+// Chromium moves focus to the document when the last navigation button becomes disabled.
+document.addEventListener('keydown', e => {
+  if (!viewer.open || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !current?.item.id) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    $(e.key === 'ArrowLeft' ? 'previousImage' : 'nextImage').click();
+  }
+});
+let swipeStart;
+$('full').addEventListener('touchstart', e => {
+  swipeStart = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive:true});
+$('full').addEventListener('touchend', e => {
+  if (!swipeStart || !current?.item.id || window.visualViewport?.scale > 1) return;
+  const x = e.changedTouches[0].clientX - swipeStart.clientX;
+  const y = e.changedTouches[0].clientY - swipeStart.clientY;
+  swipeStart = null;
+  if (Math.abs(x) > Math.max(56,Math.abs(y)*2)) $(x > 0 ? 'previousImage' : 'nextImage').click();
+}, {passive:true});
 function clearViewer() {
   current?.controller.abort();
   current = null;
@@ -640,6 +697,7 @@ async function view(item, cached) {
   if (!item) return;
   clearViewer();
   const request = current = { item, controller: new AbortController() };
+  updateViewerNav();
   $('caption').textContent = item.Caption;
   $('viewerStatus').textContent = '{{ImgWeb_ImageLoading}}';
   if (!viewer.open) viewer.showModal();
@@ -698,6 +756,7 @@ $('reuse').onclick = async () => {
     if (!p) return;
     const m = options.models.find(m => m.DisplayName === p.ModelName);
     if (m) $('model').value = m.Id;
+    if (!$('keepRepeatSeed').checked) p.Seed = null;
     apply(p);
     selectWorkspace(false);
     page('create');
@@ -725,6 +784,14 @@ async function poll() {
       const known = new Set(previousImages.map(i => i.id));
       previousImages.unshift(...data.gallery.filter(i => !known.has(i.id)));
       renderGallery(previousImages);
+    }
+    if (viewer.open && current?.item.id) {
+      const id = current.item.id;
+      if (!previousImages.length && old.some(item => item.id === id) &&
+          !data.gallery.some(item => item.id === id) && !$('earlier').disabled) {
+        loadGallery(false).then(updateViewerNav);
+      }
+      updateViewerNav();
     }
     const active = data.jobs.find(j => j.active);
     $('progress').hidden = !active;

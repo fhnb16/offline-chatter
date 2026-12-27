@@ -134,7 +134,7 @@
                             <StackPanel>
                                 <WrapPanel>
                                     <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding QueueUpscaleCommand}" IsEnabled="{Binding UpscaleReady}"
-                                            Visibility="{Binding IsUpscale, Converter={StaticResource BoolToVisibility}}" Content="{l:Loc Img_Upscale}" Margin="0,0,8,4" />
+                                            Visibility="{Binding IsUpscale, Converter={StaticResource BoolToVisibility}}" Content="{Binding UpscaleAction}" Margin="0,0,8,4" />
                                     <WrapPanel Visibility="{Binding IsUpscale, Converter={StaticResource InverseBoolToVisibility}}">
                                     <Button Style="{DynamicResource AccentButtonStyle}" Command="{Binding GenerateCommand}" Margin="0,0,8,4" ToolTip="Ctrl+Enter">
                                         <StackPanel Orientation="Horizontal">
@@ -801,6 +801,13 @@
                             </WrapPanel>
                             <TextBlock Text="{l:Loc Img_LivePreview}" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
                                        Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}" />
+                            <StackPanel Visibility="{Binding ShowLivePreview, Converter={StaticResource BoolToVisibility}}">
+                                <WrapPanel Margin="0,4,0,0" Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}">
+                                    <Image Source="{Binding SelectedImage.Thumb}" Height="32" Width="32" Stretch="UniformToFill" />
+                                    <Button Command="{Binding OpenImageCommand}" CommandParameter="{Binding SelectedImage}" Content="{l:Loc Preview_Open}" Margin="8,0,0,0" />
+                                    <Button Command="{Binding QueueSelectedUpscaleCommand}" CommandParameter="{Binding SelectedImage}" Content="{Binding QueueUpscaleLabel}" Margin="8,0,0,0" />
+                                </WrapPanel>
+                            </StackPanel>
                             <StackPanel Visibility="{Binding ShowResultTools, Converter={StaticResource BoolToVisibility}}">
                                 <WrapPanel Margin="0,8,0,0">
                                     <Button Style="{StaticResource IconButton}" Command="{Binding OpenImageCommand}" CommandParameter="{Binding SelectedImage}" ToolTip="{l:Loc Img_Open}" AutomationProperties.Name="{l:Loc Img_Open}">
@@ -873,6 +880,8 @@
                                                     <MenuItem Header="{l:Loc Img_SaveAs}" Command="{Binding Tag.SaveImageAsCommand}" CommandParameter="{Binding DataContext}" />
                                                     <MenuItem Header="{l:Loc Img_ShowInFolder}" Command="{Binding Tag.ShowInFolderCommand}" CommandParameter="{Binding DataContext}" />
                                                     <Separator />
+                                                    <MenuItem Header="{Binding Tag.QueueUpscaleLabel}" Command="{Binding Tag.QueueSelectedUpscaleCommand}" CommandParameter="{Binding DataContext}" />
+                                                    <MenuItem Header="{l:Loc Img_Upscale}" Command="{Binding Tag.UpscaleSelectedCommand}" CommandParameter="{Binding DataContext}" />
                                                     <MenuItem Header="{l:Loc Img_UseAsRef}" Command="{Binding Tag.UseAsRefCommand}" CommandParameter="{Binding DataContext}" />
                                                     <MenuItem Header="{l:Loc Img_Reuse}" Command="{Binding Tag.ReuseParamsCommand}" CommandParameter="{Binding DataContext}" />
                                                     <Separator />

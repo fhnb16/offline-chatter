@@ -135,6 +135,10 @@ summary { padding: 12px 0; color: var(--ink) }
 .viewer::backdrop { background: rgba(0,0,0,.62) }
 .viewer__header { display: flex; align-items: center; justify-content: space-between; gap: 12px }
 .viewer__header button { flex-shrink: 0 }
+.viewer__navigation { display: flex; gap: 4px }
+.viewer__navigation button { width: 44px }
+.viewer__navigation svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.viewer #caption { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .viewer img { display: block; min-height: 96px; width: 100%; max-height: 70vh; object-fit: contain; -webkit-touch-callout: default }
 .viewer [role=status]:empty { display: none }
 .viewer__actions > * { flex: 1 1 auto }

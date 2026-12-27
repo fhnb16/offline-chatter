@@ -154,10 +154,10 @@ public sealed partial class ImagesViewModel
                 content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
             }
-            if (method == "POST" && Regex.IsMatch(target, @"\A/api/(cancel|repeat)/[a-f0-9]{32}\z"))
+            if (method == "POST" && Regex.IsMatch(target, @"\A/api/(cancel|repeat|repeat-same)/[a-f0-9]{32}\z"))
             {
                 var id = target.Substring(target.LastIndexOf('/') + 1);
-                return await ui.InvokeAsync(() =>
+                return await ui.InvokeAsync(async () =>
                 {
                     ct.ThrowIfCancellationRequested();
                     var job = _queue.Jobs.FirstOrDefault(j => j.Id == id);
@@ -166,8 +166,9 @@ public sealed partial class ImagesViewModel
                     if (target.StartsWith("/api/cancel/", StringComparison.Ordinal))
                         return CancelJob(id) ? Json(new { }) : Problem("ImgWeb_Gone", 409);
                     if (!job.Finished) return Problem("ImgWeb_Gone", 409);
-                    return Enqueue(job.Input, job.MaxAttempts > 1) ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
-                });
+                    return await RepeatJobAsync(job, target.StartsWith("/api/repeat-same/", StringComparison.Ordinal))
+                        ? Json(new { }, 202) : Problem("Img_QueueFull", 429);
+                }).Task.Unwrap();
             }
             if (method == "POST" && target == "/api/jobs") return await SubmitWebAsync(body, ct);
             return Problem("ImgWeb_Gone", 404);

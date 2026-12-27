@@ -40,6 +40,7 @@ public sealed partial class ImagesViewModel
     partial void OnUpscaleScaleChanged(int value)
     {
         OnPropertyChanged(nameof(AutoUpscaleSummary));
+        OnPropertyChanged(nameof(QueueUpscaleLabel));
         UpdateVramFit();
     }
 
@@ -48,11 +49,36 @@ public sealed partial class ImagesViewModel
     public string? UpscaleSummary => UpscaleImage?.Image is { } img
         ? $"{img.Width} × {img.Height} → {img.Width * UpscaleScale} × {img.Height * UpscaleScale}" : null;
 
-    private async Task CheckUpscalerAsync() => UpscaleReady = await Task.Run(() => Esrgan.IsInstalled);
+    public bool SupportsUpscaler => Environment.Is64BitOperatingSystem;
+    internal async Task CheckUpscalerAsync()
+    {
+        if (RemoveUpscalerCommand.IsRunning) return;
+        UpscaleReady = await Task.Run(() => Esrgan.IsInstalled);
+    }
+
+    [RelayCommand]
+    private async Task RemoveUpscalerAsync()
+    {
+        if (_queue.Jobs.Any(j => !j.Finished && j.Input.Upscale != null))
+        {
+            InstallMessage = L.Get("Plugin_EsrganBusy");
+            return;
+        }
+        UpscaleReady = false;
+        AutoUpscale = false;
+        InstallMessage = null;
+        try { await Task.Run(Esrgan.Remove); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            InstallMessage = L.F("Data_Failed", ex.Message);
+            UpscaleReady = await Task.Run(() => Esrgan.IsInstalled);
+        }
+    }
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task InstallUpscalerAsync(CancellationToken ct)
     {
+        if (!SupportsUpscaler || RemoveUpscalerCommand.IsRunning) return;
         InstallingUpscaler = true;
         InstallMessage = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -123,6 +149,31 @@ public sealed partial class ImagesViewModel
         return new Generation(Upscaler, p, inputs, "none", 1, false, Owner: owner, Upscale: options, UpscaleOnly: true);
     }
 
+    internal async Task<string?> EnqueueFileUpscaleAsync(GalleryItem item)
+    {
+        var options = SelectedUpscale;
+        try
+        {
+            var image = await Task.Run(() => ImagePrep.FromFile(item.Path));
+            if (!UpscaleReady) return L.Get("Img_UpscaleMissing");
+            if (!options.CanProcess(image.Width, image.Height)) return L.Get("Img_UpscaleSize");
+            return Enqueue(UpscaleJob(image, options, item.SourceImageName, null), false) ? null : L.Get("Img_QueueFull");
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        { return L.F("Img_CannotOpen", Path.GetFileName(item.Path), ex.Message); }
+    }
+
+    public string QueueUpscaleLabel => L.F("Img_QueueUpscale", UpscaleScale);
+    public string UpscaleAction => IsGenerating || QueueCount > 0 ? L.Get("Img_AddQueue") : L.Get("Img_Upscale");
+
+    [RelayCommand]
+    private async Task QueueSelectedUpscaleAsync(GalleryItem? item)
+    {
+        if (item == null) return;
+        if (!UpscaleReady) { await UpscaleSelectedAsync(item); return; }
+        Error = await EnqueueFileUpscaleAsync(item);
+    }
+
     [RelayCommand]
     private void QueueUpscale()
     {
@@ -141,10 +192,11 @@ public sealed partial class ImagesViewModel
             item.Before = before;
             Gallery.Insert(0, item);
         }
-        if (Gallery.Count > _galleryLimit)
+        // A new render must not evict the image being viewed at the page boundary.
+        while (Gallery.Count > _galleryLimit && Gallery[Gallery.Count - 1].OpenViewers == 0)
         {
             HasEarlier = true;
-            while (Gallery.Count > _galleryLimit) Gallery.RemoveAt(Gallery.Count - 1);
+            Gallery.RemoveAt(Gallery.Count - 1);
         }
         _cursor = Gallery.LastOrDefault()?.WebId;
         OnPropertyChanged(nameof(HasGallery));

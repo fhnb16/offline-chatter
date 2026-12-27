@@ -86,6 +86,7 @@ public sealed class ImageSettings
         set => _galleryRows = Math.Max(1, Math.Min(3, value));
     }
 
+    public bool KeepRepeatSeed { get; set; }
     public bool SavePendingJobs { get; set; }
     public int PendingDays { get; set; } = 7;
     public bool WebEnabled { get; set; }
@@ -264,6 +265,18 @@ public sealed class ImageGenParams
 
     public string? ModelName { get; set; }
     public string? Family { get; set; }
+
+    /// <summary>Manual repeats get a fresh snapshot. An automatic retry reuses the queued snapshot as-is.</summary>
+    public ImageGenParams ForRepeat(bool keepSeed, Random random)
+    {
+        var copy = Clone();
+        if (!keepSeed)
+        {
+            var next = random.Next();
+            copy.Seed = next != Seed ? next : (next + 1L) % int.MaxValue;
+        }
+        return copy;
+    }
 
     public ImageGenParams Clone()
     {

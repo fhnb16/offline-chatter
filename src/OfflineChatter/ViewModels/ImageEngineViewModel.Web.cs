@@ -33,6 +33,28 @@ public sealed partial class ImageEngineViewModel
     public IReadOnlyList<ListenOption> WebAddresses { get; }
     public string PasswordHint => L.Get(string.IsNullOrEmpty(_i.WebPasswordProtected) ? "ImgWeb_NewPassword" : "ImgWeb_SavedPassword");
     private CaddyPlugin Caddy => new(_s.Paths.Plugins);
+    [ObservableProperty] private bool _caddyInstalled;
+    [ObservableProperty] private string? _caddyStatus;
+    public string CaddyHint => L.F("Plugin_CaddyHint", CaddyPlugin.Version);
+    internal async Task CheckCaddyAsync() => CaddyInstalled = await Task.Run(() => File.Exists(Caddy.Exe));
+
+    [RelayCommand]
+    private async Task RemoveCaddyAsync()
+    {
+        if (DownloadCaddyCommand.IsRunning || WebCaddy && (!WebEditable || _i.WebEnabled))
+        {
+            CaddyStatus = L.Get("Plugin_CaddyBusy");
+            return;
+        }
+        CaddyStatus = null;
+        try
+        {
+            await Task.Run(() => File.Delete(Caddy.Exe));
+            CaddyInstalled = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { CaddyStatus = L.F("Data_Failed", ex.Message); }
+    }
 
     partial void OnWebAddressChanged(ListenOption value) => SaveWebChoices();
     partial void OnWebOpenChanged(bool value) => SaveWebChoices();
@@ -65,20 +87,25 @@ public sealed partial class ImageEngineViewModel
         OnPropertyChanged(nameof(PasswordHint));
     }
 
-    [RelayCommand]
-    private async Task DownloadCaddyAsync()
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task DownloadCaddyAsync(CancellationToken ct)
     {
-        WebEditable = false;
-        using var cts = _webOperation = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        if (!SupportsCaddy || RemoveCaddyCommand.IsRunning || WebCaddy && !WebEditable)
+        {
+            CaddyStatus = L.Get("Plugin_CaddyBusy");
+            return;
+        }
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
-            WebMessage = L.Get("ImgWeb_Downloading");
+            CaddyStatus = L.Get("ImgWeb_Downloading");
             await Task.Run(() => Caddy.InstallAsync(_s.Http, cts.Token), cts.Token);
-            WebMessage = L.Get("ImgWeb_Installed");
+            CaddyInstalled = true;
+            CaddyStatus = L.Get("ImgWeb_Installed");
         }
-        catch (OperationCanceledException) { WebMessage = L.Get("Img_Canceled"); }
-        catch (Exception ex) { WebMessage = ex.GetBaseException().Message; }
-        finally { WebEditable = true; _webOperation = null; }
+        catch (OperationCanceledException) { CaddyStatus = L.Get("Img_Canceled"); }
+        catch (Exception ex) { CaddyStatus = ex.GetBaseException().Message; }
     }
 
     [RelayCommand]
@@ -113,6 +140,8 @@ public sealed partial class ImageEngineViewModel
     [RelayCommand]
     private async Task StartWebAsync()
     {
+        if (WebCaddy && (DownloadCaddyCommand.IsRunning || RemoveCaddyCommand.IsRunning))
+        { WebMessage = L.Get("Plugin_Installing"); return; }
         var domain = WebDomain.Trim().ToLowerInvariant();
         var savedThumb = WebCertificate.Trim();
         var thumb = WebCaddy ? "" : savedThumb;

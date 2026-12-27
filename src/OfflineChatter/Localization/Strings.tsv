@@ -931,6 +931,17 @@ Appearance_TransparencyOff	Transparency effects are turned off in Windows settin
 Appearance_RemoteSession	This is a remote desktop session: Windows does not draw blur and Acrylic over RDP	Это сеанс удалённого рабочего стола: по RDP Windows не рисует размытие и Acrylic
 Appearance_OpenColors	Open color settings	Открыть параметры цвета
 Preview_Open	Open preview	Открыть просмотр
+Preview_Previous	Previous image (Left)	Предыдущее изображение (←)
+Preview_Next	Next image (Right)	Следующее изображение (→)
+Preview_OpenDefault	Open in default app	Открыть в программе по умолчанию
+Img_QueueUpscale	Queue {0}× upscale	В очередь на увеличение {0}×
+Img_KeepRepeatSeed	Keep the seed when repeating a generation	Сохранять зерно при повторной генерации
+Plugin_Esrgan	Real-ESRGAN	Real-ESRGAN
+Plugin_EsrganHint	Upscale by 2× or 4×. Requires 64-bit Windows and Vulkan. Download size is 43.4 MiB.	Увеличение в 2 или 4 раза. Нужны 64-разрядная Windows и Vulkan. Размер загрузки 43,4 МиБ.
+Plugin_EsrganBusy	Finish or cancel queued upscaling jobs before removing the module	Перед удалением модуля дождитесь завершения заданий на увеличение или отмените их
+Plugin_Caddy	Caddy	Caddy
+Plugin_CaddyHint	HTTPS and automatic certificate renewal for the image web interface. Caddy {0} requires Windows 10 x64 or later.	HTTPS и автоматическое продление сертификата веб-интерфейса изображений. Для Caddy {0} нужна Windows 10 x64 или новее.
+Plugin_CaddyBusy	Stop the web interface before changing the Caddy module	Перед изменением модуля Caddy остановите веб-интерфейс
 Preview_Copy	Copy	Копировать
 Preview_Save	Save as…	Сохранить как…
 Preview_ZoomIn	Zoom in (+)	Крупнее (+)
@@ -1428,7 +1439,7 @@ Img_ShowInFolder	Show in folder	Показать в папке
 Img_UseAsRef	Continue editing	Продолжить правку
 Img_UseAsRefHint	Add this picture to the references (or as the source for redrawing)	Добавить картинку в референсы (или исходником для перерисовки)
 Img_Reuse	Repeat settings	Повторить параметры
-Img_ReuseHint	Fill in the prompt, size, steps and seed of this picture	Подставить промпт, размер, шаги и зерно этой картинки
+Img_ReuseHint	Reuse the prompt and settings. The seed follows your repeat preference.	Подставить промпт и параметры. Зерно зависит от настройки повторной генерации.
 
 # ---------- Движок: stable-diffusion.cpp ----------
 ImgEngine_GuideTitle	How image generation works	Как устроена генерация изображений

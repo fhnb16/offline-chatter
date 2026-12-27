@@ -202,6 +202,12 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     private void RunWizard() => _main.Navigate(PageKind.Welcome);
 
+    public override void OnNavigatedTo()
+    {
+        _ = _main.Images.CheckUpscalerAsync();
+        if (ImageApi != null) _ = ImageApi.CheckCaddyAsync();
+    }
+
     // ---------- Модули ----------
     public bool WebpSupported => Core.Images.WebpPlugin.IsSupported;
     public bool WebpInstalled => _services.Webp.IsInstalled;

@@ -12,7 +12,6 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Newtonsoft.Json;
-using OfflineChatter.Core.Chat;
 using OfflineChatter.Core.Diagnostics;
 using OfflineChatter.Core.Engine;
 using OfflineChatter.Core.Images;
@@ -191,6 +190,7 @@ public sealed class GalleryItem
 
     public string Path { get; }
     internal string? JobKey { get; set; }
+    internal int OpenViewers { get; set; }
     public string WebId => _webId ??= ImageGalleryIndex.Key(Path);
     private string? _webId;
     public BitmapSource? Thumb { get; }
@@ -1625,9 +1625,11 @@ public sealed partial class ImagesViewModel : PageViewModel
     [RelayCommand]
     private Task LoadEarlierAsync() => LoadGalleryAsync();
 
-    private async Task LoadGalleryAsync()
+    private Task _galleryLoad = Task.CompletedTask;
+    internal Task LoadGalleryAsync() => _loadingGallery ? _galleryLoad : _galleryLoad = LoadGalleryPageAsync();
+
+    private async Task LoadGalleryPageAsync()
     {
-        if (_loadingGallery) return;
         _loadingGallery = true;
         try
         {
@@ -1649,7 +1651,7 @@ public sealed partial class ImagesViewModel : PageViewModel
                 {
                     if (item.Thumb == null || !paths.Add(item.Path) || Gallery.Any(g => g.Path == item.Path)) continue;
                     Gallery.Add(item);
-                    prompts.Add(ImagePromptEntry.FromParams(item.Params));
+                    if (item.Params?.ModelName != Upscaler.DisplayName) prompts.Add(ImagePromptEntry.FromParams(item.Params));
                 }
                 OnPropertyChanged(nameof(HasGallery));
                 if (cursor == null && SelectedImage == null && Gallery.Count > 0) SelectedImage = Gallery[0];
@@ -1708,7 +1710,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         }
     }
 
-    private static BitmapSource? LoadThumb(string path, int width = 256)
+    internal static BitmapSource? LoadThumb(string path, int width = 256)
     {
         try
         {
@@ -1735,14 +1737,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     [RelayCommand]
     private void OpenImage(GalleryItem? item)
     {
-        if (item == null || !File.Exists(item.Path)) return;
-        Views.ImagePreviewWindow.Show(new ChatAttachment
-        {
-            Kind = AttachmentKind.Image,
-            Name = System.IO.Path.GetFileName(item.Path),
-            MimeType = "image/png",
-            Data = Convert.ToBase64String(File.ReadAllBytes(item.Path)),
-        });
+        if (item != null) Views.ImagePreviewWindow.Show(this, item);
     }
 
     [RelayCommand]
@@ -1906,7 +1901,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         if (item?.Params is not { } p) return;
         Workspace = ImageWorkspace.Generate;
         LoadParams(p);
-        Seed = p.Seed >= 0 ? p.Seed.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        Seed = KeepRepeatSeed && p.Seed >= 0 ? p.Seed.ToString(CultureInfo.InvariantCulture) : string.Empty;
     }
 
     [RelayCommand]

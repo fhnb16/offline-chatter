@@ -13,6 +13,36 @@ namespace OfflineChatter.Core.Tests;
 
 public sealed class ImageWebTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ManualRepeatIsIndependentOfTheOriginal(bool keep)
+    {
+        var first = new Random(9).Next();
+        var original = new ImageGenParams { Seed = first, Prompt = "landscape", Loras = { new ImageLora { Path = "model" } } };
+        var repeat = original.ForRepeat(keep, new Random(9));
+        Assert.Equal(keep, repeat.Seed == first);
+        Assert.True(repeat.Seed >= 0);
+        Assert.Equal(first, original.Seed);
+        Assert.Equal(original.Prompt, repeat.Prompt);
+        Assert.NotSame(original.Loras[0], repeat.Loras[0]);
+        Assert.False(new ImageSettings().KeepRepeatSeed);
+    }
+
+    [Fact]
+    public void ApiRepeatReplacesOnlyTheSeedInTheCopy()
+    {
+        var raw = System.Text.Encoding.UTF8.GetBytes(@"{""prompt"":""example"",""seed"":123,""other"":42,""tag"":""2026-12-27T00:00:00.000Z""}");
+        var request = new ImageApiRequest("/sdcpp/v1/img_gen", "application/json", raw);
+        var replay = request.WithSeed(456);
+        Assert.Equal(123, request.Describe(new ImageModel()).Seed);
+        Assert.Equal(456, replay.Describe(new ImageModel()).Seed);
+        Assert.Equal("example", replay.Describe(new ImageModel()).Prompt);
+        var newBody = System.Text.Encoding.UTF8.GetString(replay.Body);
+        Assert.Contains(@"""other"":42", newBody);
+        Assert.Contains("2026-12-27T00:00:00.000Z", newBody);
+    }
+
     [Fact]
     public void HandlesPlainEngineErrorsAndRedactsWebPassword()
     {

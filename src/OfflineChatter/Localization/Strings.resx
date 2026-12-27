@@ -936,6 +936,17 @@ Cancel — not now</value></data>
   <data name="Appearance_RemoteSession" xml:space="preserve"><value>This is a remote desktop session: Windows does not draw blur and Acrylic over RDP</value></data>
   <data name="Appearance_OpenColors" xml:space="preserve"><value>Open color settings</value></data>
   <data name="Preview_Open" xml:space="preserve"><value>Open preview</value></data>
+  <data name="Preview_Previous" xml:space="preserve"><value>Previous image (Left)</value></data>
+  <data name="Preview_Next" xml:space="preserve"><value>Next image (Right)</value></data>
+  <data name="Preview_OpenDefault" xml:space="preserve"><value>Open in default app</value></data>
+  <data name="Img_QueueUpscale" xml:space="preserve"><value>Queue {0}× upscale</value></data>
+  <data name="Img_KeepRepeatSeed" xml:space="preserve"><value>Keep the seed when repeating a generation</value></data>
+  <data name="Plugin_Esrgan" xml:space="preserve"><value>Real-ESRGAN</value></data>
+  <data name="Plugin_EsrganHint" xml:space="preserve"><value>Upscale by 2× or 4×. Requires 64-bit Windows and Vulkan. Download size is 43.4 MiB.</value></data>
+  <data name="Plugin_EsrganBusy" xml:space="preserve"><value>Finish or cancel queued upscaling jobs before removing the module</value></data>
+  <data name="Plugin_Caddy" xml:space="preserve"><value>Caddy</value></data>
+  <data name="Plugin_CaddyHint" xml:space="preserve"><value>HTTPS and automatic certificate renewal for the image web interface. Caddy {0} requires Windows 10 x64 or later.</value></data>
+  <data name="Plugin_CaddyBusy" xml:space="preserve"><value>Stop the web interface before changing the Caddy module</value></data>
   <data name="Preview_Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="Preview_Save" xml:space="preserve"><value>Save as…</value></data>
   <data name="Preview_ZoomIn" xml:space="preserve"><value>Zoom in (+)</value></data>
@@ -1423,7 +1434,7 @@ Install anyway?</value></data>
   <data name="Img_UseAsRef" xml:space="preserve"><value>Continue editing</value></data>
   <data name="Img_UseAsRefHint" xml:space="preserve"><value>Add this picture to the references (or as the source for redrawing)</value></data>
   <data name="Img_Reuse" xml:space="preserve"><value>Repeat settings</value></data>
-  <data name="Img_ReuseHint" xml:space="preserve"><value>Fill in the prompt, size, steps and seed of this picture</value></data>
+  <data name="Img_ReuseHint" xml:space="preserve"><value>Reuse the prompt and settings. The seed follows your repeat preference.</value></data>
   <data name="ImgEngine_GuideTitle" xml:space="preserve"><value>How image generation works</value></data>
   <data name="ImgEngine_Guide" xml:space="preserve"><value>1. Install a stable-diffusion.cpp build below — the program picks the one for your graphics card.
 2. Download a model in Models → Ready kits.

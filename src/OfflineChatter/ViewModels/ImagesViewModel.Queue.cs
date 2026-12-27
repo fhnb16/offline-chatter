@@ -59,7 +59,33 @@ public sealed partial class ImagesViewModel
         return result == null ? null : new QueuePreview(result);
     }
 
+    public bool KeepRepeatSeed
+    {
+        get => _s.Settings.Current.Images.KeepRepeatSeed;
+        set
+        {
+            if (value == KeepRepeatSeed) return;
+            _s.Settings.Current.Images.KeepRepeatSeed = value;
+            OnPropertyChanged();
+            _ = Task.Run(_s.Settings.Save);
+        }
+    }
+
     private readonly Random _seeds = new();
+
+    private async Task<bool> RepeatJobAsync(ImageJob<Generation> job, bool keepSeed)
+    {
+        var input = job.Input;
+        var request = input.Api?.Request;
+        var preserve = keepSeed || input.UpscaleOnly || input.Benchmark != null ||
+            request?.ContentType.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true;
+        var p = input.Parameters.ForRepeat(preserve, _seeds);
+        // JSON API requests can include several large base64 images.
+        if (!preserve && request != null) request = await Task.Run(() => request.WithSeed(p.Seed));
+        var copy = input with { Parameters = p, Api = request == null ? null : new ImageApiCall(request, false) };
+        return Enqueue(copy, job.MaxAttempts > 1);
+    }
+
     private readonly ImageQueue<Generation> _queue = new();
     private readonly DispatcherTimer _retryTimer = new();
     private bool _pumping;
@@ -118,6 +144,7 @@ public sealed partial class ImagesViewModel
     {
         OnPropertyChanged(nameof(QueueRows));
         OnPropertyChanged(nameof(QueueCount));
+        OnPropertyChanged(nameof(UpscaleAction));
         OnPropertyChanged(nameof(QueueEmpty));
         OnPropertyChanged(nameof(QueueTitle));
         OnPropertyChanged(nameof(GenerateLabel));
@@ -125,6 +152,7 @@ public sealed partial class ImagesViewModel
 
     private bool Enqueue(Generation input, bool retry, bool restoring = false)
     {
+        if (input.Upscale != null && RemoveUpscalerCommand.IsRunning) return false;
         if (!restoring) input = input with { Key = Guid.NewGuid().ToString("N") };
         var s = input.Inputs;
         var bytes = (input.Api?.Request.Body.LongLength ?? 0) + s.Refs.Sum(r => r.Data.LongLength) + (s.Init?.Data.LongLength ?? 0) + (s.Mask?.LongLength ?? 0);
@@ -193,15 +221,18 @@ public sealed partial class ImagesViewModel
         RefreshQueue();
     }
 
-    [RelayCommand]
-    private void JobAction(string id)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task JobActionAsync(string id)
     {
         var job = _queue.Jobs.FirstOrDefault(j => j.Id == id);
         if (job == null) return;
         if (job.Finished)
         {
-            var copy = job.Input.Api == null ? job.Input : job.Input with { Api = new ImageApiCall(job.Input.Api.Request, false) };
-            if (!Enqueue(copy, job.MaxAttempts > 1)) Error = L.Get("Img_QueueFull");
+            try
+            {
+                if (!await RepeatJobAsync(job, KeepRepeatSeed)) Error = L.Get("Img_QueueFull");
+            }
+            catch (Newtonsoft.Json.JsonException) { Error = L.Get("ImgWeb_Invalid"); }
         }
         else CancelJob(id);
     }

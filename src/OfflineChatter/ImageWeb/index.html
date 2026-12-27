@@ -161,6 +161,7 @@
     </div>
     <div class="preferences__group panel">
       <h2>{{Img_Results}}</h2>
+      <label class="check"><input type="checkbox" id="keepRepeatSeed">{{Img_KeepRepeatSeed}}</label>
       <label>{{Img_GalleryRows}}<select id="rows"><option>1</option><option>2</option><option>3</option></select></label>
       <label>{{Img_PreviewMode}}<select id="previewMode"><option value="auto">{{Img_Preview_auto}}</option><option value="tae">TAE</option><option value="proj">{{Img_Preview_proj}}</option><option value="vae">VAE</option><option value="none">{{Img_Preview_none}}</option></select></label>
       <label>{{ImgWeb_Interval}}<input id="interval" type="number" min="1" max="100" required></label>
@@ -183,6 +184,10 @@
 </main>
 <dialog class="viewer" id="viewer" aria-labelledby="caption">
   <div class="viewer__header">
+    <div class="viewer__navigation" id="viewerNav">
+      <button id="previousImage" aria-label="{{Preview_Previous}}" title="{{Preview_Previous}}"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="nextImage" aria-label="{{Preview_Next}}" title="{{Preview_Next}}"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
     <p id="caption" class="stat"></p>
     <button id="close" autofocus>{{Common_Close}}</button>
   </div>
