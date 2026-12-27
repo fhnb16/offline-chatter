@@ -41,7 +41,7 @@ public sealed class ImageQueue<T>
         var job = _jobs.FirstOrDefault(j => j.Id == id && j != Active && !j.Finished);
         if (job == null) return false;
         _jobs.Remove(job);
-        _jobs.Insert(0, job);
+        _jobs.Insert(Active == null ? 0 : _jobs.IndexOf(Active) + 1, job);
         return true;
     }
 
@@ -61,6 +61,13 @@ public sealed class ImageQueue<T>
         if (Paused || Active != null) return null;
         var job = _jobs.FirstOrDefault(j => !j.Finished && (j.RetryAt == null || j.RetryAt <= utcNow));
         if (job == null) return null;
+        // Keep the running job ahead of all pending jobs, including those in backoff.
+        var first = _jobs.First(j => !j.Finished);
+        if (job != first)
+        {
+            _jobs.Remove(job);
+            _jobs.Insert(_jobs.IndexOf(first), job);
+        }
         Active = job;
         job.State = ImageJobState.Running;
         job.Attempt++;

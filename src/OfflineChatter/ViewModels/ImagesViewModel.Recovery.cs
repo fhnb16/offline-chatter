@@ -65,6 +65,14 @@ public sealed partial class ImagesViewModel
         catch (Exception ex) { RecoveryMessage = ex.GetBaseException().Message; }
     }
 
+    private bool _closingQueue;
+    internal async Task PrepareQueueForExitAsync()
+    {
+        _closingQueue = true;
+        _retryTimer.Stop();
+        await Task.WhenAll(_saving.Values.ToArray());
+    }
+
     private void Track(ImageJob<Generation> job)
     {
         if (!SavePending || _saving.ContainsKey(job.Input.Key) || job.Input.Benchmark != null) return;

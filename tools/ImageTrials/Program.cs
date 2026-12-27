@@ -34,7 +34,13 @@ internal static class Program
     {
         try
         {
-            if (args.Length != 2 && !(args.Length == 3 && args[2] is "--disk" or "--compact")) throw new ArgumentException("ImageTrials <OfflineChatter data> <new report directory> [--disk|--compact]");
+            var skip = 0;
+            if (args.LastOrDefault()?.StartsWith("--skip=") == true)
+            {
+                skip = int.Parse(args.Last().Substring(7));
+                args = args.Take(args.Length - 1).ToArray();
+            }
+            if (args.Length != 2 && !(args.Length == 3 && args[2] is "--disk" or "--compact")) throw new ArgumentException("ImageTrials <OfflineChatter data> <new report directory> [--disk|--compact] [--skip=N]");
             var source = new AppPaths(args[0], true);
             var dest = new AppPaths(args[1], true);
             if (Directory.Exists(dest.Root)) throw new IOException("Use a new report directory");
@@ -60,10 +66,15 @@ internal static class Program
             var trials = ImageTrial.Plan(flags, true);
             Console.WriteLine(JsonConvert.SerializeObject(trials));
             Directory.CreateDirectory(dest.Root);
-            foreach (var t in trials)
+            foreach (var t in trials.Skip(skip))
             {
-                if (OtherServer(null) || HardwareProbe.Memory().available < 6L << 30 || GpuMemory.QueryNvidia()?.Free < 4L << 30)
-                    throw new InvalidOperationException("Another image server is running or free memory is low");
+                for (int wait = 0; ; wait++)
+                {
+                    if (OtherServer(null)) throw new InvalidOperationException("Another image server is running");
+                    if (HardwareProbe.Memory().available >= 11L << 30 && !(GpuMemory.QueryNvidia()?.Free < 5L << 30)) break;
+                    if (wait >= 30) throw new InvalidOperationException("Free RAM or VRAM is low");
+                    await Task.Delay(1000);
+                }
                 using var server = new ImageServer(dest.Root);
                 var options = ImageServerOptions.Resolve(model, launch);
                 ImageMemoryPolicy.Configure(options, launch, flags, false, HardwareProbe.Memory().total, false);
@@ -86,7 +97,11 @@ internal static class Program
                 using var monitoring = new CancellationTokenSource();
                 using var guard = new Timer(_ =>
                 {
-                    if (OtherServer(server.Pid) || HardwareProbe.Memory().available < 1536L << 20) limit.Cancel();
+                    if (OtherServer(server.Pid) || HardwareProbe.Memory().available < 1536L << 20)
+                    {
+                        try { limit.Cancel(); }
+                        catch (ObjectDisposedException) { }
+                    }
                 }, null, 1500, 250);
                 var task = sample.MeasureAsync(server, monitoring.Token);
                 ImageResult? result = null;
@@ -105,6 +120,7 @@ internal static class Program
                 }
                 finally
                 {
+                    guard.Change(Timeout.Infinite, Timeout.Infinite);
                     monitoring.Cancel();
                     await task;
                     await server.StopAsync();

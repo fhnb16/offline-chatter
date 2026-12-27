@@ -48,7 +48,7 @@ public sealed partial class ImagesViewModel
     private Generation? _blockedJob;
 
     private ImageVramModel? VramModel() =>
-        Preset is { } p ? ImageVram.ModelFor(p.Family, _s.Settings.Current.Images.VramCalibration, _s.ImageEngines.Active?.Id) : null;
+        Preset is { } p ? ImageVram.ModelFor(p.Family, _s.Settings.Current.Images.VramCalibration, _activeEngine?.Id) : null;
 
     private int VramMultiple() => Preset?.RoundTo ?? 64;
 
@@ -187,7 +187,7 @@ public sealed partial class ImagesViewModel
         var refs = inputs.Refs.Select(r => (r.Width, r.Height)).ToList();
         var limit = inputs.LimitSize ? inputs.RefLimit : 0;
         var plan = ImageVram.Plan(model, vram.AvailableMb, p.Width, p.Height, job.Model.Preset.RoundTo, refs, limit, inputs.LimitSize);
-        if (job.Force || (plan.Fits && !plan.Reduced))
+        if (job.Force || (plan.Fits && !plan.Reduced && (job.Benchmark == null || !plan.RefsReduced)))
         {
             if (!job.Force && plan.RefsReduced)
             {
@@ -229,7 +229,7 @@ public sealed partial class ImagesViewModel
     }
 
     private ImageVramModel? JobVramModel(ImagePreset preset) =>
-        ImageVram.ModelFor(preset.Family, _s.Settings.Current.Images.VramCalibration, _s.ImageEngines.Active?.Id);
+        ImageVram.ModelFor(preset.Family, _s.Settings.Current.Images.VramCalibration, _activeEngine?.Id);
 
     /// <summary>Сервер назвал, сколько просил блок: модель уточняется, подсказки пересчитываются.</summary>
     private void LearnFromFailure(ImageFailureReport report, ImageRequest? request, ImagePreset preset)
@@ -237,7 +237,7 @@ public sealed partial class ImagesViewModel
         if (request == null || JobVramModel(preset) is not { } model) return;
         var k = ImageVram.AfterFailure(model, report, JobTokens(model, request));
         if (k <= model.MbPerKiloToken2) return;
-        _s.SaveVramCalibration(preset.Family, k);
+        _s.SaveVramCalibration(preset.Family, k, _activeEngine?.Id);
         UpdateVramFit();
     }
 
@@ -246,7 +246,7 @@ public sealed partial class ImagesViewModel
     {
         if (vram == null || JobVramModel(preset) is not { } model) return;
         var k = ImageVram.CalibrateFromSuccess(model.MbPerKiloToken2, vram.AvailableMb, JobTokens(model, request));
-        if (k < model.MbPerKiloToken2 - 0.5) _s.SaveVramCalibration(preset.Family, k);
+        if (k < model.MbPerKiloToken2 - 0.5) _s.SaveVramCalibration(preset.Family, k, _activeEngine?.Id);
     }
 
     /// <summary>Подсказка к ошибке памяти: числа сервера, что поместится, кто ещё занимает видеопамять.</summary>

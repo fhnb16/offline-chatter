@@ -17,6 +17,19 @@ namespace OfflineChatter.Core.Tests;
 public class ImageWorkflowTests
 {
     [Fact]
+    public void PreviewRowsDefaultToOneAndStayWithinLayoutLimits()
+    {
+        var settings = new ImageSettings();
+        Assert.Equal(1, settings.GalleryRows);
+        settings.GalleryRows = 2;
+        Assert.Equal(2, settings.GalleryRows);
+        settings.GalleryRows = 100;
+        Assert.Equal(3, settings.GalleryRows);
+        settings.GalleryRows = 0;
+        Assert.Equal(1, settings.GalleryRows);
+    }
+
+    [Fact]
     public void ReorderingAndPauseDoNotInterruptAnotherClient()
     {
         var q = new ImageQueue<string>();
@@ -27,6 +40,7 @@ public class ImageWorkflowTests
         q.Paused = true;
         Assert.True(q.MoveNext(phone.Id));
         Assert.False(q.MoveNext(pc.Id));
+        Assert.Same(pc, q.Jobs.First());
         Assert.Same(pc, q.Active);
         q.Finish(DateTime.UtcNow);
         Assert.Null(q.StartNext(DateTime.UtcNow));
@@ -42,7 +56,7 @@ public class ImageWorkflowTests
         using var root = new TempDir();
         var index = new ImageGalleryIndex();
         var day = Directory.CreateDirectory(root.Combine("2026-03-01")).FullName;
-        for (int i = 0; i < 4; i++) File.WriteAllText(Path.Combine(day, $"125030-{i}-1.png"), "");
+        for (int i = -1; i < 3; i++) File.WriteAllText(Path.Combine(day, $"125030-{i}-1.png"), "");
         File.WriteAllText(Path.Combine(day, "private.png"), "");
         File.WriteAllText(root.Combine("130000-0-1.png"), "");
         var first = index.Page(root.Path, null, 2, true, default);

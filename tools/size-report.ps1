@@ -20,5 +20,7 @@ $web = ($resources | Where-Object Component -eq 'ImageWeb' | Measure-Object -Pro
 $rows = @([pscustomobject]@{ Component = 'Total'; Resource = $file.Name; Bytes = $file.Length }
     [pscustomobject]@{ Component = 'Code and PE overhead'; Resource = ''; Bytes = $file.Length - $bytes })
 $rows += $resources | Sort-Object -Property Bytes -Descending
-$rows | Export-Csv -LiteralPath $Report -NoTypeInformation -Encoding UTF8
+$options = @{}
+if ($PSVersionTable.PSVersion.Major -lt 6) { $options.NoTypeInformation = $true }
+$rows | Export-Csv -LiteralPath $Report -Encoding UTF8 @options
 Write-Host ("{0:N2} MiB in {1}, {2:N1} KiB in ImageWeb. Size report in {3}" -f ($file.Length/1MB),$file.Name,($web/1KB),$Report)

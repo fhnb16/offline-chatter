@@ -1674,7 +1674,7 @@ Img_KeepAspectHint	Locked: changing the width recalculates the height and back, 
 Img_QueueTitle	Generation queue · {0} active or waiting	Очередь генерации · в работе и ожидании {0}
 Img_AddQueue	Add to queue	В очередь
 Img_AddRetry	Queue with retries	В очередь с повторами
-Img_RetryHint	Up to three attempts for temporary errors, with delays of 3 and 10 seconds. Jobs are kept until the app closes.	При временных ошибках до трёх попыток с паузами 3 и 10 секунд. Задания хранятся до закрытия программы.
+Img_RetryHint	Up to three attempts for temporary errors, with delays of 3 and 10 seconds. Enable saving under Unfinished jobs to resume after restarting.	При временных ошибках до трёх попыток с паузами 3 и 10 секунд. Для восстановления после перезапуска включите сохранение в разделе «Незавершённые задания».
 Img_QueueFull	Queue full or engine stopping. Try again later.	Очередь заполнена или движок останавливается. Повторите позже.
 Enum_ImageJobState_Waiting	Waiting	Ожидает
 Enum_ImageJobState_Running	Generating	Генерация
@@ -1742,6 +1742,11 @@ Img_Paused	Queue paused on the PC	Очередь приостановлена н
 Img_OriginPc	PC	ПК
 Img_OriginWeb	Web	Веб
 Img_ForeignJob	Manage this job on the PC or in the browser that submitted it	Управляйте заданием с ПК или из браузера, который его отправил
+Img_GalleryRows	Rows of previous image previews	Ряды миниатюр прошлых генераций
+ImgWeb_System	System	Как в системе
+ImgWeb_Transparency	Transparent panels	Прозрачные панели
+ImgWeb_LocalPreferences	These settings apply to this browser only	Эти настройки действуют только в этом браузере
+ImgWeb_App	Application	Приложение
 Img_Earlier	Load earlier images	Ещё изображения
 Img_RefreshLibrary	Refresh models and LoRA	Обновить модели и LoRA
 Img_Interrupted	Unfinished jobs · {0}	Незавершённые задания · {0}
@@ -1755,6 +1760,7 @@ Img_DiskFull	Not enough space in the image folder	В папке изображе
 Img_RecoveryFailed	Could not save or restore the job. {0}	Не удалось сохранить или восстановить задание. {0}
 Img_CompareMemory	Compare memory use	Сравнить расход памяти
 Img_TrialHint	Queue up to five renders with one seed at 1536 and 1760 px. Compare CPU and GPU encoding, reference sizes and prefix caching.	Добавляет в очередь до пяти рендеров с одним зерном на 1536 и 1760 пикселей. Сравнивает кодировщик на CPU и GPU, размеры референса и кэш префикса.
+Img_TrialStopped	Comparison stopped because free RAM fell below 1536 MiB	Сравнение остановлено, осталось меньше 1536 МиБ свободной ОЗУ
 Img_NoPrefix	No prefix cache	Без кэша префикса
 Img_TrialResult	{0} · {1} s · server peak {2} MB · total GPU peak {3} MB · min. free RAM {4} MB · commit headroom {5} / {6} MB	{0} · {1} с · пик сервера {2} МБ · пик всей карты {3} МБ · мин. свободно ОЗУ {4} МБ · резерв выделения {5} из {6} МБ
 ImgWeb_Bind	Failed to start on port {0}. {1}	Не удалось запустить сервер на порту {0}. {1}
@@ -1762,7 +1768,7 @@ ImgWeb_Expiry	Certificate valid until {0}.	Сертификат действуе
 ImgWeb_Renewed	Certificate replacement detected on {0}.	Обновление сертификата обнаружено {0}.
 ImgWeb_Name	The certificate does not cover this domain or IP. Check its SAN entries.	Сертификат не подходит для этого домена или IP. Проверьте список SAN.
 ImgWeb_Chain	Windows could not verify the certificate. Check its expiry and trust chain.	Windows не смогла проверить сертификат. Проверьте срок действия и цепочку доверия.
-Enum_CertificateStage_Obtaining	Caddy is requesting a certificate	Сaddy запрашивает сертификат
+Enum_CertificateStage_Obtaining	Caddy is requesting a certificate	Caddy запрашивает сертификат
 Enum_CertificateStage_Validating	The certificate authority is checking TCP 443	Центр сертификации проверяет доступность TCP 443
 Enum_CertificateStage_Renewing	Caddy is renewing the certificate	Caddy продлевает сертификат
 Enum_CertificateStage_Dns	Domain lookup failed. Check the A and AAAA records.	Не удалось определить адрес домена. Проверьте записи A и AAAA.

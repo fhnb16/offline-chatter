@@ -1,4 +1,7 @@
+using System;
 using System.ComponentModel;
+using System.Globalization;
+using System.Windows.Data;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +9,16 @@ using System.Windows.Input;
 using OfflineChatter.ViewModels;
 
 namespace OfflineChatter.Views;
+
+public sealed class GalleryCellSize : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        values[0] is double height && height > 0 && values[1] is int rows && rows > 0
+            ? Math.Max(1, Math.Min(92, Math.Floor(height / rows))) : 92;
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
 
 /// <summary>Страница генерации: перетаскивание картинок, Ctrl+V с изображением, открытие просмотра (чисто визуальная логика).</summary>
 public partial class ImagesView : UserControl

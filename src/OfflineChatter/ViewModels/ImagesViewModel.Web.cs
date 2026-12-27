@@ -20,7 +20,7 @@ public sealed partial class ImagesViewModel
 {
     internal void EnsureWebGallery()
     {
-        if (!_loadingGallery) _ = LoadGalleryAsync();
+        if (!_galleryLoaded && !_loadingGallery) _ = LoadGalleryAsync();
     }
 
     private static HttpResponseMessage Bytes(byte[] data, string type)
@@ -167,7 +167,7 @@ public sealed partial class ImagesViewModel
     }
 
     private static bool IsOutput(GalleryItem item) => item.Params != null &&
-        Regex.IsMatch(Path.GetFileName(item.Path), @"\A[0-9]{6,9}-[0-9]+-[0-9]+\.png\z");
+        Regex.IsMatch(Path.GetFileName(item.Path), @"\A[0-9]{6,9}--?[0-9]+-[0-9]+\.png\z");
 
     private bool SafeOutput(string path)
     {
@@ -181,7 +181,7 @@ public sealed partial class ImagesViewModel
     private object WebState(string owner) => new
     {
         paused = _queue.Paused,
-        jobs = _queue.Jobs.Select(j => new
+        jobs = _queue.Jobs.OrderByDescending(j => j == _queue.Active).Select(j => new
         {
             mine = j.Input.Owner != null && j.Input.Owner == owner, origin = Origin(j.Input), j.Id, j.Attempt, j.MaxAttempts, j.RetryAt, state = L.Get("Enum_ImageJobState_" + j.State), j.Finished,
             active = j == _queue.Active, j.Input.Parameters.Prompt, j.Input.Model.DisplayName, seed = j.Input.Parameters.Seed.ToString(),

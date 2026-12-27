@@ -1,7 +1,7 @@
 * { box-sizing: border-box }
 [hidden], .page, .studio .check[hidden] { display: none !important }
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f2f3f6; --paper: #fff; --glass: rgba(253,254,255,.82);
   --ink: #171d28; --muted: #596372; --line: #dce0e6; --accent: #145ccc;
   --on: white; --error: #a12e31; --radius: 16px; --field: 10px;
@@ -10,11 +10,10 @@
   --bg: #f2f5f4; --accent: #006a60; --radius: 24px; --field: 8px;
   font-family: Roboto, system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111419; --paper: #1c2028; --glass: rgba(30,34,41,.86); --ink: #f4f6fb; --line: #393e47;
+  :root[data-theme=dark] { color-scheme: dark; --bg: #111419; --paper: #1c2028; --glass: rgba(30,34,41,.86); --ink: #f4f6fb; --line: #393e47;
     --muted: #b0b9c9; --accent: #97c3ff; --on: #0e233e; --error: #ffabae }
-  .studio--android { --bg: #101716; --paper: #1b2423; --glass: rgba(26,35,34,.88); --accent: #81ded1; --on: #002f29 }
-}
+  :root[data-theme=dark] .studio--android { --bg: #101716; --paper: #1b2423; --glass: rgba(26,35,34,.88); --accent: #81ded1; --on: #002f29 }
+.studio--solid .tabs,.studio--solid .bar,.studio--solid .viewer,.studio--solid .submit { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; accent-color: var(--accent) }
 h1,h2,p { margin: 0; overflow-wrap: anywhere }
 h1 { font-size: 24px; font-weight: 600 }
@@ -38,7 +37,10 @@ button:active,a:active { opacity: .7 }
 .bar,.tabs,.submit,.viewer { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(145%); backdrop-filter: blur(24px) saturate(145%) }
 .bar { padding: calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left)); border-bottom: 1px solid var(--line) }
 .bar__brand { margin-right: auto; font-weight: 600; display: flex; align-items: center; gap: 8px }
-.bar__style { width: auto; font-size: 14px }
+.preferences { max-width: 680px; margin-inline: auto }
+.preferences__group { display: grid; gap: 12px }
+.preferences__group > label:not(.check) { grid-template-columns: minmax(0,1fr) minmax(140px,48%); align-items: center; gap: 12px }
+.preferences__group .check { flex-direction: row-reverse; justify-content: space-between }
 .workspace,.notice { max-width: 1360px; margin: 0 auto; padding: 16px max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left)) }
 .notice--error,.job__error { color: var(--error) }
 .notice--error { position: sticky; top: 0; z-index: 4; background: var(--paper); padding: 12px 16px }
@@ -88,7 +90,7 @@ summary { padding: 12px 0; color: var(--ink) }
 .studio--android .gallery__tile { border-radius: 12px }
 .studio--android .tabs { border-radius: 28px }
 .studio--android .tabs__item[aria-pressed=true] { background: var(--accent); color: var(--on); font-weight: 500 }
-.studio--android input:not([type=checkbox]),.studio--android textarea,.studio--android .editor select { background: var(--bg); border-width: 0 0 1px; border-radius: 8px 8px 0 0 }
+.studio--android input:not([type=checkbox]),.studio--android textarea,.studio--android select { background: var(--bg); border-width: 0 0 1px; border-radius: 8px 8px 0 0 }
 @media (max-width: 800px) {
   .workspace { padding: 12px max(12px,env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) }
   .bar { gap: 4px; padding-inline: 12px }
@@ -107,8 +109,23 @@ summary { padding: 12px 0; color: var(--ink) }
   .gallery { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
   .studio--android .tabs { inset-inline: 0; width: 100%; border-radius: 0; bottom: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)) }
   .studio--android .tabs__item { border-radius: 16px }
-  .bar__brand:has(~ #logout:not([hidden])) span { display: none }
   .bar { justify-content: space-between }
+}
+.gallery--recent {
+  --side: 72px;
+  max-height: calc((var(--side) + 8px) * var(--rows,1) - 8px);
+  grid-template-columns: repeat(auto-fill,minmax(64px,1fr)); grid-auto-rows: var(--side);
+  gap: 8px; overflow-y: auto; scroll-snap-type: y proximity
+}
+.gallery--recent .gallery__tile { width: 100%; height: 100%; aspect-ratio: auto; scroll-snap-align: start }
+.gallery--recent img { cursor: pointer; max-height: none }
+@media (max-width: 480px) {
+  .fields--generation { grid-template-columns: minmax(100px,1fr) minmax(0,2fr) }
+  .fields--generation > label > select { padding-inline: 8px }
+}
+@media (max-width: 365px) {
+  .fields--generation { grid-template-columns: minmax(0,1fr) }
+  .tabs__item { padding-inline: 0; font-size: 11px }
 }
 @media (prefers-reduced-transparency:reduce) { .bar,.tabs,.submit,.viewer { background: var(--paper) } }
 @media (prefers-reduced-motion:reduce) { button,a { transition: none } }

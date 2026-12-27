@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -77,6 +78,7 @@ public sealed class ImageApiCall
     {
         if (cancelled || error != null)
         {
+            if (error != null) error = Regex.Replace(error.Split('\n')[0], @"(?i)([a-z]:\\|\\\\).*", "…");
             _status = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new { id = Handle,
                 status = cancelled ? "cancelled" : "failed", error = cancelled ? null : error }));
             Complete(Error(cancelled ? "Cancelled" : error!, cancelled ? 409 : 503));

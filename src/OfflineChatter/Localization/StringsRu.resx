@@ -1665,7 +1665,7 @@
   <data name="Img_QueueTitle" xml:space="preserve"><value>Очередь генерации · в работе и ожидании {0}</value></data>
   <data name="Img_AddQueue" xml:space="preserve"><value>В очередь</value></data>
   <data name="Img_AddRetry" xml:space="preserve"><value>В очередь с повторами</value></data>
-  <data name="Img_RetryHint" xml:space="preserve"><value>При временных ошибках до трёх попыток с паузами 3 и 10 секунд. Задания хранятся до закрытия программы.</value></data>
+  <data name="Img_RetryHint" xml:space="preserve"><value>При временных ошибках до трёх попыток с паузами 3 и 10 секунд. Для восстановления после перезапуска включите сохранение в разделе «Незавершённые задания».</value></data>
   <data name="Img_QueueFull" xml:space="preserve"><value>Очередь заполнена или движок останавливается. Повторите позже.</value></data>
   <data name="Enum_ImageJobState_Waiting" xml:space="preserve"><value>Ожидает</value></data>
   <data name="Enum_ImageJobState_Running" xml:space="preserve"><value>Генерация</value></data>
@@ -1683,7 +1683,7 @@
   <data name="ImgWeb_Cert" xml:space="preserve"><value>Отпечаток сертификата SSL</value></data>
   <data name="ImgWeb_CertHint" xml:space="preserve"><value>Для локальной сети нужен доверенный сертификат на выбранный IP с закрытым ключом в CurrentUser\My. Оставьте поле пустым для HTTP только на этом ПК.</value></data>
   <data name="ImgWeb_Open" xml:space="preserve"><value>Открытый доступ без пароля</value></data>
-  <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Любой посетитель сможет читать промпты, скачивать последние изображения, запускать и отменять задания на этом ПК</value></data>
+  <data name="ImgWeb_OpenHint" xml:space="preserve"><value>Любой посетитель сможет читать промпты, скачивать изображения и запускать задания. Браузер может отменять только свои задания.</value></data>
   <data name="ImgWeb_Password" xml:space="preserve"><value>Пароль веб-интерфейса</value></data>
   <data name="ImgWeb_NewPassword" xml:space="preserve"><value>Задайте отдельный надёжный пароль для веб-интерфейса</value></data>
   <data name="ImgWeb_SavedPassword" xml:space="preserve"><value>Оставьте поле пустым для использования сохранённого пароля</value></data>
@@ -1723,4 +1723,47 @@
   <data name="ImgWeb_Added" xml:space="preserve"><value>Добавлено в очередь</value></data>
   <data name="ImgWeb_ApplyPreset" xml:space="preserve"><value>По модели</value></data>
   <data name="ImgWeb_Sending" xml:space="preserve"><value>Отправка задания</value></data>
+  <data name="Img_EngineBusy" xml:space="preserve"><value>Генератор занят или недоступен. Проверьте очередь на ПК.</value></data>
+  <data name="Img_ApiRoute" xml:space="preserve"><value>Используйте запрос генерации или идентификатор своего задания</value></data>
+  <data name="Img_PauseQueue" xml:space="preserve"><value>Пауза после текущего</value></data>
+  <data name="Img_ResumeQueue" xml:space="preserve"><value>Продолжить очередь</value></data>
+  <data name="Img_StopActive" xml:space="preserve"><value>Остановить текущее</value></data>
+  <data name="Img_MoveNext" xml:space="preserve"><value>Следующим</value></data>
+  <data name="Img_Paused" xml:space="preserve"><value>Очередь приостановлена на ПК</value></data>
+  <data name="Img_OriginPc" xml:space="preserve"><value>ПК</value></data>
+  <data name="Img_OriginWeb" xml:space="preserve"><value>Веб</value></data>
+  <data name="Img_ForeignJob" xml:space="preserve"><value>Управляйте заданием с ПК или из браузера, который его отправил</value></data>
+  <data name="Img_GalleryRows" xml:space="preserve"><value>Ряды миниатюр прошлых генераций</value></data>
+  <data name="ImgWeb_System" xml:space="preserve"><value>Как в системе</value></data>
+  <data name="ImgWeb_Transparency" xml:space="preserve"><value>Прозрачные панели</value></data>
+  <data name="ImgWeb_LocalPreferences" xml:space="preserve"><value>Эти настройки действуют только в этом браузере</value></data>
+  <data name="ImgWeb_App" xml:space="preserve"><value>Приложение</value></data>
+  <data name="Img_Earlier" xml:space="preserve"><value>Ещё изображения</value></data>
+  <data name="Img_RefreshLibrary" xml:space="preserve"><value>Обновить модели и LoRA</value></data>
+  <data name="Img_Interrupted" xml:space="preserve"><value>Незавершённые задания · {0}</value></data>
+  <data name="Img_KeepQueue" xml:space="preserve"><value>Сохранять незавершённые задания</value></data>
+  <data name="Img_KeepHint" xml:space="preserve"><value>Промпты и вложения шифруются на этом ПК. После перезапуска выберите задания, которые нужно продолжить.</value></data>
+  <data name="Img_Retention" xml:space="preserve"><value>Срок хранения в днях</value></data>
+  <data name="Img_LockedJob" xml:space="preserve"><value>Не удалось расшифровать задание</value></data>
+  <data name="Img_OutputExists" xml:space="preserve"><value>Результат уже сохранён. Проверьте галерею.</value></data>
+  <data name="Img_ResumeJob" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="Img_DiskFull" xml:space="preserve"><value>В папке изображений недостаточно места</value></data>
+  <data name="Img_RecoveryFailed" xml:space="preserve"><value>Не удалось сохранить или восстановить задание. {0}</value></data>
+  <data name="Img_CompareMemory" xml:space="preserve"><value>Сравнить расход памяти</value></data>
+  <data name="Img_TrialHint" xml:space="preserve"><value>Добавляет в очередь до пяти рендеров с одним зерном на 1536 и 1760 пикселей. Сравнивает кодировщик на CPU и GPU, размеры референса и кэш префикса.</value></data>
+  <data name="Img_TrialStopped" xml:space="preserve"><value>Сравнение остановлено, осталось меньше 1536 МиБ свободной ОЗУ</value></data>
+  <data name="Img_NoPrefix" xml:space="preserve"><value>Без кэша префикса</value></data>
+  <data name="Img_TrialResult" xml:space="preserve"><value>{0} · {1} с · пик сервера {2} МБ · пик всей карты {3} МБ · мин. свободно ОЗУ {4} МБ · резерв выделения {5} из {6} МБ</value></data>
+  <data name="ImgWeb_Bind" xml:space="preserve"><value>Не удалось запустить сервер на порту {0}. {1}</value></data>
+  <data name="ImgWeb_Expiry" xml:space="preserve"><value>Сертификат действует до {0}.</value></data>
+  <data name="ImgWeb_Renewed" xml:space="preserve"><value>Обновление сертификата обнаружено {0}.</value></data>
+  <data name="ImgWeb_Name" xml:space="preserve"><value>Сертификат не подходит для этого домена или IP. Проверьте список SAN.</value></data>
+  <data name="ImgWeb_Chain" xml:space="preserve"><value>Windows не смогла проверить сертификат. Проверьте срок действия и цепочку доверия.</value></data>
+  <data name="Enum_CertificateStage_Obtaining" xml:space="preserve"><value>Caddy запрашивает сертификат</value></data>
+  <data name="Enum_CertificateStage_Validating" xml:space="preserve"><value>Центр сертификации проверяет доступность TCP 443</value></data>
+  <data name="Enum_CertificateStage_Renewing" xml:space="preserve"><value>Caddy продлевает сертификат</value></data>
+  <data name="Enum_CertificateStage_Dns" xml:space="preserve"><value>Не удалось определить адрес домена. Проверьте записи A и AAAA.</value></data>
+  <data name="Enum_CertificateStage_Route" xml:space="preserve"><value>Не удалось подтвердить домен. Проверьте проброс внешнего TCP 443 и брандмауэр.</value></data>
+  <data name="Enum_CertificateStage_RateLimit" xml:space="preserve"><value>Достигнут лимит запросов центра сертификации. Дождитесь следующей попытки.</value></data>
+  <data name="Enum_CertificateStage_Failed" xml:space="preserve"><value>Запрос сертификата не удался. Проверьте DNS и доступ из внешней сети.</value></data>
 </root>

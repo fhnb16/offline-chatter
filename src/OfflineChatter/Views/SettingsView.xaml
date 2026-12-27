@@ -74,6 +74,12 @@
                     </Border>
 
                     <Border Style="{StaticResource SettingCard}">
+                        <c:AdaptiveRow Style="{StaticResource Row}">
+                            <TextBlock Text="{l:Loc Img_GalleryRows}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" />
+                            <ComboBox ItemsSource="{Binding Main.Images.GalleryRowChoices}" SelectedItem="{Binding Main.Images.GalleryRows}" />
+                        </c:AdaptiveRow>
+                    </Border>
+                    <Border Style="{StaticResource SettingCard}">
                         <CheckBox IsChecked="{Binding SendWithCtrlEnter}">
                             <StackPanel>
                                 <TextBlock Text="{l:Loc Settings_SendCtrlEnter}" Style="{StaticResource SettingLabel}" />

@@ -269,6 +269,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     private bool _nativeProgress;
     private readonly ImageGalleryIndex _index = new();
     private bool _loadingGallery;
+    private bool _galleryLoaded;
     private string? _cursor;
     [ObservableProperty] private bool _hasEarlier;
     private int _galleryLimit = GalleryLimit;
@@ -278,14 +279,12 @@ public sealed partial class ImagesViewModel : PageViewModel
     {
         _s = services;
         _main = main;
-        _s.ImageApiHandler = HandleApiAsync;
-        if (services.Settings.Current.Images.ExposeApi) _ = Task.Run(services.UpdateImageProxy);
         _clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _clock.Tick += (_, _) => UpdateElapsed();
         _s.ImageModels.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshModels));
         _s.ImageSetupChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
         {
-            RefreshSetup();
+            _ = RefreshEngineAsync();
             RefreshLoras();
         }));
         _s.ImageServer.StateChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshSetup));
@@ -294,6 +293,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         RefImages.CollectionChanged += (_, _) => OnRefsChanged();
 
         var settings = _s.Settings.Current.Images;
+        _galleryRows = settings.GalleryRows;
         _savePending = settings.SavePendingJobs;
         _retentionDays = RetentionChoices.Contains(settings.PendingDays) ? settings.PendingDays : 7;
         _ = LoadInterruptedAsync();
@@ -309,6 +309,8 @@ public sealed partial class ImagesViewModel : PageViewModel
         RefreshModels();
         RefreshLoras();
         UpdateSizeSummary();
+        _s.ImageApiHandler = HandleApiAsync;
+        if (settings.ExposeApi) _ = Task.Run(services.UpdateImageProxy);
     }
 
     public override PageKind Kind => PageKind.Images;
@@ -333,7 +335,29 @@ public sealed partial class ImagesViewModel : PageViewModel
     public bool HasModels => Models.Count > 0;
 
     private int _modelRevision;
-    private void RefreshModels() => _ = RefreshModelsAsync();
+    private void RefreshModels()
+    {
+        _ = RefreshEngineAsync();
+        _ = RefreshModelsAsync();
+    }
+
+    private SdEngineInstall? _activeEngine;
+    private int _engineRevision;
+    private async Task RefreshEngineAsync()
+    {
+        var revision = ++_engineRevision;
+        SdEngineInstall? active;
+        try { active = await Task.Run(() => _s.ImageEngines.Active); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Log.Warn("Images", "Cannot inspect installed engines", ex);
+            active = null;
+        }
+        if (revision != _engineRevision) return;
+        _activeEngine = active;
+        RefreshSetup();
+        UpdateVramFit();
+    }
 
     private async Task RefreshModelsAsync()
     {
@@ -379,7 +403,7 @@ public sealed partial class ImagesViewModel : PageViewModel
 
     // ---------------- Состояние: движок, модель, сервер ----------------
 
-    public bool HasEngine => _s.ImageEngines.Active != null;
+    public bool HasEngine => _activeEngine != null;
     public bool HasReadyModel => SelectedModel?.IsReady == true;
     public bool IsSetupNeeded => !HasEngine || !HasReadyModel;
 
@@ -1407,7 +1431,7 @@ public sealed partial class ImagesViewModel : PageViewModel
     }
 
     private string SlowStepText() =>
-        L.Get(_s.ImageEngines.Active?.Manifest.Backend == EngineBackend.Cuda ? "Img_SlowStepCuda" : "Img_SlowStep");
+        L.Get(_activeEngine?.Manifest.Backend == EngineBackend.Cuda ? "Img_SlowStepCuda" : "Img_SlowStep");
 
     /// <summary>Что делать, если серверу не хватило памяти: сам он сообщает лишь «prompt encoding failed».</summary>
     private string FailureHint(ImageFailureReport report)
@@ -1548,6 +1572,18 @@ public sealed partial class ImagesViewModel : PageViewModel
     // ---------------- Галерея ----------------
 
     public ObservableCollection<GalleryItem> Gallery { get; } = new();
+    public int[] GalleryRowChoices { get; } = { 1, 2, 3 };
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GalleryHeight), nameof(GalleryMaxHeight))]
+    private int _galleryRows;
+    public GridLength GalleryHeight => new(GalleryRows, GridUnitType.Star);
+    public double GalleryMaxHeight => 8 + 92 * GalleryRows;
+
+    partial void OnGalleryRowsChanged(int value)
+    {
+        _s.Settings.Current.Images.GalleryRows = value;
+        _ = Task.Run(_s.Settings.Save);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedImage), nameof(CanCompare), nameof(ShowCompare), nameof(ShowSingle), nameof(ShowResultTools),
@@ -1586,7 +1622,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         RefreshModels();
         RefreshLoras();
         _ = EnsurePromptHistoryLoadedAsync();
-        if (Gallery.Count == 0 && !_loadingGallery) _ = LoadGalleryAsync();
+        if (!_galleryLoaded && !_loadingGallery) _ = LoadGalleryAsync();
         if (!IsGenerating) _ = RefreshVramAsync();
     }
 
@@ -1600,7 +1636,7 @@ public sealed partial class ImagesViewModel : PageViewModel
         try
         {
             var folder = _s.ImagesFolder;
-            var cursor = _cursor;
+            var cursor = _galleryLoaded ? _cursor : null;
             var page = await Task.Run(() => _index.Page(folder, cursor, GalleryLimit, false, CancellationToken.None));
             var paths = new HashSet<string>(Gallery.Select(item => item.Path), StringComparer.OrdinalIgnoreCase);
             if (cursor != null) _galleryLimit += GalleryLimit;
@@ -1620,9 +1656,11 @@ public sealed partial class ImagesViewModel : PageViewModel
                     prompts.Add(ImagePromptEntry.FromParams(item.Params));
                 }
                 OnPropertyChanged(nameof(HasGallery));
+                if (cursor == null && SelectedImage == null && Gallery.Count > 0) SelectedImage = Gallery[0];
             }
             _cursor = page.Items.LastOrDefault()?.Id;
             HasEarlier = page.HasMore;
+            _galleryLoaded = true;
             await EnsurePromptHistoryLoadedAsync();
             PromptHistory = ImagePromptHistory.Recent(PromptHistory.Concat(prompts));
         }
@@ -1659,7 +1697,8 @@ public sealed partial class ImagesViewModel : PageViewModel
         try
         {
             var json = System.IO.Path.ChangeExtension(imagePath, ".json");
-            if (File.Exists(json)) return Core.Storage.JsonFile.Read<ImageSidecar>(json);
+            if (File.Exists(json) && (File.GetAttributes(json) & FileAttributes.ReparsePoint) == 0)
+                return Core.Storage.JsonFile.Read<ImageSidecar>(json);
             if (!imagePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
             using var fs = File.OpenRead(imagePath);
             var head = new byte[Math.Min(fs.Length, 4L << 20)];

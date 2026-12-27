@@ -22,7 +22,13 @@ public sealed partial class ImagesViewModel
         {
             var route = target.Split('?')[0];
             var ui = Application.Current.Dispatcher;
-            if (method == "GET" && route is "/v1/models" or "/health" or "/sdapi/v1/sd-models" or "/sdapi/v1/progress")
+            if (method == "GET" && route == "/sdapi/v1/progress")
+                return await ui.InvokeAsync(() => ImageApiCall.Json(new
+                {
+                    progress = IsGenerating ? ProgressValue / 100 : 0, eta_relative = 0,
+                    state = new { job_count = _queue.Jobs.Count(j => !j.Finished) }
+                }));
+            if (method == "GET" && route is "/v1/models" or "/health" or "/sdapi/v1/sd-models")
             {
                 if (_s.ImageServer.State != ServerState.Ready) return ImageApiCall.Error(L.Get("Img_EngineBusy"), 503);
                 return await _s.LocalHttp.GetAsync(_s.ImageServer.BaseUrl.TrimEnd('/') + route, ct);

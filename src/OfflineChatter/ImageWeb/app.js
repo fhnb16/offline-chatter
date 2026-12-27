@@ -12,12 +12,29 @@ let refs = [], maskPainted = false, drawing = false;
 let galleryKey = '', jobKey = '', revision = 0;
 const urls = new Set();
 
-function setStyle(style) {
-  document.body.className = 'studio studio--' + style;
-  $('style').value = style;
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  const dark = $('theme').value === 'dark' || ($('theme').value === 'system' && darkMode.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.body.className = 'studio studio--' + $('style').value;
+  document.body.classList.toggle('studio--solid', !$('glass').checked);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  $('recent').style.setProperty('--rows', $('rows').value);
 }
-setStyle(localStorage.getItem('style') || (android ? 'android' : 'apple'));
-$('style').onchange = e => { setStyle(e.target.value); localStorage.setItem('style', e.target.value); };
+for (const id of ['style','theme','rows','glass']) {
+  const el = $(id);
+  const stored = localStorage.getItem(id);
+  if (id === 'glass') el.checked = stored !== 'false';
+  else if (Array.from(el.options).some(o => o.value === stored)) el.value = stored;
+  else if (id === 'style') el.value = android ? 'android' : 'apple';
+  el.onchange = () => {
+    localStorage.setItem(id, id === 'glass' ? String(el.checked) : el.value);
+    applyAppearance();
+  };
+}
+if (darkMode.addEventListener) darkMode.addEventListener('change', applyAppearance);
+else darkMode.addListener(applyAppearance);
+applyAppearance();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => show('{{ImgWeb_Offline}}'));
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 $('install').onclick = () => {
@@ -40,7 +57,7 @@ function page(name) {
   if (name === 'queue') $('queue').append(stage);
   else $('create').append(stage);
   window.scrollTo(0, 0);
-  if (name === 'gallery' && state) loadGallery(false);
+  if (name === 'gallery' && !previousImages.length) loadGallery(false);
 }
 for (const tab of tabs) tab.onclick = () => page(tab.dataset.page);
 
@@ -53,7 +70,7 @@ function disconnect() {
   $('login').hidden = false;
   if ($('viewer').open) $('viewer').close();
   $('editor').reset();
-  for (const id of ['jobs','grid','strip']) $(id).replaceChildren();
+  for (const id of ['jobs','grid','strip','recent']) $(id).replaceChildren();
   for (const id of ['result','full','photo','download']) $(id).removeAttribute(id === 'download' ? 'href' : 'src');
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
@@ -68,6 +85,7 @@ function disconnect() {
   $('mask').width = $('mask').height = 1;
   thumbs.disconnect();
   galleryKey = jobKey = '';
+  $('recent').hidden = true;
   previousImages = []; cursor = null; galleryVersion++;
   refs = [];
   $('canvasArea').hidden = true;
@@ -94,7 +112,9 @@ async function api(path, body, binary = false) {
     if (response.status === 429 && !response.headers.get('Content-Type')) throw new Error('{{ImgWeb_Busy}}');
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.error === 'string' ? data.error : '{{ImgWeb_Inputs}}');
+      const error = new Error(typeof data.error === 'string' ? data.error : '{{ImgWeb_Inputs}}');
+      error.status = response.status;
+      throw error;
     }
     if (response.status === 204) return;
     const value = binary ? await response.blob() : await response.json();
@@ -276,8 +296,16 @@ async function connect() {
     choices('Scheduler', data.Schedulers);
     choices('CacheMode', data.caches, '{{Img_CacheOff}}');
     choices('lora', data.loras, '{{Img_LoraNone}}');
-    $('previewMode').value = data.PreviewMode;
-    $('interval').value = data.PreviewInterval;
+    $('previewMode').value = localStorage.getItem('previewMode') || data.PreviewMode;
+    if (!$('previewMode').value) $('previewMode').value = data.PreviewMode;
+    $('interval').value = localStorage.getItem('interval') || data.PreviewInterval;
+    if (!$('interval').validity.valid) $('interval').value = data.PreviewInterval;
+    for (const id of ['previewMode','interval']) $(id).onchange = () => {
+      if (!$(id).validity.valid) $(id).value = data.PreviewInterval;
+      $('interval').disabled = $('previewMode').value === 'none';
+      localStorage.setItem(id, $(id).value);
+    };
+    $('interval').disabled = $('previewMode').value === 'none';
     $('tile').value = data.VaeTileSize;
     $('limit').checked = data.LimitInputSize;
     $('tiling').checked = data.AutoVaeTiling;
@@ -285,6 +313,7 @@ async function connect() {
     $('login').hidden = true;
     $('workspace').hidden = false;
     $('logout').hidden = !auth;
+    $('session').hidden = !auth && $('install').hidden;
     $('send').disabled = $('retry').disabled = !model() || !data.engine;
     if (!model() || !data.engine) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
     page('create');
@@ -353,7 +382,10 @@ async function loadGallery(more) {
     cursor = data.next;
     $('earlier').hidden = !cursor;
     renderGallery(previousImages);
-  } catch (e) { failure(e); }
+  } catch (e) {
+    if (more && e.status === 404 && version === galleryVersion) return loadGallery(false);
+    failure(e);
+  }
   finally { if (version === galleryVersion) $('earlier').disabled = false; }
 }
 $('earlier').onclick = () => loadGallery(true);
@@ -361,7 +393,10 @@ function renderGallery(images) {
   const key = JSON.stringify(images);
   if (key === galleryKey) return;
   galleryKey = key;
-  const existing = new Map(Array.from($('grid').querySelectorAll('img'), img => [img.dataset.id,img]));
+  renderTiles($('grid'), images);
+}
+function renderTiles(container, images) {
+  const existing = new Map(Array.from(container.querySelectorAll('img'), img => [img.dataset.id,img]));
   const items = images.map(item => {
     const old = existing.get(item.id);
     if (old) { existing.delete(item.id); return old.parentElement; }
@@ -378,7 +413,7 @@ function renderGallery(images) {
     thumbs.unobserve(img);
     if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
   }
-  $('grid').replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
+  container.replaceChildren(...(items.length ? items : [node('p','','{{Img_NoResults}}')]));
 }
 async function view(item) {
   if (!item) return;
@@ -420,7 +455,12 @@ async function poll() {
     const old = state?.gallery || [];
     state = data;
     renderJobs(data.jobs);
-    if ($('gallery').classList.contains('page--current') && old[0]?.id !== data.gallery[0]?.id) {
+    if (JSON.stringify(old) !== JSON.stringify(data.gallery)) {
+      $('recent').hidden = !data.gallery.length;
+      renderTiles($('recent'), data.gallery);
+      if (old[0]?.id !== data.gallery[0]?.id) $('recent').scrollTop = 0;
+    }
+    if (previousImages.length && old[0]?.id !== data.gallery[0]?.id) {
       const known = new Set(previousImages.map(i => i.id));
       previousImages.unshift(...data.gallery.filter(i => !known.has(i.id)));
       renderGallery(previousImages);

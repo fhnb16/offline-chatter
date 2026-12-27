@@ -46,7 +46,7 @@ public sealed class ImageMemorySample
     public long CommitLimitMb { get; private set; }
     public long DurationMs { get; private set; }
 
-    public async Task MeasureAsync(ImageServer server, CancellationToken ct)
+    public async Task MeasureAsync(ImageServer server, CancellationToken ct, Action? onLowMemory = null)
     {
         var sw = Stopwatch.StartNew();
         try
@@ -54,12 +54,17 @@ public sealed class ImageMemorySample
             do
             {
                 MinFreeRamMb = Math.Min(MinFreeRamMb, HardwareProbe.Memory().available >> 20);
+                if (MinFreeRamMb < 1536 && onLowMemory != null)
+                {
+                    onLowMemory();
+                    onLowMemory = null;
+                }
                 var (limit, available) = HardwareProbe.CommitMemory();
                 CommitLimitMb = limit >> 20;
                 MinFreeCommitMb = Math.Min(MinFreeCommitMb, available >> 20);
                 PeakPrivateMb = Math.Max(PeakPrivateMb, (server.PrivateMemoryBytes() ?? 0) >> 20);
                 PeakGpuUsedMb = Math.Max(PeakGpuUsedMb, (GpuMemory.QueryNvidia()?.Used ?? 0) >> 20);
-                await Task.Delay(500, ct).ConfigureAwait(false);
+                await Task.Delay(250, ct).ConfigureAwait(false);
             } while (!ct.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }

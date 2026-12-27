@@ -331,6 +331,7 @@ public partial class App : Application
             MessageBox.Show(L.Get("Chat_ExitSaveFailed"), "Offline Chatter", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        await main.Images.PrepareQueueForExitAsync();
         ExitAfterPrepared();
     }
 

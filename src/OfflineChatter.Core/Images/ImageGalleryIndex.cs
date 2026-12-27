@@ -20,7 +20,7 @@ public sealed class ImageGalleryIndex
     private readonly Dictionary<string, ImageGalleryFile> _published = new();
     private readonly object _gate = new();
     private static readonly Regex DayName = new(@"\A\d{4}-\d{2}-\d{2}\z");
-    private static readonly Regex Output = new(@"\A[0-9]{6,9}-[0-9]+-[0-9]+\.png\z");
+    private static readonly Regex Output = new(@"\A[0-9]{6,9}--?[0-9]+-[0-9]+\.png\z");
     private string? _root;
 
     public static string Key(string value)

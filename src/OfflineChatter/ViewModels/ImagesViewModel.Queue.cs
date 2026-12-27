@@ -14,7 +14,7 @@ namespace OfflineChatter.ViewModels;
 public sealed partial class ImagesViewModel
 {
     private sealed record Generation(ImageModel Model, ImageGenParams Parameters, InputSnapshot Inputs,
-        string Preview, int Interval, bool FitToVram, bool Force = false, string? Owner = null, ImageApiCall? Api = null, ImageTrial? Benchmark = null)
+        string Preview, int Interval, bool FitToVram, bool Force = false, string? Owner = null, ImageApiCall? Api = null, ImageTrial? Benchmark = null, Guid? TrialGroup = null)
     {
         public string Key { get; init; } = Guid.NewGuid().ToString("N");
     }
@@ -49,7 +49,7 @@ public sealed partial class ImagesViewModel
 
     public string QueueTitle => L.F("Img_QueueTitle", _queue.Jobs.Count(j => !j.Finished));
     public string GenerateLabel => L.Get(_queue.Jobs.Any(j => !j.Finished) ? "Img_AddQueue" : "Img_Generate");
-    public IEnumerable<QueueRow> QueueRows => _queue.Jobs.Where(j => !j.Finished)
+    public IEnumerable<QueueRow> QueueRows => _queue.Jobs.Where(j => !j.Finished).OrderByDescending(j => j == _queue.Active)
         .Concat(_queue.Jobs.Reverse().Where(j => j.Finished))
         .Select(j => new QueueRow(j.Id, j.Input.Parameters.Prompt,
             $"{Origin(j.Input)} · {L.Get("Enum_ImageJobState_" + j.State)} · {j.Attempt}/{j.MaxAttempts} · {j.Input.Model.DisplayName}",
@@ -67,7 +67,7 @@ public sealed partial class ImagesViewModel
         if (!restoring) input = input with { Key = Guid.NewGuid().ToString("N") };
         var s = input.Inputs;
         var bytes = (input.Api?.Request.Body.LongLength ?? 0) + s.Refs.Sum(r => r.Data.LongLength) + (s.Init?.Data.LongLength ?? 0) + (s.Mask?.LongLength ?? 0);
-        if (IsReleasingMemory || _queue.Add(input, retry, bytes) is not { } job) return false;
+        if (_closingQueue || IsReleasingMemory || _queue.Add(input, retry, bytes) is not { } job) return false;
         Track(job);
         RefreshQueue();
         _ = PumpAsync();
@@ -81,7 +81,7 @@ public sealed partial class ImagesViewModel
         _retryTimer.Stop();
         try
         {
-            while (_queue.StartNext(DateTime.UtcNow) is { } job)
+            while (!_closingQueue && _queue.StartNext(DateTime.UtcNow) is { } job)
             {
                 RefreshQueue();
                 using var cts = _cts = new CancellationTokenSource();
@@ -106,7 +106,7 @@ public sealed partial class ImagesViewModel
                 var cancelled = outcome.Cancelled || (outcome.Error != null && cts.IsCancellationRequested);
                 _queue.Finish(DateTime.UtcNow, outcome.Error, retry, cancelled);
                 job.Input.Api?.Finish(outcome.Error, cancelled);
-                if (job.Finished && !_s.ShuttingDown) _ = ForgetAsync(job.Input.Key);
+                if (job.Finished && !_closingQueue && !_s.ShuttingDown) _ = ForgetAsync(job.Input.Key);
                 TrimApiResults();
                 RefreshQueue();
             }

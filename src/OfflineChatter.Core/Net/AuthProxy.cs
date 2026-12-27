@@ -234,6 +234,8 @@ public sealed class AuthProxy : IDisposable
             (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "[::1]"));
     }
 
+    private long _relayBytes;
+
     private async Task HandleRelayAsync(Stream client, RequestHead request, byte[] rest)
     {
         var maxBody = _asset == null || request.Method == "POST" && request.Target == "/api/jobs"
@@ -247,6 +249,21 @@ public sealed class AuthProxy : IDisposable
             await WriteSimpleAsync(client, 400, "Bad Request", "{\"error\":{\"message\":\"Invalid or unsupported request length\"}}").ConfigureAwait(false);
             return;
         }
+        var reserved = Interlocked.Add(ref _relayBytes, length);
+        try
+        {
+            if (length > 0 && reserved > 192L * 1024 * 1024)
+            {
+                await WriteSimpleAsync(client, 429, "Too Many Requests", "{\"error\":{\"message\":\"Upload budget exhausted\"}}").ConfigureAwait(false);
+                return;
+            }
+            await RelayBodyAsync(client, request, rest, length).ConfigureAwait(false);
+        }
+        finally { Interlocked.Add(ref _relayBytes, -length); }
+    }
+
+    private async Task RelayBodyAsync(Stream client, RequestHead request, byte[] rest, int length)
+    {
         if (_imageApi && request.Headers.Any(h => h.Key.Equals("Expect", StringComparison.OrdinalIgnoreCase) && h.Value == "100-continue"))
         {
             var proceed = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");

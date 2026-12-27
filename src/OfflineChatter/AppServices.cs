@@ -307,9 +307,9 @@ public sealed class AppServices : IDisposable
     }
 
     /// <summary>Запомнить уточнённый коэффициент памяти внимания для семейства и сборки.</summary>
-    public void SaveVramCalibration(ImageFamily family, double coefficient)
+    public void SaveVramCalibration(ImageFamily family, double coefficient, string? engineId)
     {
-        var key = ImageVram.CalibrationKey(ImageEngines.Active?.Id, family);
+        var key = ImageVram.CalibrationKey(engineId, family);
         var map = Settings.Current.Images.VramCalibration;
         if (map.TryGetValue(key, out var old) && Math.Abs(old - coefficient) < 0.5) return;
         Settings.Update(s => s.Images.VramCalibration[key] = Math.Round(coefficient, 1), save: false);
