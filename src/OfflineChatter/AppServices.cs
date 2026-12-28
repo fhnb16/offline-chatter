@@ -77,7 +77,8 @@ public sealed class AppServices : IDisposable
             static string Name(string p) => System.IO.Path.GetFileName(p);
             static bool IsMmproj(string p) => Name(p).IndexOf("mmproj", StringComparison.OrdinalIgnoreCase) >= 0;
             var ggufs = e.CompletedPaths.Where(p => p.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)).ToList();
-            var weights = ggufs.Where(p => !IsMmproj(p)).ToList();
+            var weights = ggufs.Where(p => !IsMmproj(p) && !ModularCatalog.IsAuxiliary(p)).ToList();
+            weights.AddRange(e.CompletedPaths.Where(p => Name(p) is "consolidated-00001-of-00004.safetensors" or "Ling-3.2-Air-SQ-96.strata.part-aa"));
             var primary = weights.FirstOrDefault(p => Name(p).IndexOf("-00001-of-", StringComparison.OrdinalIgnoreCase) >= 0)
                           ?? weights.OrderBy(Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
             if (primary == null) return;
@@ -537,7 +538,20 @@ public sealed class AppServices : IDisposable
         // Обновления — из того же источника, откуда скачана сборка
         var repo = active.Manifest.SourceRepo ?? (EngineUpdates.IsCompatBuild(active) ? UpdateChecker.Repo : null);
         var releases = await Releases.ListAsync(10, ct, repo, onlyLlamaTags: repo == UpdateChecker.Repo).ConfigureAwait(false);
-        var update = EngineUpdates.Find(active, releases, respectIgnored ? s.Engine.IgnoredUpdateTag : null);
+        var ignored = respectIgnored ? s.Engine.IgnoredUpdateTag : null;
+        EngineUpdate? update = null;
+        if (active.Modular)
+        {
+            foreach (var release in releases)
+            {
+                if (active.Name + "/" + release.Tag == ignored || release.Tag == active.Manifest.Tag) break;
+                var expanded = await Releases.ResolvePackagesAsync(release, ct).ConfigureAwait(false);
+                update = EngineUpdates.Find(active, new[] { expanded });
+                if (update != null) break;
+            }
+        }
+        else update = EngineUpdates.Find(active, releases, ignored);
+        if (Engine.Registry.Active?.Id != active.Id) return null;
         SetEngineUpdate(update);
         if (update != null) Log.Info("Engine", "Engine update available", new { current = active.Manifest.Tag, update.Tag, variant = update.Variant.Key });
         return update;
@@ -551,7 +565,7 @@ public sealed class AppServices : IDisposable
             using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
             await CheckEngineUpdateAsync(respectIgnored: true, cts.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or System.IO.IOException or Newtonsoft.Json.JsonException or InvalidCastException)
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or System.IO.IOException or System.IO.InvalidDataException or Newtonsoft.Json.JsonException or InvalidCastException or FormatException or OverflowException)
         {
             Log.Info("Engine", "Engine update check failed: " + ex.GetBaseException().Message);
         }
@@ -623,12 +637,20 @@ public sealed class AppServices : IDisposable
     /// <summary>Ошибка запуска для показа: без текста от сервера — подсказка, где искать причину (вместо «?»).</summary>
     public string ServerErrorOrHint => ServerErrorText ?? Localization.L.Get("Error_NoDetails");
 
-    /// <summary>Ошибка последнего запуска llama-server; известные причины — своим текстом на языке интерфейса.</summary>
+    internal static string IncompatibleMessage(EngineInstall engine, string reason) =>
+        reason == "qwen35" ? Localization.L.F("Runner_Artemis", engine.Name)
+            : Localization.L.F("Runner_Incompatible", engine.Name, reason);
+
+    /// <summary>Ошибка последнего запуска сервера; известные причины — своим текстом на языке интерфейса.</summary>
     public string? ServerErrorText
     {
         get
         {
             var srv = Engine.Server;
+            if (srv.LastErrorCode == "UnsupportedModel") return IncompatibleMessage(srv.Engine!, srv.LastError!);
+            if (srv.LastErrorCode == "InvalidProfile") return Localization.L.F("Runner_Invalid", srv.LastError);
+            if (srv.LastErrorCode is "Damaged" or "Memory" or "Disk" or "Missing" or "Family")
+                return Localization.L.Get("Runner_Error" + srv.LastErrorCode);
             if (srv.LastErrorCode != "StrictGpu") return srv.LastError;
             var f = srv.Facts;
             return Localization.L.F("Ins_StrictFailed",
@@ -689,7 +711,8 @@ public sealed class AppServices : IDisposable
             status?.Invoke(Localization.L.F("Chat_StartingModel", model.DisplayName));
         if (!await EnsureServerAsync(model, ct).ConfigureAwait(false))
             return (null, null, Localization.L.F("Chat_ServerFailed", ServerErrorOrHint));
-        return (ChatClient.ForLocal(LocalHttp, Engine.Server.BaseUrl + "/v1", Engine.Server.ApiKey, "llama.cpp"), Engine.Server.Options?.Alias, null);
+        return (ChatClient.ForLocal(LocalHttp, Engine.Server.BaseUrl + "/v1", Engine.Server.ApiKey, Engine.Server.Engine?.Name ?? "llama.cpp",
+            modular: Engine.Server.Engine?.Modular == true), Engine.Server.Options?.Alias, null);
     }
     private string? _runningSignature;
     private readonly System.Threading.SemaphoreSlim _startGate = new(1, 1);
@@ -706,7 +729,7 @@ public sealed class AppServices : IDisposable
         var flags = await Engine.GetFlagsAsync(engine).ConfigureAwait(false);
         var info = await System.Threading.Tasks.Task.Run(() =>
         {
-            try { return GgufReader.ReadFile(model.Path); }
+            try { return model.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? GgufReader.ReadFile(model.Path) : null; }
             catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException) { return null; }
         }).ConfigureAwait(false);
         return ProfileResolver.Resolve(profile, model, info, hw, engine, flags);
@@ -808,7 +831,7 @@ public sealed class AppServices : IDisposable
     public async System.Threading.Tasks.Task<string?> GetLocalChatTemplateAsync(System.Threading.CancellationToken ct)
     {
         var srv = Engine.Server;
-        if (srv.State != ServerState.Ready) return null;
+        if (srv.State != ServerState.Ready || srv.Engine?.Modular == true) return null;
         var key = srv.BaseUrl + "|" + srv.StartedAt?.Ticks;
         if (_templateFor == key) return _chatTemplate;
         try

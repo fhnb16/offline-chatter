@@ -32,6 +32,8 @@ public sealed record ReleaseAsset(string Name, long Size, string DownloadUrl, st
 
 public sealed record EngineRelease(string Tag, DateTime PublishedAt, bool Prerelease, IReadOnlyList<ReleaseAsset> Assets)
 {
+    public EngineFamily Family { get; init; }
+    public IReadOnlyList<EngineVariant>? Packages { get; init; }
     public int BuildNumber
     {
         get
@@ -51,10 +53,14 @@ public sealed record EngineVariant(
     ReleaseAsset Asset,
     ReleaseAsset? CudaRuntime)
 {
-    public long TotalSize => Asset.Size + (CudaRuntime?.Size ?? 0);
+    public EngineFamily Family { get; init; }
+    public string? Shape { get; init; }
+    public string? ComponentFolder { get; init; }
+    public ReleaseAsset? Controller { get; init; }
+    public long TotalSize => Asset.Size + (CudaRuntime?.Size ?? Controller?.Size ?? 0);
 
     /// <summary>Ключ для папки: cpu-x64, cuda-12.4-x64…</summary>
-    public string Key => (Backend.ToString().ToLowerInvariant() + (BackendVersion != null ? "-" + BackendVersion : string.Empty) + "-" + Arch.ToString().ToLowerInvariant());
+    public string Key => (Family == EngineFamily.Llama ? "" : Family.ToString().ToLowerInvariant() + "-" + (Shape == null ? "" : Shape + "-")) + (Backend.ToString().ToLowerInvariant() + (BackendVersion != null ? "-" + BackendVersion : string.Empty) + "-" + Arch.ToString().ToLowerInvariant());
 }
 
 /// <summary>Разбор имён ассетов релиза (регулярные выражения, а не зашитые имена: формат меняется).</summary>
@@ -74,6 +80,7 @@ public static class AssetMatcher
 
     public static IReadOnlyList<EngineVariant> WindowsVariants(EngineRelease release)
     {
+        if (release.Family != EngineFamily.Llama) return release.Packages ?? Array.Empty<EngineVariant>();
         var runtimes = release.Assets
             .Select(a => (a, m: CudaRuntime.Match(a.Name)))
             .Where(x => x.m.Success)
@@ -180,12 +187,17 @@ public sealed class GitHubReleases
     /// <param name="onlyLlamaTags">Оставить только теги llama-* (в репозитории программы рядом лежат её собственные релизы).</param>
     public async Task<IReadOnlyList<EngineRelease>> ListAsync(int count, CancellationToken ct, string? repo = null, bool onlyLlamaTags = true)
     {
-        var api = _http.Settings.GitHubApiEndpoint.TrimEnd('/');
+        var family = ModularReleases.FamilyFor(repo);
+        var api = family == EngineFamily.Llama ? _http.Settings.GitHubApiEndpoint.TrimEnd('/') : "https://api.github.com";
         var json = await _http.GetJsonAsync($"{api}/repos/{repo ?? Repo}/releases?per_page={Math.Min(100, count)}", ct).ConfigureAwait(false);
-        var list = ((JArray)json).Select(Parse).ToList();
+        var list = ((JArray)json).Select(Parse).Select(r => r with { Family = family }).ToList();
+        if (family != EngineFamily.Llama) return list.Where(ModularReleases.HasWindowsBuild).ToList();
         // В репозитории программы рядом лежат релизы самой программы — берём только сборки llama.cpp
         return repo == null || !onlyLlamaTags ? list : list.Where(r => r.Tag.StartsWith("llama-", StringComparison.OrdinalIgnoreCase)).ToList();
     }
+
+    public Task<EngineRelease> ResolvePackagesAsync(EngineRelease release, CancellationToken ct) =>
+        ModularReleases.ResolveAsync(_http, release, ct);
 
     public async Task<EngineRelease> GetByTagAsync(string tag, CancellationToken ct)
     {

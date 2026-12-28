@@ -10,6 +10,8 @@ namespace OfflineChatter.Core.Engine;
 /// <summary>Описание установленного движка (engine.json в его папке).</summary>
 public sealed class EngineManifest
 {
+    public EngineFamily Family { get; set; }
+    public string? Shape { get; set; }
     public string Tag { get; set; } = string.Empty;
     public EngineBackend Backend { get; set; } = EngineBackend.Cpu;
     public string? BackendVersion { get; set; }
@@ -35,7 +37,11 @@ public enum EngineSource
 
     /// <summary>Свой репозиторий GitHub owner/repo (например, форк с поддержкой Win7). Сторонний код — на ответственности пользователя.</summary>
     Custom,
+    Tundra,
+    Strata,
 }
+
+public enum EngineFamily { Llama, Tundra, Strata }
 
 public static class EngineSources
 {
@@ -63,6 +69,8 @@ public static class EngineSources
     public static (string? repo, bool onlyLlamaTags) Resolve(EngineSource source, string? customRepo) => source switch
     {
         EngineSource.AppWin7 => (Win7Repo, false),
+        EngineSource.Tundra => (ModularReleases.Tundra, false),
+        EngineSource.Strata => (ModularReleases.Strata, false),
         EngineSource.Custom => (NormalizeRepo(customRepo), false),
         _ => (null, false),
     };
@@ -84,9 +92,12 @@ public sealed class EngineInstall
     public EngineManifest Manifest { get; }
     public bool IsExternal { get; }
 
-    public string ServerExe => Path.Combine(Directory, "llama-server.exe");
+    public bool Modular => Manifest.Family != EngineFamily.Llama;
+    public string ServerExe => Modular ? Path.Combine(Directory, "python", "python.exe") : Path.Combine(Directory, "llama-server.exe");
+    public string EntryPoint => Path.Combine(Directory, Manifest.Family == EngineFamily.Tundra ? @"terminal\strata.py" : "strata.py");
+    public string Name => Modular ? Manifest.Family.ToString() : "llama.cpp";
     public string BenchExe => Path.Combine(Directory, "llama-bench.exe");
-    public bool Exists => File.Exists(ServerExe);
+    public bool Exists => File.Exists(ServerExe) && (!Modular || File.Exists(EntryPoint));
 
     public string DisplayName
     {
@@ -94,7 +105,8 @@ public sealed class EngineInstall
         {
             var backend = Manifest.Backend + (Manifest.BackendVersion != null ? " " + Manifest.BackendVersion : string.Empty);
             var tag = string.IsNullOrEmpty(Manifest.Tag) ? (Manifest.Build is { } b ? "b" + b : "?") : Manifest.Tag;
-            return $"llama.cpp {tag} · {backend} · {Manifest.Arch.ToString().ToLowerInvariant()}";
+            var shape = Manifest.Shape == null ? "" : " · " + ModularReleases.ShapeTitle(Manifest.Shape);
+            return $"{Name} {tag}{shape} · {backend} · {Manifest.Arch.ToString().ToLowerInvariant()}";
         }
     }
 }
@@ -167,8 +179,9 @@ public sealed class EngineRegistry
             {
                 if (Path.GetFileName(dir).StartsWith(".", StringComparison.Ordinal)) continue;
                 var manifest = ReadManifest(dir);
-                if (manifest != null && File.Exists(Path.Combine(dir, "llama-server.exe")))
-                    list.Add(new EngineInstall(dir, manifest, false));
+                if (manifest == null) continue;
+                var install = new EngineInstall(dir, manifest, false);
+                if (install.Exists) list.Add(install);
             }
         }
 

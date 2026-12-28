@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <!-- Вшитые корневые сертификаты (уровень 2): Net/Roots/*.cer -->
+    <EmbeddedResource Include="Engine\ModularHost.py" LogicalName="ModularHost.py" />
     <EmbeddedResource Include="Net\Roots\*.cer" LogicalName="Roots.%(Filename).cer" />
   </ItemGroup>
 

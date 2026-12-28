@@ -194,7 +194,7 @@ public sealed class HfClient
     }
 
     /// <summary>Все файлы репозитория (без папок) из дерева ветки main.</summary>
-    private async Task<List<HfFile>> GetTreeFilesAsync(string repo, CancellationToken ct)
+    public async Task<List<HfFile>> GetTreeFilesAsync(string repo, CancellationToken ct)
     {
         var json = await _http.GetJsonAsync($"{Endpoint}/api/models/{repo}/tree/main?recursive=true", ct, Authorize).ConfigureAwait(false);
         return ((JArray)json)

@@ -9,6 +9,9 @@ namespace OfflineChatter.Core.Engine;
 /// <summary>Параметры запуска llama-server. Профили (этап 5) превращаются в этот объект.</summary>
 public sealed class ServerLaunchOptions
 {
+    public ModularSettings? Modular { get; set; }
+    internal string? PreparationRoot { get; set; }
+    public string? IncompatibleModel { get; set; }
     public string ModelPath { get; set; } = string.Empty;
     public string? MmprojPath { get; set; }
     public string? Alias { get; set; }

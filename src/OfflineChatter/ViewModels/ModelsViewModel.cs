@@ -63,7 +63,7 @@ public sealed class QuantItem
     public string? RecommendedHint { get; }
 
     public HfQuantGroup Group { get; }
-    public string Name => Group.Quant?.Name ?? System.IO.Path.GetFileName(Group.Primary.Path);
+    public string Name => Group.Quant?.Name ?? (Group.Key is "Nano" or "SQ-96" ? Group.Key : System.IO.Path.GetFileName(Group.Primary.Path));
     public string Size => Units.FormatBytes(Group.Size) + (Group.IsSharded ? " · " + L.F("Models_Shards", Group.Files.Count) : string.Empty);
     public string Tier => Group.Quant != null ? L.Get("Quant_Tier_" + Group.Quant.Tier) : string.Empty;
     public string Estimate { get; }
@@ -193,12 +193,20 @@ public sealed partial class ModelsViewModel : PageViewModel
     public override void OnNavigatedTo()
     {
         RefreshLocal();
-        if (Results.Count == 0 && !IsSearching) _ = SearchAsync();
+        var engine = _s.Engine.Registry.Active;
+        var changed = engine?.Id != _lastEngine;
+        if (changed) UseEngine(engine);
+        if (changed || (Results.Count == 0 && !IsSearching)) _ = SearchAsync();
     }
 
     private void RefreshLocal()
     {
         var active = _s.ActiveModel;
+        var engine = _s.Engine.Registry.Active;
+        LocalWarning = engine?.Modular == true
+            ? active != null && ModularCatalog.Incompatibility(engine, active) is { } reason ? AppServices.IncompatibleMessage(engine, reason)
+                : L.F("Catalog_Active", engine.DisplayName)
+            : null;
         LocalModels.Clear();
         foreach (var m in _s.Models.Models.OrderByDescending(m => m.AddedAt))
             LocalModels.Add(new LocalModelItem(m, active?.Id == m.Id));
@@ -215,12 +223,13 @@ public sealed partial class ModelsViewModel : PageViewModel
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
             Title = L.Get("Models_PickFile"),
-            Filter = "GGUF (*.gguf)|*.gguf",
+            Filter = _s.Engine.Registry.Active?.Modular == true
+                ? "GGUF, Strata, SafeTensors, JSON|*.gguf;*.strata;consolidated*.safetensors;*.json" : "GGUF (*.gguf)|*.gguf",
             Multiselect = true,
             CheckFileExists = true,
         };
         if (dlg.ShowDialog() != true) return;
-        foreach (var f in dlg.FileNames.Where(f => !QuantCatalog.IsMmproj(f)))
+        foreach (var f in dlg.FileNames.Where(f => !QuantCatalog.IsMmproj(f) && !ModularCatalog.IsAuxiliary(f)))
         {
             var model = await Task.Run(() => ModelRegistry.Describe(f, ModelSource.LocalFile));
             model = _s.Models.AddOrUpdate(model);
@@ -317,7 +326,7 @@ public sealed partial class ModelsViewModel : PageViewModel
         _taskSwitching = true;
         GgufOnly = HfTasks.GgufByDefault(value);
         _taskSwitching = false;
-        _ = SearchAsync();
+        if (!_changingEngine) _ = SearchAsync();
     }
 
     partial void OnGgufOnlyChanged(bool value)
@@ -340,15 +349,17 @@ public sealed partial class ModelsViewModel : PageViewModel
         var cts = _searchCts = new CancellationTokenSource();
         IsSearching = true;
         SearchError = null;
+        SelectedResult = null;
+        Results.Clear();
         try
         {
+            if (IsCatalog) { ShowCatalog(); return; }
             _hw ??= await _s.Engine.GetHardwareAsync();
             // «Чат» — как раньше: GGUF любой задачи, затем отбор чат-моделей (у многих GGUF-репозиториев тега нет вовсе)
             var apiTask = SearchTask == HfTask.Chat ? HfTask.All : SearchTask;
             var list = await _s.Hf.SearchAsync(SearchText, apiTask, GgufOnly, Sort, 50, cts.Token);
             if (cts.IsCancellationRequested) return;
             var budget = _hw.TotalRam + _hw.TotalVram;
-            Results.Clear();
             foreach (var m in list)
             {
                 if (FitsOnly && m.TotalFileSize is { } size && size > budget * 0.8) continue;
@@ -385,6 +396,9 @@ public sealed partial class ModelsViewModel : PageViewModel
     private async Task LoadDetailsAsync(HfModelSummary? model)
     {
         _detailsCts?.Cancel();
+        _bundle = null;
+        SelectedQuant = null;
+        IsLoadingDetails = false;
         Quants.Clear();
         ImageFiles.Clear();
         OnImageResultChanged();
@@ -400,6 +414,26 @@ public sealed partial class ModelsViewModel : PageViewModel
         try
         {
             _hw ??= await _s.Engine.GetHardwareAsync();
+            if (cts.IsCancellationRequested) return;
+            if (IsCatalog)
+            {
+                var entry = ModularCatalog.Models.First(m => m.Engine == SearchEngine && m.Repo == model.Id);
+                var tree = await _s.Hf.GetTreeFilesAsync(model.Id, cts.Token);
+                if (cts.IsCancellationRequested) return;
+                _bundle = ModularCatalog.Select(entry, tree);
+                _files = _bundle.Weights;
+                OnPropertyChanged(nameof(HasMmproj));
+                if (_files.PreferredMmproj is { } projector)
+                    MmprojInfo = L.F("Models_MmprojInfo", Path.GetFileName(projector.Path), Units.FormatBytes(projector.Size));
+                foreach (var group in _files.Quants.OrderBy(g => g.Size))
+                    Quants.Add(new QuantItem(group, Path.GetFileName(group.Primary.Path), FitVerdict.Fits, false));
+                SelectedQuant = Quants.FirstOrDefault();
+                if (SelectedQuant == null) DetailsError = L.Get("Catalog_Incomplete");
+                else if (SearchEngine == EngineFamily.Strata && _s.Engine.Registry.Active is { } engine
+                    && engine.Manifest.Family == SearchEngine && engine.Manifest.Shape != entry.Shape)
+                    DetailsError = L.F("Catalog_Component", entry.Title);
+                return;
+            }
             if (IsImageResult)
             {
                 // Модель изображений: все файлы весов с ролями (основная модель, VAE, кодировщики)
@@ -485,9 +519,28 @@ public sealed partial class ModelsViewModel : PageViewModel
         var repo = SelectedResult.Id;
         var folder = System.IO.Path.Combine(_s.ModelsFolder, repo.Replace('/', System.IO.Path.DirectorySeparatorChar));
         var headers = _s.Hf.AuthHeaders();
+        var bundle = _bundle;
+        if (bundle != null && !ModularCatalog.SafePath(repo)) return;
+        DetailsError = null;
+        var selectedFiles = SelectedQuant.Group.Files.Concat(Companions()).ToArray();
+        var projector = IncludeMmproj ? _files?.PreferredMmproj : null;
+        if (bundle != null)
+        {
+            var required = selectedFiles.Sum(f => f.Size) + (projector?.Size ?? 0);
+            var available = await Task.Run(() =>
+            {
+                try { return new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace; }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { return long.MaxValue; }
+            });
+            if (available < required + 200L * 1024 * 1024)
+            {
+                if (ReferenceEquals(bundle, _bundle)) DetailsError = L.F("Catalog_NoSpace", Units.FormatBytes(required), Units.FormatBytes(available));
+                return;
+            }
+        }
 
         DownloadJob Enqueue(HfFile f) => _s.Downloads.Enqueue(Apply(new DownloadJob(_s.Hf.FileUrl(repo, f.Path),
-            System.IO.Path.Combine(folder, System.IO.Path.GetFileName(f.Path)), System.IO.Path.GetFileName(f.Path))
+            System.IO.Path.Combine(folder, bundle == null ? System.IO.Path.GetFileName(f.Path) : f.Path.Replace('/', Path.DirectorySeparatorChar)), System.IO.Path.GetFileName(f.Path))
         {
             ExpectedSize = f.Size > 0 ? f.Size : null,
             ExpectedSha256 = f.Sha256,
@@ -495,9 +548,9 @@ public sealed partial class ModelsViewModel : PageViewModel
             Resumable = true,
         }, headers));
 
-        var jobs = SelectedQuant.Group.Files.Select(Enqueue).ToList();
+        var jobs = selectedFiles.Select(Enqueue).ToList();
         RefreshSelectedDownload();
-        DownloadJob? mmJob = IncludeMmproj && _files?.PreferredMmproj is { } mm ? Enqueue(mm) : null;
+        DownloadJob? mmJob = projector != null ? Enqueue(projector) : null;
         var primaryPath = jobs[0].TargetPath;
 
         var results = await Task.WhenAll(jobs.Select(j => j.WhenFinished));

@@ -53,11 +53,15 @@ public static class CompatChecker
         return new RuntimeStatus(Has("ucrtbase.dll"), Has("vcruntime140.dll") && Has("msvcp140.dll"));
     }
 
-    public static async Task<SmokeResult> SmokeTestAsync(string serverExe, TimeSpan? timeout = null)
+    public static Task<SmokeResult> SmokeTestAsync(EngineInstall engine, TimeSpan? timeout = null) =>
+        engine.Modular ? SmokeTestAsync(engine.ServerExe, timeout, engine.EntryPoint) : SmokeTestAsync(engine.ServerExe, timeout);
+
+    public static async Task<SmokeResult> SmokeTestAsync(string serverExe, TimeSpan? timeout = null, string? entryPoint = null)
     {
         if (!File.Exists(serverExe)) return new SmokeResult(EngineHealth.MissingFile, null, null, null, serverExe);
 
-        var psi = new ProcessStartInfo(serverExe, "--version")
+        var psi = new ProcessStartInfo(serverExe, entryPoint == null ? "--version" :
+            ServerLaunchOptions.JoinCommandLine(new[] { "-EsB", "-X", "utf8", entryPoint, "--version" }))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -102,7 +106,7 @@ public static class CompatChecker
             _ => EngineHealth.Crashed,
         };
 
-        string? versionLine = null;
+        string? versionLine = entryPoint != null && code == 0 ? text.Trim().Split('(')[0].Trim() : null;
         int? build = null;
         foreach (var line in text.Split('\n'))
         {

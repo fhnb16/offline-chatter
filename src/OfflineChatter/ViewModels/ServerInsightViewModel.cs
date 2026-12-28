@@ -129,6 +129,7 @@ public sealed partial class ServerInsightViewModel : ObservableObject
     private EngineProcess Server => _s.Engine.Server;
 
     public ServerState State => Server.State;
+    public string ServerName => (IsRunning ? Server.Engine : _s.Engine.Registry.Active)?.Name ?? L.Get("Engine_Server");
     public string StateText => L.Get("Enum_ServerState_" + State);
     public bool IsRunning => State is ServerState.Starting or ServerState.Loading or ServerState.Ready;
 
@@ -202,6 +203,7 @@ public sealed partial class ServerInsightViewModel : ObservableObject
         _timer.IsEnabled = IsRunning;
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(ServerName));
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(ErrorText));
         RefreshHeadlines();
@@ -295,7 +297,7 @@ public sealed partial class ServerInsightViewModel : ObservableObject
         if (running && srv.Pid is { } gpuPid) SampleGpuInBackground(gpuPid);
 
         // ----- почему может быть медленно (первой группой: ради неё сюда и смотрят) -----
-        AddDiagnosis(rows, running, facts, engine, res);
+        if (engine?.Modular != true) AddDiagnosis(rows, running, facts, engine, res);
 
         // ----- сервер -----
         const string gS = "Ins_GroupServer";
@@ -304,10 +306,14 @@ public sealed partial class ServerInsightViewModel : ObservableObject
         if (engine != null)
         {
             var build = facts.Build is { } b ? "b" + b + (facts.Commit != null ? " (" + facts.Commit + ")" : string.Empty) : TagOf(engine);
-            rows.Add(new Row(gS, "Ins_Build", "llama.cpp " + build));
+            rows.Add(new Row(gS, "Ins_Build", engine.Name + " " + build));
             rows.Add(new Row(gS, "Ins_Backend", BackendName(engine) + " · " + engine.Manifest.Arch.ToString().ToLowerInvariant(), false));
             rows.Add(new Row(gS, "Ins_Source", engine.IsExternal ? L.Get("Engine_External") + ": " + engine.Directory
-                : engine.Manifest.SourceRepo ?? "ggml-org/llama.cpp", false));
+                : engine.Manifest.SourceRepo ?? (engine.Manifest.Family switch
+                {
+                    EngineFamily.Tundra => ModularReleases.Tundra, EngineFamily.Strata => ModularReleases.Strata,
+                    _ => "ggml-org/llama.cpp"
+                }), false));
         }
         else
         {
@@ -315,7 +321,8 @@ public sealed partial class ServerInsightViewModel : ObservableObject
         }
         if (running)
         {
-            rows.Add(new Row(gS, "Ins_Devices", facts.Devices.Count > 0 ? string.Join(Environment.NewLine, facts.Devices) : "CPU", false));
+            rows.Add(new Row(gS, "Ins_Devices", facts.Devices.Count > 0 ? string.Join(Environment.NewLine, facts.Devices)
+                : engine?.Modular == true ? BackendName(engine) : "CPU", false));
             rows.Add(new Row(gS, "Ins_Address", srv.BaseUrl + (srv.Pid is { } pid ? " · PID " + pid : string.Empty)));
             if (srv.StartedAt is { } started) rows.Add(new Row(gS, "Ins_Uptime", Units.FormatDuration(DateTime.Now - started)));
             if (srv.LoadTime is { } lt) rows.Add(new Row(gS, "Ins_LoadTime", Units.FormatDuration(lt)));
@@ -341,6 +348,9 @@ public sealed partial class ServerInsightViewModel : ObservableObject
                                                      (facts.KvBuffersMiB.Count > 0 ? " · " + string.Join(", ", facts.KvBuffersMiB.Keys) : string.Empty)));
             if (facts.ComputeBuffersMiB.Count > 0) rows.Add(new Row(gL, "Ins_Compute", Buffers(facts.ComputeBuffersMiB)));
 
+        }
+        if (running && engine?.Modular != true)
+        {
             // ----- работа модели -----
             const string gA = "Ins_GroupActivity";
             if (facts.Requests == 0)
@@ -359,7 +369,15 @@ public sealed partial class ServerInsightViewModel : ObservableObject
             if (facts.ChatFormat != null) rows.Add(new Row(gA, "Ins_ChatFormat", facts.ChatFormat, false));
         }
 
-        if (opt != null)
+        if (opt?.Modular is { } parameters)
+        {
+            foreach (var key in new[] { "Family", "Split", "Devices", "Placement", "Vision", "Draft", "Kv" })
+            {
+                var value = parameters.Value(key);
+                if (value != "") rows.Add(new Row("Ins_GroupLaunch", "Runner_" + key, value));
+            }
+        }
+        else if (opt != null)
         {
             // ----- параметры запуска -----
             const string gP = "Ins_GroupLaunch";

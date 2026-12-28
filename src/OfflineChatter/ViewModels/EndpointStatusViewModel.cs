@@ -189,7 +189,7 @@ public sealed partial class EndpointStatusViewModel : ObservableObject
             Summary = _server.Summary;
             Title = localModel;
             Line = _server.StatusLine;
-            rows.Add(new InsightRowData(L.Get("Conn_Endpoint"), "llama.cpp" + (running ? " · " + Host(srv.BaseUrl) : string.Empty), false));
+            rows.Add(new InsightRowData(L.Get("Conn_Endpoint"), ((running ? srv.Engine : _s.Engine.Registry.Active)?.Name ?? "llama.cpp") + (running ? " · " + Host(srv.BaseUrl) : string.Empty), false));
             rows.Add(new InsightRowData(L.Get("Conn_State"), _server.StateText, false, _server.State == ServerState.Failed));
             rows.Add(new InsightRowData(L.Get("Conn_Model"), localModel, false));
             if (_server.ErrorText is { } err) rows.Add(new InsightRowData(L.Get("Conn_Error"), err, false, true));

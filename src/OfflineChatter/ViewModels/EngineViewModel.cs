@@ -55,6 +55,7 @@ public sealed partial class VariantItem : ObservableObject
         {
             var name = L.Get("Enum_EngineBackend_" + Variant.Backend) + (Variant.BackendVersion != null ? " " + Variant.BackendVersion : string.Empty) +
                        " · " + Variant.Arch.ToString().ToLowerInvariant();
+            if (Variant.Shape != null) name = ModularReleases.ShapeTitle(Variant.Shape) + " · " + name;
             return name + " · " + Units.FormatBytes(Variant.TotalSize) + (Recommended ? " · " + L.Get("Engine_Recommended") : string.Empty);
         }
     }
@@ -91,7 +92,9 @@ public sealed partial class EngineViewModel : PageViewModel
     private readonly AppServices _s;
     private readonly MainViewModel _main;
     private HardwareInfo? _hw;
-    private IReadOnlyList<EngineRelease> _releases = Array.Empty<EngineRelease>();
+    private int _sourceRevision;
+    private CancellationTokenSource? _packagesCts;
+    private EngineRelease? _resolvedRelease;
     private CancellationTokenSource? _installCts;
 
     public EngineViewModel(AppServices services, MainViewModel main)
@@ -179,7 +182,7 @@ public sealed partial class EngineViewModel : PageViewModel
             var u = await _s.CheckEngineUpdateAsync(respectIgnored: false, CancellationToken.None);
             EngineUpdateStatus = u == null ? L.Get(_s.Engine.Registry.Active is { IsExternal: false } ? "Engine_UpToDate" : "Engine_UpdateNotApplicable") : null;
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException or Newtonsoft.Json.JsonException or InvalidCastException)
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException or InvalidDataException or Newtonsoft.Json.JsonException or InvalidCastException)
         {
             EngineUpdateStatus = L.F("Engine_ReleasesError", ex.GetBaseException().Message);
         }
@@ -203,7 +206,7 @@ public sealed partial class EngineViewModel : PageViewModel
     private void SkipEngineUpdate()
     {
         if (EngineUpdate is not { } u) return;
-        _s.Settings.Current.Engine.IgnoredUpdateTag = u.Tag;
+        _s.Settings.Current.Engine.IgnoredUpdateTag = u.Current.Modular ? u.Current.Name + "/" + u.Tag : u.Tag;
         _s.Settings.Save();
         _s.SetEngineUpdate(null);
         EngineUpdateStatus = L.F("Engine_UpdateSkipped", u.Tag);
@@ -264,6 +267,13 @@ public sealed partial class EngineViewModel : PageViewModel
 
     public ProfilesViewModel Profiles { get; }
 
+    [RelayCommand]
+    private void FindModels()
+    {
+        _main.Navigate(PageKind.Models);
+        _main.GetPage<ModelsViewModel>()?.FindCompatibleCommand.Execute(null);
+    }
+
     public ObservableCollection<EngineItemViewModel> Installed { get; } = new();
     public ObservableCollection<EngineRelease> Releases { get; } = new();
     public ObservableCollection<VariantItem> Variants { get; } = new();
@@ -296,11 +306,19 @@ public sealed partial class EngineViewModel : PageViewModel
 
     // ---------- Источник сборок ----------
 
-    public IReadOnlyList<EngineSource> BuildSources { get; } = Enum.GetValues(typeof(EngineSource)).Cast<EngineSource>().ToList();
+    private static bool SupportsModular => OsInfo.IsWin10OrNewer && Environment.Is64BitOperatingSystem;
+    public IReadOnlyList<EngineSource> BuildSources { get; } = Enum.GetValues(typeof(EngineSource)).Cast<EngineSource>()
+        .Where(source => SupportsModular || source is not (EngineSource.Strata or EngineSource.Tundra)).ToList();
+
+    public string DownloadHint => L.Get(BuildSource switch
+    {
+        EngineSource.Strata => "Engine_StrataHint", EngineSource.Tundra => "Engine_TundraHint",
+        _ => "Engine_DownloadHint"
+    });
 
     public EngineSource BuildSource
     {
-        get => _s.Settings.Current.Engine.BuildSource ?? EngineSources.Default(OsInfo.IsWin7);
+        get => _s.Settings.Current.Engine.BuildSource is { } source && BuildSources.Contains(source) ? source : EngineSources.Default(OsInfo.IsWin7);
         set
         {
             if (BuildSource == value && _s.Settings.Current.Engine.BuildSource != null) return;
@@ -308,6 +326,7 @@ public sealed partial class EngineViewModel : PageViewModel
             _s.Settings.Save();
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsCustomSource));
+            OnPropertyChanged(nameof(DownloadHint));
             _ = RefreshReleasesAsync();
         }
     }
@@ -403,24 +422,49 @@ public sealed partial class EngineViewModel : PageViewModel
     {
         foreach (var item in Installed.ToList())
         {
-            var r = await CompatChecker.SmokeTestAsync(item.Install.ServerExe, TimeSpan.FromSeconds(15));
+            var r = await CompatChecker.SmokeTestAsync(item.Install, TimeSpan.FromSeconds(15));
             item.HealthOk = r.Ok;
             item.Health = r.Ok ? r.VersionText : L.Get("Enum_EngineHealth_" + r.Health) + (r.ExitCode is { } c ? $" (0x{c:X8})" : string.Empty);
             if (r.Ok && item.Install.IsExternal && item.Install.Manifest.Build == null) item.Install.Manifest.Build = r.Build;
         }
     }
 
-    partial void OnSelectedReleaseChanged(EngineRelease? value) => RebuildVariants();
+    partial void OnSelectedReleaseChanged(EngineRelease? value) => _ = LoadPackagesAsync(value);
+
+    private async Task LoadPackagesAsync(EngineRelease? value)
+    {
+        _packagesCts?.Cancel();
+        _resolvedRelease = null;
+        SelectedVariant = null;
+        Variants.Clear();
+        if (value == null) return;
+        ReleasesError = null;
+        using var cts = _packagesCts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            var resolved = await _s.Releases.ResolvePackagesAsync(value, cts.Token);
+            if (!ReferenceEquals(value, SelectedRelease) || cts.IsCancellationRequested) return;
+            _resolvedRelease = resolved;
+            RebuildVariants();
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException or
+                                   InvalidDataException or Newtonsoft.Json.JsonException or InvalidCastException or FormatException or OverflowException)
+        {
+            if (ReferenceEquals(value, SelectedRelease)) ReleasesError = L.F("Engine_ReleasesError", ex.GetBaseException().Message);
+        }
+        finally { if (_packagesCts == cts) _packagesCts = null; }
+    }
     partial void OnShowAllVariantsChanged(bool value) => RebuildVariants();
 
     private void RebuildVariants()
     {
         Variants.Clear();
-        if (SelectedRelease == null || _hw == null) return;
-        var all = AssetMatcher.WindowsVariants(SelectedRelease);
-        var recommended = AssetMatcher.Recommend(all, _hw, OsInfo.IsWin7);
+        if (_resolvedRelease == null || _hw == null) return;
+        var all = AssetMatcher.WindowsVariants(_resolvedRelease);
+        var recommended = _resolvedRelease.Family == EngineFamily.Strata ? null : AssetMatcher.Recommend(all, _hw, OsInfo.IsWin7);
         foreach (var v in all)
         {
+            if (v.Family != EngineFamily.Llama && !SupportsModular) continue;
             var ok = AssetMatcher.IsApplicable(v, _hw, OsInfo.IsWin7);
             if (!ok && !ShowAllVariants) continue;
             Variants.Add(new VariantItem(v, ok, ReferenceEquals(v, recommended)));
@@ -435,8 +479,11 @@ public sealed partial class EngineViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(CanRefreshReleases))]
     private async Task RefreshReleasesAsync()
     {
+        var revision = ++_sourceRevision;
         IsLoadingReleases = true;
         ReleasesError = null;
+        SelectedRelease = null;
+        Releases.Clear();
         try
         {
             var (repo, onlyLlama) = CurrentSource();
@@ -446,24 +493,30 @@ public sealed partial class EngineViewModel : PageViewModel
                 Releases.Clear();
                 return;
             }
-            _releases = await _s.Releases.ListAsync(20, CancellationToken.None, repo, onlyLlama);
-            Releases.Clear();
-            foreach (var r in _releases) Releases.Add(r);
-            if (BuildSource == EngineSource.Official && !_releases.Any(r => r.Tag == GitHubReleases.KnownGoodTag))
+            var releases = await _s.Releases.ListAsync(20, CancellationToken.None, repo, onlyLlama);
+            if (revision != _sourceRevision) return;
+            foreach (var r in releases) Releases.Add(r);
+            if (BuildSource == EngineSource.Official && !releases.Any(r => r.Tag == GitHubReleases.KnownGoodTag))
             {
-                try { Releases.Add(await _s.Releases.GetByTagAsync(GitHubReleases.KnownGoodTag, CancellationToken.None)); }
+                try
+                {
+                    var stable = await _s.Releases.GetByTagAsync(GitHubReleases.KnownGoodTag, CancellationToken.None);
+                    if (revision != _sourceRevision) return;
+                    Releases.Add(stable);
+                }
                 catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException) { }
             }
-            SelectedRelease = Releases.FirstOrDefault();
+            if (revision == _sourceRevision) SelectedRelease = Releases.FirstOrDefault();
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException or Newtonsoft.Json.JsonException)
         {
+            if (revision != _sourceRevision) return;
             ReleasesError = L.F("Engine_ReleasesError", ex.GetBaseException().Message);
             Log.Warn("Engine", "Cannot load releases", ex);
         }
         finally
         {
-            IsLoadingReleases = false;
+            if (revision == _sourceRevision) IsLoadingReleases = false;
         }
     }
 
@@ -480,6 +533,7 @@ public sealed partial class EngineViewModel : PageViewModel
     /// <returns>true — установлено и проходит самопроверку.</returns>
     private async Task<bool> InstallVariantAsync(EngineRelease release, EngineVariant variant)
     {
+        var sourceRepo = ReferenceEquals(release, EngineUpdate?.Release) ? EngineUpdate!.Current.Manifest.SourceRepo : CurrentSource().repo;
         IsInstalling = true;
         UpdateEngineCommand.NotifyCanExecuteChanged();
         _installCts = new CancellationTokenSource();
@@ -487,8 +541,7 @@ public sealed partial class EngineViewModel : PageViewModel
         {
             var progress = new Progress<InstallStage>(s => InstallStatus = L.Get("Enum_InstallStage_" + s));
             var (install, smoke) = await _s.EngineInstaller.InstallAsync(release, variant, progress, _installCts.Token);
-            var sourceRepo = ReferenceEquals(release, EngineUpdate?.Release) ? EngineUpdate!.Current.Manifest.SourceRepo : CurrentSource().repo;
-            if (sourceRepo != null)
+            if (sourceRepo != null && !install.Modular)
             {
                 install.Manifest.SourceRepo = sourceRepo;
                 EngineRegistry.WriteManifest(install.Directory, install.Manifest);

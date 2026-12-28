@@ -314,7 +314,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
     /// <summary>Свойства только для показа: их изменение не сохраняет профиль.</summary>
     private static readonly HashSet<string> DisplayOnly = new(StringComparer.Ordinal)
     {
-        nameof(Preview), nameof(EstimateText), nameof(ContextInfoText), nameof(ContextOptions), nameof(Verdict), nameof(SkippedText), nameof(Selected), nameof(CompareWith),
+        nameof(Runner), nameof(IsModular), nameof(Topology), nameof(Preview), nameof(EstimateText), nameof(ContextInfoText), nameof(ContextOptions), nameof(Verdict), nameof(SkippedText), nameof(Selected), nameof(CompareWith),
         nameof(IsDefaultForAll), nameof(ActiveModelName), nameof(IsGpuEngine), nameof(IsAutoMode), nameof(IsAllMode),
         nameof(IsPartialMode), nameof(LayerCount), nameof(HasLayerCount), nameof(GpuLayersSlider), nameof(GpuLayersText),
         nameof(GpuModeHint), nameof(ShowStrictHint), nameof(MaxThreads), nameof(PhysicalCores), nameof(ThreadsSlider),
@@ -322,6 +322,40 @@ public sealed partial class ProfilesViewModel : ObservableObject
         nameof(MaxTokensOptions), nameof(ContextValueText), nameof(ContextAmountText), nameof(MaxTokensValueText),
         nameof(MaxTokensAmountText), nameof(BudgetWarning),
     };
+
+    public ModularProfileEditor? Runner { get; private set; }
+    public bool IsModular => Runner != null;
+    [ObservableProperty] private string? _topology;
+    private Task<string?>? _topologyTask;
+
+    private async Task RefreshTopologyAsync()
+    {
+        _topologyTask ??= Task.Run(() => GpuTopology.ReadAsync(CancellationToken.None));
+        var result = await _topologyTask;
+        if (_s.Engine.Registry.Active?.Manifest.Backend == EngineBackend.Cuda) Topology = result;
+    }
+    private (string? engine, LaunchProfile? profile) _editor;
+
+    private void RefreshEditor()
+    {
+        var engine = _s.Engine.Registry.Active;
+        if (_editor == (engine?.Id, Selected)) return;
+        _editor = (engine?.Id, Selected);
+        Runner = engine?.Modular == true && Selected != null ? new ModularProfileEditor(engine, Selected, SaveModular) : null;
+        Topology = null;
+        if (IsModular && engine?.Manifest.Backend == EngineBackend.Cuda) _ = RefreshTopologyAsync();
+        OnPropertyChanged(nameof(Runner));
+        OnPropertyChanged(nameof(IsModular));
+        StartCommand.NotifyCanExecuteChanged();
+    }
+
+    private void SaveModular()
+    {
+        if (_loading || Selected == null) return;
+        _s.Profiles.Save(Selected);
+        RefreshDiff();
+        SchedulePreview();
+    }
 
     private void Reload(string? selectId = null)
     {
@@ -332,6 +366,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
 
     partial void OnSelectedChanged(LaunchProfile? value)
     {
+        RefreshEditor();
         if (value == null) return;
         _loading = true;
         string S(int? v) => v?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
@@ -429,6 +464,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
 
     public async Task UpdatePreviewAsync()
     {
+        RefreshEditor();
         OnPropertyChanged(nameof(ActiveModelName));
         if (_hw == null)
         {
@@ -474,7 +510,22 @@ public sealed partial class ProfilesViewModel : ObservableObject
             OnPropertyChanged(nameof(GpuModeHint));
             OnGpuLayersChanged(GpuLayers);
         }
-        var flags = await _s.Engine.GetFlagsAsync(_s.Engine.Registry.Active);
+        var engine = _s.Engine.Registry.Active;
+        if (engine == null) return;
+        if (engine.Modular)
+        {
+            _contextVram = new Dictionary<int, string>();
+            _resolvedContext = resolved.Options.ContextSize;
+            _trainedContext = model.ContextLength;
+            RebuildTokenOptions();
+            EstimateText = null;
+            ContextInfoText = null;
+            SkippedText = resolved.Options.IncompatibleModel is { } reason ? AppServices.IncompatibleMessage(engine, reason) : null;
+            try { Preview = ModularLaunch.Create(engine, resolved.Options, "127.0.0.1", 8080).Preview; }
+            catch (System.IO.InvalidDataException ex) { Preview = null; SkippedText = L.F("Runner_Invalid", ex.Message); }
+            return;
+        }
+        var flags = await _s.Engine.GetFlagsAsync(engine);
         var skipped = new List<string>();
         var args = resolved.Options.BuildArgs("127.0.0.1", 8080, null, flags, skipped);
         Preview = "llama-server.exe " + ServerLaunchOptions.JoinCommandLine(args);

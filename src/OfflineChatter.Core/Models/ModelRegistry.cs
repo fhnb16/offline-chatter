@@ -149,7 +149,7 @@ public sealed class ModelRegistry
         var shards = ShardFiles(path).ToList();
         if (shards.Count > 0) path = shards[0];
         GgufInfo? info = null;
-        try { info = GgufReader.ReadFile(path); }
+        try { if (path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)) info = GgufReader.ReadFile(path); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             Log.Warn("Models", "Cannot read GGUF header " + path, ex);
@@ -236,7 +236,7 @@ public static class LocalScanner
         {
             foreach (var f in Directory.EnumerateFiles(dir, "*.gguf"))
             {
-                if (QuantCatalog.IsMmproj(f)) continue;
+                if (QuantCatalog.IsMmproj(f) || ModularCatalog.IsAuxiliary(f)) continue;
                 var shard = QuantCatalog.Shard(f);
                 if (shard != null && shard.Value.index != 1) continue;
                 // Кэш HF: файлы в snapshots — ссылки на blobs; берём путь из snapshots

@@ -40,13 +40,17 @@ public sealed class EngineInstaller
     public async Task<(EngineInstall install, SmokeResult smoke)> InstallAsync(EngineRelease release, EngineVariant variant,
         IProgress<InstallStage>? progress, CancellationToken ct)
     {
+        if (release.Family != variant.Family || (variant.Family != EngineFamily.Llama &&
+            (variant.Controller == null || !ModularReleases.HasWindowsBuild(release) || variant.Asset.Sha256?.Length != 64
+                || variant.Controller.Sha256?.Length != 64))) throw new InvalidDataException(release.Tag);
         var target = TargetDirectory(release, variant);
         var downloadsDir = Path.Combine(_paths.Cache, "downloads");
         Directory.CreateDirectory(downloadsDir);
 
         progress?.Report(InstallStage.Downloading);
         var main = Enqueue(variant.Asset, downloadsDir, release.Tag);
-        var runtime = variant.CudaRuntime != null ? Enqueue(variant.CudaRuntime, downloadsDir, release.Tag) : null;
+        var companion = variant.Controller ?? variant.CudaRuntime;
+        var runtime = companion != null ? Enqueue(companion, downloadsDir, release.Tag) : null;
 
         using (ct.Register(() =>
                {
@@ -65,17 +69,26 @@ public sealed class EngineInstaller
         var temp = Path.Combine(_paths.Engine, ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
-            await Task.Run(() =>
+            if (variant.Family != EngineFamily.Llama)
+                await ModularPackage.ExtractAsync(variant, temp, main.TargetPath, runtime!.TargetPath, ct).ConfigureAwait(false);
+            else await Task.Run(() =>
             {
                 ExtractFlattened(main.TargetPath, temp);
                 if (runtime != null) ExtractFlattened(runtime.TargetPath, temp);
             }, ct).ConfigureAwait(false);
 
             progress?.Report(InstallStage.Testing);
-            var smoke = await CompatChecker.SmokeTestAsync(Path.Combine(temp, "llama-server.exe")).ConfigureAwait(false);
+            var staged = new EngineInstall(temp, new EngineManifest { Family = variant.Family }, false);
+            var smoke = await CompatChecker.SmokeTestAsync(staged).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (staged.Modular && !smoke.Ok) throw new InvalidDataException(smoke.Output);
 
             EngineRegistry.WriteManifest(temp, new EngineManifest
             {
+                Family = variant.Family,
+                Shape = variant.Shape,
+                SourceRepo = variant.Family == EngineFamily.Tundra ? ModularReleases.Tundra :
+                    variant.Family == EngineFamily.Strata ? ModularReleases.Strata : null,
                 Tag = release.Tag,
                 Backend = variant.Backend,
                 BackendVersion = variant.BackendVersion,
@@ -84,8 +97,16 @@ public sealed class EngineInstaller
                 Build = smoke.Build ?? release.BuildNumber,
             });
 
-            if (Directory.Exists(target)) Directory.Delete(target, true);
-            Directory.Move(temp, target);
+            if (Directory.Exists(target))
+            {
+                var old = temp + ".old";
+                Directory.Move(target, old);
+                try { Directory.Move(temp, target); }
+                catch { Directory.Move(old, target); throw; }
+                try { Directory.Delete(old, true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Engine", "Old version in " + old, ex); }
+            }
+            else Directory.Move(temp, target);
             Log.Info("Engine", "Installed " + Path.GetFileName(target), new { smoke.Health, smoke.ExitCode });
 
             // Архивы больше не нужны
@@ -118,7 +139,7 @@ public sealed class EngineInstaller
     /// Распаковка с защитой от путей вида "..\" (zip slip). Если весь архив лежит в одной папке верхнего уровня —
     /// её содержимое поднимается на уровень выше, чтобы llama-server.exe оказался в корне.
     /// </summary>
-    public static void ExtractFlattened(string zipPath, string destination)
+    public static void ExtractFlattened(string zipPath, string destination, string? onlyPrefix = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(destination);
         var root = Path.GetFullPath(destination).TrimEnd('\\') + "\\";
@@ -140,8 +161,12 @@ public sealed class EngineInstaller
 
         foreach (var e in zip.Entries)
         {
+            ct.ThrowIfCancellationRequested();
             var rel = e.FullName.Replace('\\', '/');
-            if (commonPrefix != null) rel = rel.Substring(commonPrefix.Length);
+            if (onlyPrefix != null && !rel.StartsWith(onlyPrefix, StringComparison.Ordinal)) continue;
+            if (rel.Contains(":") || rel.StartsWith("/", StringComparison.Ordinal) || ("/" + rel + "/").Contains("/../"))
+                throw new InvalidDataException(e.FullName);
+            if (commonPrefix != null && onlyPrefix == null) rel = rel.Substring(commonPrefix.Length);
             if (rel.Length == 0) continue;
             var full = Path.GetFullPath(Path.Combine(destination, rel.Replace('/', '\\')));
             if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))

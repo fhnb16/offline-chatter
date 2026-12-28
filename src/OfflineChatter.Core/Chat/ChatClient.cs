@@ -145,8 +145,10 @@ public sealed class ChatClient
     public static ChatClient ForHttpService(HttpService http, string baseUrl, string? apiKey, ProviderQuirks quirks, string name) =>
         new(http.SendAsync, baseUrl, apiKey, quirks, name);
 
-    public static ChatClient ForLocal(HttpClient client, string baseUrl, string? apiKey, string name) =>
-        new((make, opt, ct) => client.SendAsync(make(), opt, ct), baseUrl, apiKey, ProviderPresets.LocalLlama, name);
+    public static ChatClient ForLocal(HttpClient client, string baseUrl, string? apiKey, string name, bool modular = false) =>
+        new((make, opt, ct) => client.SendAsync(make(), opt, ct), baseUrl, apiKey,
+            modular ? new ProviderQuirks { SupportsTopK = true, SupportsMinP = true, EchoReasoning = true } : ProviderPresets.LocalLlama, name)
+        { FirstChunkTimeout = modular ? TimeSpan.FromMinutes(10) : null };
 
     public static ChatClient ForChatGpt(HttpService http, Func<CancellationToken, Task<string>> token, string name) =>
         ForChatGpt(http.SendAsync, token, name);

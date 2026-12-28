@@ -57,11 +57,16 @@ public sealed class LaunchProfile
     public string? DraftModelPath { get; set; }
     public string? ExtraArgs { get; set; }
 
+    public ModularSettings Tundra { get; set; } = new();
+    public ModularSettings Strata { get; set; } = new();
+
     public SamplingSettings Sampling { get; set; } = new();
 
     public LaunchProfile Clone()
     {
         var p = (LaunchProfile)MemberwiseClone();
+        p.Tundra = Tundra.Clone();
+        p.Strata = Strata.Clone();
         p.Sampling = Sampling.Clone();
         return p;
     }
@@ -148,6 +153,8 @@ public sealed class ProfileStore
                 if (p == null) continue;
                 p.Id = Path.GetFileNameWithoutExtension(f);
                 p.Sampling ??= new SamplingSettings();
+                p.Strata ??= new ModularSettings();
+                p.Tundra ??= new ModularSettings();
                 list.Add(p);
             }
             catch (Exception ex) when (ex is IOException or Newtonsoft.Json.JsonException)
@@ -202,6 +209,13 @@ public static class ProfileDiff
                 if (prop.Name is nameof(LaunchProfile.Id) or nameof(LaunchProfile.Name) or nameof(LaunchProfile.BuiltIn)) continue;
                 var vx = prop.GetValue(x);
                 var vy = prop.GetValue(y);
+                if (vx is ModularSettings left && vy is ModularSettings right)
+                {
+                    foreach (var key in left.Keys.Union(right.Keys))
+                        if (left.Value(key) != right.Value(key))
+                            list.Add(new ProfileDifference(prop.Name + "." + key, left.Value(key), right.Value(key)));
+                    continue;
+                }
                 if (prop.PropertyType == typeof(SamplingSettings))
                 {
                     Walk(vx!, vy!, prop.Name + ".");
@@ -308,6 +322,15 @@ public static class ProfileResolver
             RequireFullOffload = strict,
         };
 
+        options.IncompatibleModel = ModularCatalog.Incompatibility(engine, model);
+        if (engine.Modular)
+        {
+            options.Modular = (engine.Manifest.Family == EngineFamily.Tundra ? p.Tundra : p.Strata).Clone();
+            options.ContextSize = p.ContextSize;
+            options.RequireFullOffload = false;
+            options.ReserveSideSlot = false;
+            options.ExtraArgs = null;
+        }
         var estimate = MemoryEstimator.Estimate(info, model.SizeBytes, ctx, p.CacheTypeK, p.CacheTypeV,
             gpuCapable ? (ngl ?? -1) : 0, mmBytes, p.Parallel ?? 1);
         FitVerdict verdict;

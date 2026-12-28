@@ -41,6 +41,12 @@ Release — один exe ≈ 6 МБ, 438 автотестов Core (+ живые
 - [x] Зеркала: HF endpoint, GitHub API endpoint, префикс для скачивания с GitHub
 - [x] `Secrets`: DPAPI (CurrentUser) с маскировкой для логов
 
+## Дополнительные движки чата
+
+- [x] Установка и обновление Tundra и Strata из релизов GitHub, профили запуска, подбор семейств и комплектов Hugging Face
+- [x] Настройки нескольких GPU, размещения весов, векторов Tundra и папки кэша
+- [ ] Проверка вывода на настоящих совместимых весах, включая vision, управление векторами и нагрузку на две карты с NVLink и через PCIe
+
 ## Этап 3 — Движок llama.cpp
 - [x] `GitHubReleases`: список релизов (все сейчас prerelease — берём `/releases`, а не `/latest`), закреплённый тег `b12176`, SHA-256 из `digest`
 - [x] `AssetMatcher` (regex): cpu / vulkan / cuda-12.4 / cuda-13.x + cudart / rocm (бывший hip) / sycl / openvino / opencl-adreno, x64 и arm64

@@ -93,6 +93,7 @@ public sealed class EngineProcess : IDisposable
         get { lock (_sync) return _state; }
     }
 
+    private string ProcessName => Engine?.Modular == true ? Engine.Name : "llama-server";
     public string? LastError { get; private set; }
     /// <summary>Причина ошибки, которую UI показывает своим текстом: StrictGpu или null.</summary>
     public string? LastErrorCode { get; private set; }
@@ -160,6 +161,12 @@ public sealed class EngineProcess : IDisposable
         Options = options;
         LastError = null;
         LastErrorCode = null;
+        CommandLine = null;
+        if (options.IncompatibleModel is { } incompatible)
+        {
+            Fail(incompatible, "UnsupportedModel");
+            return;
+        }
         Host = string.IsNullOrWhiteSpace(host) ? EngineSettings.Loopback : host;
         ApiKey = string.IsNullOrEmpty(fixedKey) ? NewKey() : fixedKey;
         var randomPort = port <= 0;
@@ -174,11 +181,14 @@ public sealed class EngineProcess : IDisposable
             Port = randomPort ? FreePort() : port;
 
             var skipped = new List<string>();
-            var args = options.BuildArgs(Host, Port, ApiKey, flags, skipped);
+            ModularLaunch? modular;
+            try { modular = engine.Modular ? ModularLaunch.Create(engine, options, Host, Port) : null; }
+            catch (InvalidDataException ex) { Fail(ex.Message, "InvalidProfile"); return; }
+            var cmd = modular != null ? ModularLaunch.HostArguments() :
+                ServerLaunchOptions.JoinCommandLine(options.BuildArgs(Host, Port, ApiKey, flags, skipped));
             SkippedFlags = skipped;
-            var cmd = ServerLaunchOptions.JoinCommandLine(args);
-            CommandLine = cmd.Replace(ApiKey, "***");
-            Log.Info("Engine", "Starting llama-server", new { engine = engine.Directory, args = CommandLine, skipped, attempt });
+            CommandLine = modular?.Preview ?? cmd.Replace(ApiKey, "***");
+            Log.Info("Engine", "Starting " + engine.Name, new { engine = engine.Directory, args = CommandLine, skipped, attempt });
 
             var psi = new ProcessStartInfo(engine.ServerExe, cmd)
             {
@@ -191,7 +201,12 @@ public sealed class EngineProcess : IDisposable
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
-            psi.EnvironmentVariables["LLAMA_LOG_COLORS"] = "0";
+            if (modular != null)
+            {
+                try { modular.Configure(psi, ApiKey!); }
+                catch (InvalidDataException ex) { Fail(ex.Message); return; }
+            }
+            else psi.EnvironmentVariables["LLAMA_LOG_COLORS"] = "0";
 
             var outcome = await RunAsync(psi, ct).ConfigureAwait(false);
             if (outcome != StartOutcome.PortInUse) return;
@@ -203,7 +218,7 @@ public sealed class EngineProcess : IDisposable
             }
             if (attempt >= MaxPortAttempts)
             {
-                Fail($"Could not find a free port for llama-server after {MaxPortAttempts} attempts (last port {Port}).");
+                Fail($"Could not find a free port for {ProcessName} after {MaxPortAttempts} attempts (last port {Port}).");
                 return;
             }
             Log.Warn("Engine", "Port was taken before llama-server could bind it; retrying with a new port", null, new { port = Port, attempt });
@@ -235,7 +250,7 @@ public sealed class EngineProcess : IDisposable
             {
                 p.Dispose();
                 job.Dispose();
-                Fail("Cannot start llama-server: " + ex.Message);
+                Fail("Cannot start " + ProcessName + ": " + ex.Message);
                 return StartOutcome.Failed;
             }
 
@@ -270,8 +285,9 @@ public sealed class EngineProcess : IDisposable
         var sw = Stopwatch.StartNew();
         try
         {
+            var deadline = Engine?.Modular == true && StartupTimeout == DefaultStartupTimeout ? TimeSpan.FromMinutes(45) : StartupTimeout;
             var outcome = await WaitUntilReadyAsync(
-                ProbeHealthAsync, () => HasExited(p), StartupTimeout, PollInterval,
+                ProbeHealthAsync, () => HasExited(p), deadline, PollInterval,
                 () => SetStateIf(ServerState.Starting, ServerState.Loading), watch).ConfigureAwait(false);
 
             if (!IsCurrent(p)) return StartOutcome.Stopped; // Stop() вызвали во время ожидания
@@ -289,7 +305,7 @@ public sealed class EngineProcess : IDisposable
                         Fail(msg, "StrictGpu");
                         return StartOutcome.Failed;
                     }
-                    Log.Info("Engine", "llama-server ready", new { port = Port, loadMs = (long)sw.Elapsed.TotalMilliseconds });
+                    Log.Info("Engine", ProcessName + " ready", new { port = Port, loadMs = (long)sw.Elapsed.TotalMilliseconds });
                     SetState(ServerState.Ready);
                     lock (_sync) _starting = false;
                     // Процесс мог завершиться, пока событие Exited игнорировалось из-за _starting
@@ -304,19 +320,20 @@ public sealed class EngineProcess : IDisposable
                     var code = ExitCodeOf(p);
                     KillAfterFailure(p);
                     if (IsBindFailure(tail)) return StartOutcome.PortInUse;
-                    Fail($"llama-server exited with code {code} (0x{code:X8})" + LastLines(15));
+                    Fail($"{ProcessName} exited with code {code} (0x{code:X8})" + LastLines(15),
+                        Engine?.Modular == true ? ModularLaunch.ErrorCode(tail) : null);
                     return StartOutcome.Failed;
                 }
 
                 default:
                 {
-                    var minutes = StartupTimeout.TotalMinutes;
+                    var minutes = deadline.TotalMinutes;
                     var lines = LastLines(15);
                     KillAfterFailure(p);
                     var limit = minutes >= 1
                         ? string.Format(CultureInfo.InvariantCulture, "{0:0.#} minutes", minutes)
-                        : string.Format(CultureInfo.InvariantCulture, "{0:0.#} seconds", StartupTimeout.TotalSeconds);
-                    Fail($"llama-server is running but did not become ready within {limit}. The model may be too large for this disk or memory; the process was stopped." + lines);
+                        : string.Format(CultureInfo.InvariantCulture, "{0:0.#} seconds", deadline.TotalSeconds);
+                    Fail($"{ProcessName} is running but did not become ready within {limit}. The model may be too large for this disk or memory; the process was stopped." + lines);
                     return StartOutcome.Failed;
                 }
             }
@@ -366,7 +383,20 @@ public sealed class EngineProcess : IDisposable
         using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/health");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
         using var resp = await _local.SendAsync(req, ct).ConfigureAwait(false);
-        if (resp.IsSuccessStatusCode) return HealthStatus.Ready;
+        if (resp.IsSuccessStatusCode)
+        {
+            if (Engine?.Modular == true)
+            {
+                try
+                {
+                    var status = Newtonsoft.Json.Linq.JObject.Parse(await resp.Content.ReadAsStringAsync().ConfigureAwait(false));
+                    if ((bool?)status["api_key"] != true || (string?)status["status"] != "ok") return HealthStatus.NotListening;
+                    if ((bool?)status["loaded"] == false) return HealthStatus.Loading;
+                }
+                catch (Newtonsoft.Json.JsonException) { return HealthStatus.NotListening; }
+            }
+            return HealthStatus.Ready;
+        }
         return resp.StatusCode == HttpStatusCode.ServiceUnavailable ? HealthStatus.Loading : HealthStatus.NotListening;
     }
 
@@ -376,6 +406,7 @@ public sealed class EngineProcess : IDisposable
     private void OnLine(string? line)
     {
         if (line == null) return;
+        if (ApiKey is { Length: > 0 } key) line = line.Replace(key, "***");
         lock (_tail)
         {
             _tail.AddLast(line);
@@ -395,7 +426,7 @@ public sealed class EngineProcess : IDisposable
         }
         var code = ExitCodeOf(p);
         DeletePidFile();
-        Fail($"llama-server exited with code {code} (0x{code:X8})" + LastLines(15));
+        Fail($"{ProcessName} exited with code {code} (0x{code:X8})" + LastLines(15));
     }
 
     private void Fail(string message, string? code = null)

@@ -63,7 +63,7 @@
                             <Ellipse Style="{StaticResource ServerStateDot}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0" />
                             <StackPanel Grid.Column="1">
                                 <TextBlock Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{l:Loc Engine_Server}" /><Run Text=" · " Foreground="{DynamicResource TextTertiaryBrush}" /><Run Text="{Binding StateText, Mode=OneWay}" />
+                                    <Run Text="{Binding ServerName, Mode=OneWay}" /><Run Text=" · " Foreground="{DynamicResource TextTertiaryBrush}" /><Run Text="{Binding StateText, Mode=OneWay}" />
                                 </TextBlock>
                                 <TextBlock Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
                                     <Run Text="{Binding ModelTitle, Mode=OneWay}" Foreground="{DynamicResource TextPrimaryBrush}" /><Run Text=" · " /><Run Text="{Binding EngineShort, Mode=OneWay}" />
@@ -108,7 +108,11 @@
             </Border>
 
             <!-- ===== Профили запуска ===== -->
-            <TextBlock Text="{l:Loc Profiles_Title}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
+            <DockPanel Margin="0,16,0,8">
+                <Button DockPanel.Dock="Right" Command="{Binding FindModelsCommand}" Content="{l:Loc Catalog_Find}"
+                        Visibility="{Binding Profiles.IsModular, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{l:Loc Profiles_Title}" Style="{StaticResource SubtitleText}" VerticalAlignment="Center" />
+            </DockPanel>
             <views:ProfilesView DataContext="{Binding Profiles}" />
 
             <!-- ===== Железо ===== -->
@@ -202,7 +206,25 @@
             <TextBlock Text="{l:Loc Engine_Download}" Style="{StaticResource SubtitleText}" Margin="0,16,0,8" />
             <Border Style="{StaticResource SettingCard}">
                 <StackPanel>
-                    <TextBlock Text="{l:Loc Engine_DownloadHint}" Style="{StaticResource CaptionText}" Margin="0,0,0,10" />
+                    <c:AdaptiveRow Margin="0,0,0,8" ControlMinWidth="240">
+                        <StackPanel>
+                            <TextBlock Text="{l:Loc Engine_BuildSource}" Style="{StaticResource BodyText}" />
+                            <TextBlock Text="{l:Loc Engine_BuildSourceHint}" TextWrapping="Wrap" Style="{StaticResource CaptionText}" />
+                        </StackPanel>
+                        <ComboBox ItemsSource="{Binding BuildSources}" SelectedItem="{Binding BuildSource}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </c:AdaptiveRow>
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding IsCustomSource, Converter={StaticResource BoolToVisibility}}">
+                        <TextBox Text="{Binding CustomBuildRepo, UpdateSourceTrigger=PropertyChanged, Delay=800}" FontFamily="{DynamicResource MonoFontFamily}"
+                                 ToolTip="owner/repo" />
+                        <TextBlock Text="{l:Loc Engine_CustomRepoHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding DownloadHint}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,0,0,8" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="200" />
@@ -227,24 +249,6 @@
                         </Button>
                     </Grid>
                     <CheckBox Content="{l:Loc Engine_ShowAll}" IsChecked="{Binding ShowAllVariants}" Margin="0,10,0,0" />
-                    <c:AdaptiveRow Margin="0,10,0,0" ControlMinWidth="240">
-                        <StackPanel>
-                            <TextBlock Text="{l:Loc Engine_BuildSource}" Style="{StaticResource BodyText}" />
-                            <TextBlock Text="{l:Loc Engine_BuildSourceHint}" Style="{StaticResource CaptionText}" />
-                        </StackPanel>
-                        <ComboBox ItemsSource="{Binding BuildSources}" SelectedItem="{Binding BuildSource}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </c:AdaptiveRow>
-                    <StackPanel Margin="0,8,0,0" Visibility="{Binding IsCustomSource, Converter={StaticResource BoolToVisibility}}">
-                        <TextBox Text="{Binding CustomBuildRepo, UpdateSourceTrigger=PropertyChanged, Delay=800}" FontFamily="{DynamicResource MonoFontFamily}"
-                                 ToolTip="owner/repo" />
-                        <TextBlock Text="{l:Loc Engine_CustomRepoHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource StatusWarnBrush}" Margin="0,4,0,0" />
-                    </StackPanel>
                     <StackPanel Margin="0,8,0,0" Visibility="{Binding IsLoadingReleases, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{l:Loc Engine_LoadingReleases}" Style="{StaticResource CaptionText}" Margin="0,0,0,4" TextWrapping="Wrap" />
                         <ProgressBar Style="{DynamicResource ProgressBarStyle}" IsIndeterminate="True" AutomationProperties.Name="{l:Loc Engine_LoadingReleases}" />

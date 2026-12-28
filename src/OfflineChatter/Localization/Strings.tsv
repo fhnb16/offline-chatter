@@ -172,7 +172,7 @@ Engine_External	connected folder	подключённая папка
 Engine_Downloaded	downloaded	скачан
 Engine_ConfirmDelete	Delete {0}?\n{1}	Удалить {0}?\n{1}
 Engine_ConfirmUnlink	Disconnect {0}? The folder itself stays untouched.\n{1}	Отключить {0}? Сама папка останется на месте.\n{1}
-Engine_Download	Download llama.cpp	Скачать llama.cpp
+Engine_Download	Download engine	Скачать движок
 Engine_DownloadHint	Official portable builds from github.com/ggml-org/llama.cpp. CPU works everywhere; GPU builds are listed only if your hardware supports them.	Официальные портативные сборки с github.com/ggml-org/llama.cpp. CPU работает везде; GPU-сборки показаны, только если их поддерживает ваше железо.
 Engine_ShowAll	Show all builds (including unsupported here)	Показать все сборки (включая неподходящие)
 Engine_Recommended	recommended	рекомендуется
@@ -209,8 +209,8 @@ Engine_LoadingReleases	Loading the list of engine builds	Загружаем сп
 
 # ---------- Модели ----------
 Models_Mine	My models	Мои модели
-Models_AddFile	Add GGUF file…	Добавить файл GGUF…
-Models_PickFile	Select a GGUF model (any disk; the file is not copied)	Выберите GGUF-модель (с любого диска; файл не копируется)
+Models_AddFile	Add model…	Добавить модель…
+Models_PickFile	Select a local model	Выберите локальную модель
 Models_Scan	Find downloaded	Найти скачанные
 Models_PickScanFolder	Folder to search for GGUF models	Папка для поиска GGUF-моделей
 Models_Scanning	Searching: models folder, Hugging Face cache, LM Studio, your folders…	Поиск: папка моделей, кэш Hugging Face, LM Studio, ваши папки…
@@ -225,7 +225,7 @@ Models_Ctx	ctx {0}	контекст {0}
 Models_Shards	{0} parts	частей: {0}
 Models_DefaultTitle	Recommended starter model (small, vision, runs on any PC)	Рекомендуемая стартовая модель (маленькая, с vision, идёт на любом ПК)
 Models_ShowDefault	Show	Показать
-Models_SearchHint	Search GGUF models (e.g. qwen, gemma, llama)	Поиск GGUF-моделей (например, qwen, gemma, llama)
+Models_SearchHint	Model name or author	Название модели или автор
 Models_Search	Search	Найти
 Models_VisionOnly	Vision (understand images)	Vision (понимают изображения)
 Models_FitsOnly	Fits my memory	Поместится в мою память
@@ -840,8 +840,8 @@ Models_HfTitle	Hugging Face	Hugging Face
 Models_Readme	Model card (README)	Карточка модели (README)
 Bench_FlashAttention	Flash Attention	Flash Attention
 Chat_InputPlaceholderCtrl	Message… (Ctrl+Enter to send)	Сообщение… (Ctrl+Enter — отправить)
-Engine_UpdateBadge	llama.cpp {0} is available	Доступна llama.cpp {0}
-Engine_UpdateTitle	New llama.cpp build	Новая сборка llama.cpp
+Engine_UpdateBadge	Build {0} is available	Доступна сборка {0}
+Engine_UpdateTitle	New engine build	Новая сборка движка
 Engine_UpdateText	Now: {0}. Available: {1}, {2}, {3}. The current build stays installed until you clean up old ones	Сейчас: {0}. Доступна: {1}, {2}, {3}. Текущая сборка останется установленной, пока вы не очистите старые
 Engine_UpdateInstall	Download and switch	Скачать и переключиться
 Engine_UpdateSkip	Skip this version	Пропустить эту версию
@@ -849,7 +849,7 @@ Engine_UpdateSkipped	Version {0} skipped. Only newer builds will be offered	Ве
 Engine_UpToDate	The active engine is up to date	Активный движок — последней версии
 Engine_UpdateNotApplicable	Updates are checked only for downloaded engines, not for your own folders	Обновления проверяются только для скачанных движков, не для своих папок
 Engine_CheckUpdate	Check for updates	Проверить обновления
-Engine_CheckUpdatesOnStart	Check for new llama.cpp builds at startup	Проверять новые сборки llama.cpp при запуске
+Engine_CheckUpdatesOnStart	Check for updates to the active engine at startup	Проверять обновления активного движка при запуске
 Engine_Cleanup	Clean up old builds	Очистить старые сборки
 Engine_CleanupHint	Keeps the two latest downloaded builds and the active one. Your own folders are not touched	Остаются две последние скачанные сборки и активная. Свои папки не затрагиваются
 Engine_CleanupConfirm	Delete {0} old builds ({1})?\n\n{2}\n\nThe two latest builds and the active one stay	Удалить старые сборки: {0} ({1})?\n\n{2}\n\nДве последние сборки и активная останутся
@@ -920,7 +920,7 @@ Enum_ReasoningStyle_GptOss	GPT-OSS (low / medium / high)	GPT-OSS (низкий /
 Enum_ReasoningStyle_Granite	Granite (thinking flag)	Granite (флаг thinking)
 Enum_ReasoningStyle_PromptSwitch	/think and /no_think in the prompt (SmolLM3…)	/think и /no_think в промпте (SmolLM3…)
 Engine_BuildSource	Where to get builds	Откуда брать сборки
-Engine_BuildSourceHint	Official llama.cpp builds need Windows 10 or newer. For Windows 7 use Win7 builds or a fork with Win7 support	Официальным сборкам llama.cpp нужна Windows 10 или новее. Для Windows 7 — Win7-сборки или форк с поддержкой Win7
+Engine_BuildSourceHint	Use a Windows 7 build of llama.cpp on Windows 7. Strata and Tundra require a modern system	Для Windows 7 выберите совместимую сборку llama.cpp. Strata и Tundra требуют современной системы
 Enum_EngineSource_Official	Official llama.cpp (ggml-org, Windows 10+)	Официальный llama.cpp (ggml-org, Windows 10+)
 Enum_EngineSource_AppWin7	Win7 builds from fhnb16/win7.llama.cpp	Win7-сборки из fhnb16/win7.llama.cpp
 Enum_EngineSource_Custom	Own GitHub repository	Свой репозиторий GitHub
@@ -1194,9 +1194,9 @@ Enum_UiDetail_Standard_Hint	Main settings with short explanations; extra setting
 Enum_UiDetail_Expert_Hint	All settings at once, no explanations, command line always visible.	Все параметры сразу, без пояснений, командная строка всегда на виду.
 
 # ---------- Движок: вкладки ----------
-Enum_EngineTab_Text	Text · llama.cpp	Текст · llama.cpp
+Enum_EngineTab_Text	Chat	Чат
 Enum_EngineTab_Images	Images · stable-diffusion.cpp	Изображения · stable-diffusion.cpp
-Engine_TabTextHint	llama.cpp runs chat models; stable-diffusion.cpp runs image generators. Each has its own builds and settings.	llama.cpp запускает модели для чата, stable-diffusion.cpp — генераторы изображений. У каждого свои сборки и настройки.
+Engine_TabTextHint	Choose the engine for local chat. Image generation runs separately.	Выберите движок локального чата. Генератор изображений работает отдельно.
 
 # ---------- Контекст и лимит ответа ----------
 Tokens_ContextTitle	Conversation memory (context)	Память беседы (контекст)
@@ -1228,7 +1228,7 @@ Tokens_Warn_AnswerTakesMostOfContext	The answer can take more than half of the c
 Tokens_Warn_ContextAboveTrained	The context ({0}) is larger than the model was trained for ({2}): quality beyond that is usually worse	Контекст ({0}) больше, чем модель видела при обучении ({2}): дальше качество обычно хуже
 
 # ---------- Модели: задачи ----------
-Models_PageIntro	Chat models run on llama.cpp (GGUF files), image generators on stable-diffusion.cpp. Pick a task to search for the right kind of model.	Модели для чата работают на llama.cpp (файлы GGUF), генераторы изображений — на stable-diffusion.cpp. Выберите задачу, чтобы искать подходящие модели.
+Models_PageIntro	Add local files or find a model on Hugging Face by engine and task	Добавьте локальные файлы или найдите модель на Hugging Face по движку и задаче
 Models_Task	Task	Задача
 Models_GgufOnly	GGUF only	Только GGUF
 Models_GgufOnlyHint	llama.cpp reads only GGUF; stable-diffusion.cpp also reads safetensors	llama.cpp читает только GGUF; stable-diffusion.cpp читает и safetensors
@@ -1816,3 +1816,100 @@ Enum_CertificateStage_Dns	Domain lookup failed. Check the A and AAAA records.	Н
 Enum_CertificateStage_Route	Domain validation failed. Check external TCP 443 forwarding and the firewall.	Не удалось подтвердить домен. Проверьте проброс внешнего TCP 443 и брандмауэр.
 Enum_CertificateStage_RateLimit	The certificate authority rate limit was reached. Wait before retrying.	Достигнут лимит запросов центра сертификации. Дождитесь следующей попытки.
 Enum_CertificateStage_Failed	Certificate request failed. Check DNS and access from outside the local network.	Запрос сертификата не удался. Проверьте DNS и доступ из внешней сети.
+Enum_EngineFamily_Llama	General search	Общий поиск
+Enum_EngineFamily_Tundra	Tundra	Tundra
+Enum_EngineFamily_Strata	Strata	Strata
+Enum_EngineSource_Tundra	Tundra · alesha-pro	Tundra · alesha-pro
+Enum_EngineSource_Strata	Strata · Niko1221	Strata · Niko1221
+Engine_TundraHint	Windows x64, NVIDIA CUDA. Check GPU architecture before installation. Includes portable Python from Strata Control. Select Tundra in Models → Search for compatible weights.	Windows x64, NVIDIA CUDA. Сверьте архитектуру GPU перед установкой. В комплект входит портативный Python из Strata Control. Для подбора весов выберите Tundra в разделе «Модели → Поиск»
+Engine_StrataHint	Windows x64. Pick the component for your model family and GPU. Find matching weights in Models → Search → Strata.	Windows x64. Выберите компонент под семейство модели и видеокарту. Подходящие веса ищите в разделе «Модели → Поиск → Strata»
+Catalog_Engine	Engine	Движок
+Catalog_All	All families	Все семейства
+Catalog_Find	Find matching models	Подобрать модели
+Catalog_Active	Active engine · {0}. Check the model family and required files before starting.	Активный движок · {0}. Перед запуском сверьте семейство модели и комплект файлов.
+Catalog_Tundra	Examples from the Tundra guide. Search by author or family, e.g. alesha-pro or Inkling. Download all required parts. Select a downloaded control vector in Profiles to apply it.	Подборка по инструкции Tundra. Ищите по автору или семейству, например alesha-pro или Inkling. Обязательные части загрузятся вместе. Чтобы применить скачанный вектор, выберите его в профиле.
+Catalog_Strata	Examples for Strata. Match the family to the installed component. Try Qwen3.6-35B-A3B or Flash-Next. Check the release requirements for memory and extra files.	Подборка для Strata. Выберите семейство установленного компонента. Попробуйте Qwen3.6-35B-A3B или Flash-Next. Сверьте требования релиза к памяти и дополнительным файлам.
+Catalog_Empty	No examples found. Try a shorter name, select all families or switch to general search	В подборке нет совпадений. Сократите запрос, выберите все семейства или переключитесь на общий поиск
+Catalog_Total	Download · {1} · {0} files	К загрузке · {1} · файлов {0}
+Catalog_Incomplete	No complete builds found. Check the files on Hugging Face.	Полных комплектов не найдено. Проверьте состав репозитория на Hugging Face.
+Catalog_Component	To run this model, select the Strata component for {0} on the Engine page	Для запуска выберите компонент Strata для {0} в разделе «Движок»
+Runner_Incompatible	{0} does not support this model ({1}). Check the engine and family in Models → Search.	Движок {0} не поддерживает эту модель ({1}). Сверьте движок и семейство в разделе «Модели → Поиск».
+Runner_Invalid	Check the profile setting · {0}	Проверьте параметр профиля · {0}
+Runner_Tundra	Select the first shard or a prepared JSON profile. The first run may require extra disk space to pack the weights.	Выберите первую часть модели или готовый профиль JSON. Для упаковки весов при первом запуске может понадобиться дополнительное место на диске.
+Runner_Strata	Use weights for the selected component. Preparing local files can take several minutes.	Выберите веса для установленного компонента. Подготовка локальных файлов может занять несколько минут.
+Runner_auto	Automatic	Автоматически
+RunnerOption_on	On	Включено
+RunnerOption_off	Off	Выключено
+RunnerOption_no	Disabled	Отключено
+RunnerOption_layers	Split layers	Разделить слои
+RunnerOption_replicas	Replicas	Копии модели
+RunnerOption_tp	Tensor parallelism (TP)	По тензорам (TP)
+RunnerOption_ep	Expert parallelism (EP)	По экспертам (EP)
+RunnerOption_ram	GPU + RAM	GPU + ОЗУ
+RunnerOption_nvme	GPU + disk (NVMe)	GPU + диск (NVMe)
+RunnerOption_vram	GPU memory	Видеопамять
+RunnerOption_project	Projection	Проекция
+RunnerOption_add	Add vector	Прибавление вектора
+Runner_Family	Model family	Семейство
+Runner_Split	Multi-GPU mode	Режим нескольких GPU
+Runner_Devices	GPU indices	Номера GPU
+Runner_DevicesHint	Leave blank for automatic selection or enter 0,1. For Strata layer splitting, put the main card last. NVLink is optional.	Оставьте поле пустым для автовыбора или укажите 0,1. При разделении слоёв в Strata основная карта идёт последней. NVLink необязателен.
+Runner_Placement	Weight placement	Размещение весов
+Runner_PlacementHint	Disk mode reads weights from the drive. Store the files on an NVMe SSD. Available modes depend on the family. For Hy4.1 this controls the Engram table.	В дисковом режиме веса читаются с накопителя. Разместите их на NVMe SSD. Режимы зависят от модели. Для Hy4.1 этот параметр задаёт размещение таблицы Engram.
+Runner_Vision	Vision	Распознавание изображений
+Runner_Draft	Speculative decoding	Спекулятивное декодирование
+Runner_Steering	Control vectors and abliteration	Векторы управления и аблитерация
+Runner_Advanced	Engine options	Параметры движка
+Runner_Projection	Vector mode	Режим вектора
+Runner_ProjectionHint	Projection is available for Qwen. Choose a vector made for this exact model.	Проекция доступна для Qwen. Подбирайте вектор под конкретную модель.
+Runner_Cvec	Control vectors	Векторы управления
+Runner_CvecHint	GGUF or NCB for Nano SM86. Separate multiple paths with a semicolon where supported.	GGUF или NCB для Nano SM86. Если модель допускает несколько векторов, разделите пути точкой с запятой.
+Runner_Scale	Strength	Сила воздействия
+Runner_ScaleHint	Default 1. Negative values reverse the direction.	По умолчанию 1. Отрицательные значения меняют направление.
+Runner_Layers	Layer range	Диапазон слоёв
+Runner_LayersHint	For example 4:24, or leave blank for the engine default	Например 4:24. Пустое поле оставляет выбор движку
+Runner_Adapter	Looped adapter	Адаптер циклических слоёв
+Runner_LayerSplit	Layer boundaries	Границы слоёв
+Runner_LayerSplitHint	One boundary for two cards, e.g. 18. Leave blank to let the engine choose.	Для двух карт укажите одну границу, например 18. Пустое поле оставляет выбор движку.
+Runner_Kv	KV cache format	Формат KV-кэша
+Runner_DrafterPath	Draft model	Вспомогательная модель
+Runner_NoCache	Disable prompt cache	Отключить кэш промптов
+Runner_NoThinking	Disable thinking	Отключить размышления
+Runner_NoTools	Disable tool calls	Отключить вызовы инструментов
+Runner_Quant	Build name	Название кванта
+Runner_QuantHint	Leave blank to infer from the filename, e.g. IQ3_S or UD-Q4_K_XL	Пустое поле определяет квант по имени файла, например IQ3_S или UD-Q4_K_XL
+Runner_Reserve	VRAM reserve, MiB	Резерв видеопамяти, МиБ
+Runner_PeerReserve	Helper GPU reserve, MiB	Резерв вспомогательной GPU, МиБ
+Runner_RamBudget	RAM budget, GiB	Лимит ОЗУ, ГиБ
+Runner_VramBudget	VRAM budget, GiB	Лимит видеопамяти, ГиБ
+Runner_CpuWorkers	CPU workers	Потоки CPU
+Runner_ExpertSkip	Expert skipping	Пропуск экспертов
+Runner_Turbo	Turbo SSD	Турборежим SSD
+Runner_TurboHint	Use only with a fast local SSD	Включайте только для быстрого локального SSD
+Runner_Loop	Layer looping	Повтор слоёв
+Runner_Ple	PLE precision	Точность PLE
+Runner_Thinking	Thinking	Размышления
+Runner_Effort	Reasoning effort	Глубина размышлений
+Runner_VisionTokens	Image tokens	Токены изображения
+Runner_Streaming	KV streaming	Потоковая загрузка KV
+Runner_Vocab	Draft vocabulary	Словарь вспомогательной модели
+Runner_Rope	RoPE scaling	Масштабирование RoPE
+Runner_RopeScale	RoPE factor	Коэффициент RoPE
+Runner_NoRemote	Disable remote expert optimization	Отключить оптимизацию удалённых экспертов
+Runner_SpeedProjection	Experimental speed projection	Экспериментальная проекция скорости
+Runner_MaxQueue	Queue capacity	Длина очереди
+Runner_QueueTimeout	Queue timeout, s	Ожидание в очереди, с
+Runner_BatchGroups	Batch groups	Группы пакетов
+Runner_Telemetry	Batch statistics	Статистика пакетов
+Runner_NativeArgs	Extra inference arguments	Дополнительные аргументы
+Runner_NativeArgsHint	Passed directly to the native inference engine. Check supported flags for your build.	Передаются непосредственно исполняемому модулю. Сверьте ключи с документацией сборки.
+Runner_ErrorDamaged	The file size or checksum does not match. Download the affected part again. The server log shows its name.	Размер или контрольная сумма файла не совпадает. Скачайте эту часть заново. Имя файла есть в выводе сервера.
+Runner_ErrorDisk	Not enough space for model preparation. Check free space on the model drive and the cache drive.	Не хватает места для подготовки весов. Проверьте свободное место на дисках с моделью и кэшем.
+Runner_ErrorMemory	Not enough memory. Reduce the context or choose a supported RAM or disk mode.	Не хватает памяти. Уменьшите контекст или выберите поддерживаемый режим с выгрузкой в ОЗУ или на диск.
+Runner_ErrorMissing	The model is missing a required file. Check the bundle in Models → Search and the file paths in the server log.	Не хватает части модели. Сверьте комплект в разделе «Модели → Поиск» и пути в выводе сервера.
+Runner_ErrorFamily	Check the model family, quantization and installed component. Use Models → Search to find matching weights.	Проверьте семейство, квант и установленный компонент. Найти подходящие веса можно в разделе «Модели → Поиск».
+Runner_Cache	Prepared weights folder	Папка подготовленных весов
+Runner_CacheHint	Choose a drive with enough free space. A subfolder named OfflineChatter-inference will be created. Leave blank for the app cache.	Выберите диск с запасом места. Программа создаст подпапку OfflineChatter-inference. Пустое поле оставляет кэш в папке приложения.
+Runner_Artemis	{0} does not support dense Qwen3.5. Select llama.cpp to use this model with mmproj.	Движок {0} не поддерживает плотную Qwen3.5. Для этой модели с mmproj выберите llama.cpp.
+Catalog_NoSpace	This download needs {0} plus 200 MiB of free space. Available space is {1}. Change the download folder below.	Для загрузки нужно {0} и ещё 200 МиБ запаса. Доступно {1}. Выберите другую папку загрузки ниже.
+Catalog_Vector	Control vector	Вектор управления

@@ -124,6 +124,8 @@ public sealed partial class WelcomeViewModel : PageViewModel
             try
             {
                 var source = _s.Settings.Current.Engine.BuildSource ?? EngineSources.Default(OsInfo.IsWin7);
+                // The starter model uses llama.cpp. Specialist runners are installed on the Engine page.
+                if (source is EngineSource.Strata or EngineSource.Tundra) source = EngineSources.Default(OsInfo.IsWin7);
                 var (repo, onlyLlamaTags) = EngineSources.Resolve(source, _s.Settings.Current.Engine.CustomBuildRepo);
                 if (source == EngineSource.Custom && repo == null)
                     throw new InvalidOperationException(L.Get("Engine_CustomRepoInvalid"));

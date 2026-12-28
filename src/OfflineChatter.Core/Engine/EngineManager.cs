@@ -81,6 +81,7 @@ public sealed class EngineManager : IDisposable
     /// <summary>Каталог флагов: из help.txt рядом с движком или запуском --help (результат кэшируется в файл).</summary>
     public async Task<FlagCatalog?> GetFlagsAsync(EngineInstall e)
     {
+        if (e.Modular) return null;
         if (_flags.TryGetValue(e.Id, out var cached)) return cached;
         var helpFile = Path.Combine(e.IsExternal ? Path.Combine(_paths.Cache, "engine-help") : e.Directory, HelpFileName(e));
         string? help = null;
@@ -149,6 +150,7 @@ public sealed class EngineManager : IDisposable
     {
         var engine = Registry.Active ?? throw new InvalidOperationException("No engine installed");
         var flags = await GetFlagsAsync(engine).ConfigureAwait(false);
+        if (engine.Modular) options.PreparationRoot = Path.Combine(_paths.Cache, "inference");
         options.SlotSavePath ??= Path.Combine(_paths.Cache, "slots");
         Directory.CreateDirectory(options.SlotSavePath);
         // Публичный API: постоянный порт и ключ, иначе — случайные (сервер нужен только самому приложению)

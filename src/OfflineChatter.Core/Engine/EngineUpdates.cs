@@ -37,7 +37,7 @@ public static class EngineUpdates
         if (active == null || active.IsExternal) return null;
         var current = BuildOf(active);
         var compat = IsCompatBuild(active);
-        var versionTagged = string.Equals(active.Manifest.SourceRepo, EngineSources.Win7Repo, StringComparison.OrdinalIgnoreCase);
+        var versionTagged = active.Modular || string.Equals(active.Manifest.SourceRepo, EngineSources.Win7Repo, StringComparison.OrdinalIgnoreCase);
         if (versionTagged)
         {
             if (!TryParseVersionTag(active.Manifest.Tag, out var currentVersion)) return null;
@@ -58,6 +58,7 @@ public static class EngineUpdates
         var compat = IsCompatBuild(active);
         foreach (var r in releases)
         {
+            if (r.Family != active.Manifest.Family) continue;
             if (string.Equals(r.Tag, ignoredTag, StringComparison.OrdinalIgnoreCase)) return null; // пропущенная версия и всё, что старше неё
             if (!versionTagged && compat != r.Tag.StartsWith("llama-", StringComparison.OrdinalIgnoreCase)) continue;
             var variant = PickVariant(active.Manifest, AssetMatcher.WindowsVariants(r));
@@ -78,11 +79,11 @@ public static class EngineUpdates
 
     internal static EngineVariant? PickVariant(EngineManifest m, IReadOnlyList<EngineVariant> variants)
     {
-        var same = variants.Where(v => v.Backend == m.Backend && v.Arch == m.Arch).ToList();
+        var same = variants.Where(v => v.Family == m.Family && v.Shape == m.Shape && v.Backend == m.Backend && v.Arch == m.Arch).ToList();
         if (same.Count == 0) return null;
         var exact = same.FirstOrDefault(v => string.Equals(v.BackendVersion, m.BackendVersion, StringComparison.OrdinalIgnoreCase));
         if (exact != null) return exact;
-        if (m.Backend != EngineBackend.Cuda) return same[0];
+        if (m.Backend != EngineBackend.Cuda) return m.Family == EngineFamily.Llama ? same[0] : null;
         var major = Major(m.BackendVersion);
         return same.Where(v => Major(v.BackendVersion) == major && major != null)
                    .OrderByDescending(v => Version.TryParse(v.BackendVersion, out var x) ? x : new Version())
@@ -102,7 +103,9 @@ public static class EngineUpdates
             .ThenByDescending(e => e.Manifest.InstalledAt)
             .ToList();
         if (local.Count <= keep) return Array.Empty<EngineInstall>();
-        var kept = new HashSet<string>(local.Take(keep).Select(e => e.Id));
+        var kept = new HashSet<string>(local.GroupBy(e => e.Modular
+                ? $"{e.Manifest.Family}:{e.Manifest.Shape}:{e.Manifest.Backend}:{e.Manifest.BackendVersion}" : "llama")
+            .SelectMany(group => group.Take(keep)).Select(e => e.Id));
         if (activeId != null) kept.Add(activeId.ToLowerInvariant());
         return local.Where(e => !kept.Contains(e.Id)).ToList();
     }
