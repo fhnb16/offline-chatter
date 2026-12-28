@@ -1743,7 +1743,7 @@ Install anyway?</value></data>
   <data name="ImgWeb_Connect" xml:space="preserve"><value>Connect</value></data>
   <data name="ImgWeb_Auth" xml:space="preserve"><value>Enter the password set in Offline Chatter on your PC</value></data>
   <data name="ImgWeb_Incorrect" xml:space="preserve"><value>Incorrect password</value></data>
-  <data name="ImgWeb_Offline" xml:space="preserve"><value>Cannot reach the PC. Check the connection and restart the web interface if needed.</value></data>
+  <data name="ImgWeb_Offline" xml:space="preserve"><value>Cannot reach the PC. Check the network and web interface.</value></data>
   <data name="ImgWeb_Empty" xml:space="preserve"><value>No jobs yet</value></data>
   <data name="ImgWeb_DownloadPng" xml:space="preserve"><value>Download PNG</value></data>
   <data name="ImgWeb_Interval" xml:space="preserve"><value>Preview interval, steps</value></data>
@@ -1751,7 +1751,7 @@ Install anyway?</value></data>
   <data name="ImgWeb_Seed" xml:space="preserve"><value>Random</value></data>
   <data name="ImgWeb_Install" xml:space="preserve"><value>Install</value></data>
   <data name="ImgWeb_InstallHint" xml:space="preserve"><value>On iPhone, use Share → Add to Home Screen in Safari. On Android, choose Install app in the browser menu. Generation needs a connection to your PC.</value></data>
-  <data name="ImgWeb_Exit" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ImgWeb_Exit" xml:space="preserve"><value>Sign out</value></data>
   <data name="ImgWeb_Style" xml:space="preserve"><value>Interface style</value></data>
   <data name="ImgWeb_Output" xml:space="preserve"><value>Latest result</value></data>
   <data name="ImgWeb_Images" xml:space="preserve"><value>Use as source</value></data>
@@ -1904,4 +1904,9 @@ Install anyway?</value></data>
   <data name="Runner_Artemis" xml:space="preserve"><value>{0} does not support dense Qwen3.5. Select llama.cpp to use this model with mmproj.</value></data>
   <data name="Catalog_NoSpace" xml:space="preserve"><value>This download needs {0} plus 200 MiB of free space. Available space is {1}. Change the download folder below.</value></data>
   <data name="Catalog_Vector" xml:space="preserve"><value>Control vector</value></data>
+  <data name="ImgWeb_WaitPort" xml:space="preserve"><value>Port {0} is still in use. Retrying for up to 4 minutes. Stop to choose another port.</value></data>
+  <data name="ImgWeb_WaitAddress" xml:space="preserve"><value>Waiting up to 4 minutes for network address {0} to become available</value></data>
+  <data name="ImgWeb_Remember" xml:space="preserve"><value>Stay signed in for 30 days</value></data>
+  <data name="ImgWeb_Cookies" xml:space="preserve"><value>Allow cookies for this site and sign in again</value></data>
+  <data name="ImgWeb_SessionError" xml:space="preserve"><value>Could not update your session. Check the server and try again.</value></data>
 </root>

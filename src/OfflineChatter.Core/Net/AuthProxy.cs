@@ -14,6 +14,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OfflineChatter.Core.Diagnostics;
+using OfflineChatter.Core.Interop;
 
 namespace OfflineChatter.Core.Net;
 
@@ -60,6 +61,7 @@ public sealed class AuthProxy : IDisposable
     private readonly Func<string, HttpResponseMessage?>? _asset;
     private readonly X509Certificate2? _certificate;
     private readonly bool _openWeb;
+    internal Lazy<ImageWebSessions>? Sessions { get; set; }
     private readonly SemaphoreSlim _webSlots = new(12);
     private readonly SemaphoreSlim _webUploads = new(1);
 
@@ -89,28 +91,81 @@ public sealed class AuthProxy : IDisposable
     public int Port => _port;
     public int UpstreamPort => _upstreamPort;
     public string ListenAddress => _listen;
-    public bool IsRunning => _listeners.Count > 0;
+    public bool IsRunning { get { lock (_listeners) return _listeners.Count > 0; } }
 
     /// <summary>Начать слушать. Ошибка (порт занят, адрес не найден) — текстом.</summary>
     public string? Start()
     {
+        var error = TryBind();
+        if (error == null) return null;
+        Dispose();
+        Log.Warn("Net", "Auth proxy not started", error);
+        return error.Message;
+    }
+
+    // A previous connection may outlive the process, and the saved LAN adapter may still be starting.
+    // Always retry the exact endpoint. SO_REUSEADDR can steal a live listener on Windows.
+    internal async Task StartWebAsync(Action<SocketError>? waiting, TimeSpan timeout, CancellationToken ct)
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, _cts.Token);
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        var delay = 200;
+        SocketError? last = null;
+        while (true)
+        {
+            lifetime.Token.ThrowIfCancellationRequested();
+            var error = TryBind();
+            if (error == null) return;
+            if (error is not SocketException socket || elapsed.Elapsed >= timeout ||
+                socket.SocketErrorCode is not (SocketError.AddressAlreadyInUse or SocketError.AddressNotAvailable))
+            {
+                Log.Warn("ImageWeb", $"Cannot bind {_listen}:{_port}", error);
+                throw new IOException(error.Message, error);
+            }
+            if (last != socket.SocketErrorCode)
+            {
+                last = socket.SocketErrorCode;
+                Log.Info("ImageWeb", $"Waiting for {_listen}:{_port} ({last})");
+                waiting?.Invoke(socket.SocketErrorCode);
+            }
+            await Task.Delay(delay, lifetime.Token).ConfigureAwait(false);
+            delay = Math.Min(3000, delay * 2);
+        }
+    }
+
+    private Exception? TryBind()
+    {
+        lock (_listeners)
+        {
+            _cts.Token.ThrowIfCancellationRequested();
+            if (_listeners.Count > 0) return null;
+            return BindListeners();
+        }
+    }
+
+    private Exception? BindListeners()
+    {
+        TcpListener? main = null;
         try
         {
             var ip = IPAddress.Parse(_listen);
-            var main = new TcpListener(ip, _port);
+            main = new TcpListener(ip, _port);
+            NativeMethods.PreventInheritance(main.Server);
             main.Start();
             _listeners.Add(main);
             // На петле — ещё и [::1]: «localhost» в Windows сначала разрешается в IPv6
             if (IPAddress.IsLoopback(ip) && Socket.OSSupportsIPv6)
             {
+                TcpListener? v6 = null;
                 try
                 {
-                    var v6 = new TcpListener(IPAddress.IPv6Loopback, _port);
+                    v6 = new TcpListener(IPAddress.IPv6Loopback, _port);
+                    NativeMethods.PreventInheritance(v6.Server);
                     v6.Server.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.IPv6Only, true);
                     v6.Start();
                     _listeners.Add(v6);
                 }
-                catch (SocketException) { }
+                catch (SocketException) { v6?.Stop(); }
             }
             foreach (var l in _listeners) _ = Task.Run(() => AcceptLoopAsync(l));
             Log.Info("Net", "Auth proxy started", new { listen = _listen, port = _port, upstream = _upstreamPort });
@@ -118,9 +173,9 @@ public sealed class AuthProxy : IDisposable
         }
         catch (Exception ex) when (ex is SocketException or FormatException)
         {
-            Dispose();
-            Log.Warn("Net", "Auth proxy not started", ex);
-            return ex.Message;
+            main?.Stop();
+            _listeners.Clear();
+            return ex;
         }
     }
 
@@ -131,6 +186,8 @@ public sealed class AuthProxy : IDisposable
             TcpClient client;
             try { client = await listener.AcceptTcpClientAsync().ConfigureAwait(false); }
             catch (Exception ex) when (ex is ObjectDisposedException or SocketException or InvalidOperationException) { return; }
+            try { NativeMethods.PreventInheritance(client.Client); }
+            catch (SocketException) { client.Dispose(); continue; }
             var slots = _imageApi ? _imageSlots : _asset != null ? _webSlots : null;
             if (slots != null && !slots.Wait(0)) { client.Dispose(); continue; }
             _ = Task.Run(async () =>
@@ -190,7 +247,11 @@ public sealed class AuthProxy : IDisposable
                     await WriteSimpleAsync(cs, 403, "Forbidden", null).ConfigureAwait(false);
                     return;
                 }
-                if (!_openWeb && !IsAuthorized(req.Headers, _key()))
+                // Load saved tickets only after binding. The previous host can still revoke them while we wait.
+                var sessions = Sessions?.Value;
+                var login = sessions != null && req.Method == "POST" && req.Target == "/api/session";
+                var logout = sessions != null && req.Method == "POST" && req.Target == "/api/logout";
+                if (!_openWeb && !logout && (login || sessions?.Accepts(req, DateTime.UtcNow) != true) && !IsAuthorized(req.Headers, _key()))
                 {
                     if (_asset != null) await Task.Delay(750, lifetime.Token).ConfigureAwait(false);
                     await WriteSimpleAsync(cs, 401, "Unauthorized",
@@ -198,6 +259,20 @@ public sealed class AuthProxy : IDisposable
                     return;
                 }
 
+                if (login || logout)
+                {
+                    var remember = req.Headers.Any(h => h.Key.Equals("X-Image-Remember", StringComparison.OrdinalIgnoreCase) && h.Value == "1");
+                    string cookie;
+                    try { cookie = sessions!.Change(req, login, remember, DateTime.UtcNow); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        Log.Warn("ImageWeb", "Cannot save browser sessions", ex);
+                        await WriteSimpleAsync(cs, 503, "Service Unavailable", null).ConfigureAwait(false);
+                        return;
+                    }
+                    await WriteSimpleAsync(cs, 204, "No Content", null, cookie).ConfigureAwait(false);
+                    return;
+                }
                 if (_relay != null)
                 {
                     var upload = _asset != null && req.Method == "POST" && req.Target == "/api/jobs";
@@ -432,7 +507,7 @@ public sealed class AuthProxy : IDisposable
     /// <summary>Заголовки для сервера: без ключа и keep-alive, Host — на петлю, «Connection: close».</summary>
     internal static string RewriteRequest(RequestHead r, int upstreamPort)
     {
-        var drop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Connection", "Keep-Alive", "Proxy-Connection", "Authorization", "x-api-key", "api-key", "Host" };
+        var drop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Connection", "Keep-Alive", "Proxy-Connection", "Authorization", "x-api-key", "api-key", "Cookie", "Host" };
         var sb = new StringBuilder();
         sb.Append(r.Method).Append(' ').Append(r.Target).Append(' ').Append(r.Version).Append("\r\n");
         sb.Append("Host: 127.0.0.1:").Append(upstreamPort).Append("\r\n");
@@ -456,10 +531,11 @@ public sealed class AuthProxy : IDisposable
         return responseHead.Substring(0, end + 2) + CorsHeaders + responseHead.Substring(end + 2);
     }
 
-    private async Task WriteSimpleAsync(Stream s, int code, string reason, string? json)
+    private async Task WriteSimpleAsync(Stream s, int code, string reason, string? json, string? cookie = null)
     {
         var body = json == null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(json);
         var head = $"HTTP/1.1 {code} {reason}\r\n" + (_asset == null ? CorsHeaders : WebHeaders) +
+                   (cookie != null ? "Set-Cookie: " + cookie + "\r\n" : string.Empty) +
                    (json != null ? "Content-Type: application/json\r\n" : string.Empty) +
                    $"Content-Length: {body.Length}\r\nConnection: close\r\n\r\n";
         var h = Encoding.ASCII.GetBytes(head);
@@ -471,10 +547,13 @@ public sealed class AuthProxy : IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        foreach (var l in _listeners)
+        lock (_listeners)
         {
-            try { l.Stop(); } catch (SocketException) { }
+            foreach (var l in _listeners)
+            {
+                try { l.Stop(); } catch (SocketException) { }
+            }
+            _listeners.Clear();
         }
-        _listeners.Clear();
     }
 }

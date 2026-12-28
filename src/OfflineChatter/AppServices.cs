@@ -406,6 +406,8 @@ public sealed class AppServices : IDisposable
         return ImageServerError ?? Localization.L.Get("Error_NoDetails");
     }
 
+    private readonly CancellationTokenSource _webLifetime = new();
+    internal CancellationToken WebLifetime => _webLifetime.Token;
     public Core.Images.ImageWebHost? ImageWeb { get; set; }
     private AuthProxy? _imageProxy;
     internal Func<string, string, string, byte[], CancellationToken, Task<System.Net.Http.HttpResponseMessage>>? ImageApiHandler { get; set; }
@@ -882,6 +884,7 @@ public sealed class AppServices : IDisposable
         ShuttingDown = true;
         // MCP-серверы получают свой срок на выход параллельно друг с другом и с остановкой движков, а не по очереди
         var mcpStop = Task.Run(() => Core.Mcp.McpClient.DisposeAll(Tools.Clients.Values.ToArray(), TimeSpan.FromSeconds(3)));
+        _webLifetime.Cancel();
         ImageWeb?.Dispose();
         _forwarder?.Dispose();
         _imageProxy?.Dispose();

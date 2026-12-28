@@ -88,7 +88,7 @@ public sealed partial class ImagesViewModel
                 var settings = _s.Settings.Current.Images;
                 await _loraScan;
                 var loras = await ui.InvokeAsync(() => Loras.Select(l => l.Value).ToArray());
-                return Json(new { models, loras, settings.ActiveModelId, settings.KeepAspect, ImageInputPolicy.LongSidePresets, settings.PreviewMode, settings.PreviewInterval,
+                return Json(new { models, loras, privateAccess = !settings.WebOpen, settings.ActiveModelId, settings.KeepAspect, ImageInputPolicy.LongSidePresets, settings.PreviewMode, settings.PreviewInterval,
                     settings.AutoVaeTiling, settings.VaeTileSize, settings.LimitInputSize, ImagePresets.Samplers, ImagePresets.Schedulers,
                     caches = CacheModes.Select(x => x.Value), engine = _s.ImageEngines.Active != null, esrgan = Esrgan.IsInstalled });
             }

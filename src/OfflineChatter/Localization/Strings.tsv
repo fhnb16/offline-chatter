@@ -1752,7 +1752,7 @@ ImgWeb_Gallery	Gallery	Галерея
 ImgWeb_Connect	Connect	Подключиться
 ImgWeb_Auth	Enter the password set in Offline Chatter on your PC	Введите пароль из настроек Offline Chatter на компьютере
 ImgWeb_Incorrect	Incorrect password	Неверный пароль
-ImgWeb_Offline	Cannot reach the PC. Check the connection and restart the web interface if needed.	Нет связи с ПК. Проверьте подключение и запуск веб-интерфейса.
+ImgWeb_Offline	Cannot reach the PC. Check the network and web interface.	Нет связи с ПК. Проверьте сеть и веб-интерфейс на компьютере.
 ImgWeb_Empty	No jobs yet	Заданий пока нет
 ImgWeb_DownloadPng	Download PNG	Скачать PNG
 ImgWeb_Interval	Preview interval, steps	Превью каждые N шагов
@@ -1760,7 +1760,7 @@ ImgWeb_Fit	Reduce size if video memory is low	Уменьшить размер п
 ImgWeb_Seed	Random	Случайное
 ImgWeb_Install	Install	Установить
 ImgWeb_InstallHint	On iPhone, use Share → Add to Home Screen in Safari. On Android, choose Install app in the browser menu. Generation needs a connection to your PC.	На iPhone в Safari выберите «Поделиться» → «На экран Домой». На Android выберите «Установить приложение» в меню браузера. Для генерации нужна связь с ПК.
-ImgWeb_Exit	Disconnect	Отключиться
+ImgWeb_Exit	Sign out	Выйти
 ImgWeb_Style	Interface style	Стиль интерфейса
 ImgWeb_Output	Latest result	Последний результат
 ImgWeb_Images	Use as source	Как исходник
@@ -1913,3 +1913,8 @@ Runner_CacheHint	Choose a drive with enough free space. A subfolder named Offlin
 Runner_Artemis	{0} does not support dense Qwen3.5. Select llama.cpp to use this model with mmproj.	Движок {0} не поддерживает плотную Qwen3.5. Для этой модели с mmproj выберите llama.cpp.
 Catalog_NoSpace	This download needs {0} plus 200 MiB of free space. Available space is {1}. Change the download folder below.	Для загрузки нужно {0} и ещё 200 МиБ запаса. Доступно {1}. Выберите другую папку загрузки ниже.
 Catalog_Vector	Control vector	Вектор управления
+ImgWeb_WaitPort	Port {0} is still in use. Retrying for up to 4 minutes. Stop to choose another port.	Порт {0} пока занят. Повторяем запуск до 4 минут. Чтобы выбрать другой порт, нажмите «Остановить».
+ImgWeb_WaitAddress	Waiting up to 4 minutes for network address {0} to become available	Ждём до 4 минут, пока сетевой адрес {0} станет доступен
+ImgWeb_Remember	Stay signed in for 30 days	Оставаться в системе 30 дней
+ImgWeb_Cookies	Allow cookies for this site and sign in again	Разрешите cookie для этого сайта и войдите снова
+ImgWeb_SessionError	Could not update your session. Check the server and try again.	Не удалось изменить сеанс. Проверьте сервер и повторите попытку.

@@ -39,6 +39,7 @@ public sealed class AppPaths
     public string Reports => Path.Combine(Root, "reports");
     public string Logs => Path.Combine(Root, "logs");
     public string Cache => Path.Combine(Root, "cache");
+    public string ImageWebSessionsFile => Path.Combine(Cache, "image-web-sessions.json");
     /// <summary>Необязательные внешние утилиты, которые пользователь включил сам (например, cwebp для WebP).</summary>
     public string Plugins => Path.Combine(Root, "plugins");
 

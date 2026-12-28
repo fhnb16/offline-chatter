@@ -1352,11 +1352,12 @@ public class AuthProxyTests
     [Fact]
     public void Rewrites_Request_Head()
     {
-        var req = AuthProxy.ParseHead("POST /v1/images/generations HTTP/1.1\r\nHost: example:8081\r\nAuthorization: Bearer k\r\nConnection: keep-alive\r\nContent-Length: 5\r\n\r\n")!;
+        var req = AuthProxy.ParseHead("POST /v1/images/generations HTTP/1.1\r\nHost: example:8081\r\nAuthorization: Bearer k\r\nCookie: oc_image_8085=ticket\r\nConnection: keep-alive\r\nContent-Length: 5\r\n\r\n")!;
         var head = AuthProxy.RewriteRequest(req, 4321);
         Assert.StartsWith("POST /v1/images/generations HTTP/1.1\r\nHost: 127.0.0.1:4321\r\n", head);
         Assert.Contains("Content-Length: 5\r\n", head);
         Assert.DoesNotContain("Authorization", head);
+        Assert.DoesNotContain("Cookie", head);
         Assert.DoesNotContain("keep-alive", head);
         Assert.EndsWith("Connection: close\r\n\r\n", head);
         Assert.Null(AuthProxy.ParseHead("garbage\r\n\r\n"));

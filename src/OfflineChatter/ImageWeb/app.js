@@ -20,7 +20,8 @@ if (!owner || !/^[a-f0-9]{32}$/.test(owner)) {
 $('keepRepeatSeed').checked = readLocal('keepRepeatSeed') === 'true';
 $('keepRepeatSeed').onchange = e => saveLocal('keepRepeatSeed', String(e.target.checked));
 const android = /Android/.test(navigator.userAgent);
-let auth = '', options, state, timer, epoch = 0, installEvent, current, latest, source;
+let options, state, timer, epoch = 0, installEvent, current, latest, source;
+let connecting = false, reconnectDelay = 1500;
 let refs = [], maskPainted = false, drawing = false;
 let galleryKey = '', jobKey = '', revision = 0;
 const urls = new Set();
@@ -77,7 +78,7 @@ function disconnect() {
   clearTimeout(timer);
   epoch++;
   revision++;
-  auth = '';
+  lost = false;
   $('workspace').hidden = $('logout').hidden = true;
   $('login').hidden = false;
   if ($('viewer').open) $('viewer').close();
@@ -107,21 +108,41 @@ function disconnect() {
   $('canvasArea').hidden = true;
   show();
 }
-$('logout').onclick = disconnect;
+async function changeSession(login) {
+  const button = login ? $('login').querySelector('button') : $('logout');
+  if (button.disabled) return;
+  button.disabled = true;
+  const headers = { 'X-Image-Web': '1' };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    if (login) {
+      headers.Authorization = 'Bearer ' + btoa(String.fromCharCode(...new TextEncoder().encode($('password').value)));
+      headers['X-Image-Remember'] = $('rememberSession').checked ? '1' : '0';
+      $('password').value = '';
+    }
+    const response = await fetch(login ? '/api/session' : '/api/logout', {
+      method:'POST', headers, credentials:'same-origin', cache:'no-store', redirect:'error', signal:controller.signal
+    });
+    if (login && response.status === 401) { show('{{ImgWeb_Incorrect}}'); return; }
+    if (response.status !== 204) throw new Error('{{ImgWeb_SessionError}}');
+    if (login) await connect(true);
+    else disconnect();
+  } catch (e) { failure(e); }
+  finally { clearTimeout(timeout); button.disabled = false; }
+}
+$('logout').onclick = () => changeSession(false);
 async function api(path, body, binary = false, controller = new AbortController()) {
   const session = epoch;
   const headers = { 'X-Image-Web': '1' };
-  if (auth) headers.Authorization = 'Bearer ' + auth;
   if (body) headers['Content-Type'] = body === owner ? 'text/plain' : 'application/json';
   const timeout = setTimeout(() => controller.abort(), body ? 55000 : 20000);
   try {
     const response = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', body, headers,
-      cache: 'no-store', redirect: 'error', signal: controller.signal });
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal });
     if (session !== epoch) return;
     if (response.status === 401) {
-      const wrong = !!auth;
       disconnect();
-      if (wrong) show('{{ImgWeb_Incorrect}}');
       return;
     }
     if (response.status === 429 && !response.headers.get('Content-Type')) throw new Error('{{ImgWeb_Busy}}');
@@ -301,11 +322,18 @@ function setLongSideOptions(values) {
     return button;
   }));
 }
-async function connect() {
+async function connect(signedIn = false) {
+  if (connecting) return;
+  connecting = true;
+  clearTimeout(timer);
   show();
   try {
     const data = await api('options');
-    if (!data) return;
+    if (!data) {
+      if (signedIn) show('{{ImgWeb_Cookies}}');
+      return;
+    }
+    reconnectDelay = 1500;
     options = data;
     setUpscaler(data.esrgan);
     selectWorkspace(!!data.esrgan && (!data.models.length || !data.engine));
@@ -332,21 +360,22 @@ async function connect() {
     apply(model()?.defaults, true);
     $('login').hidden = true;
     $('workspace').hidden = false;
-    $('logout').hidden = !auth;
-    $('session').hidden = !auth && $('install').hidden && !localHttp;
+    $('logout').hidden = !data.privateAccess;
+    $('session').hidden = !data.privateAccess && $('install').hidden && !localHttp;
     renderHistory();
     $('send').disabled = $('retry').disabled = !model() || !data.engine;
     if (!data.esrgan && (!model() || !data.engine)) show(!data.engine ? '{{Img_NoEngine}}' : '{{Img_NoModel}}');
     page('create');
     poll();
-  } catch (e) { $('login').hidden = false; failure(e); }
+  } catch (e) {
+    // Network failures are not sign-outs. Retry only the initial read, never a submission.
+    $('login').hidden = true;
+    failure(e);
+    timer = setTimeout(() => connect(), reconnectDelay);
+    reconnectDelay = Math.min(15000, reconnectDelay * 2);
+  } finally { connecting = false; }
 }
-$('login').onsubmit = e => {
-  e.preventDefault();
-  auth = btoa(String.fromCharCode(...new TextEncoder().encode($('password').value)));
-  $('password').value = '';
-  connect();
-};
+$('login').onsubmit = e => { e.preventDefault(); changeSession(true); };
 function clearBlob(img) {
   if (urls.delete(img.src)) URL.revokeObjectURL(img.src);
   img.removeAttribute('src');
@@ -825,12 +854,19 @@ async function poll() {
         if (frame.src !== $('result').src) clearBlob(frame);
       }
     }
-  } catch (e) { lost = true; failure(e); }
+  } catch (e) { if (seq === revision) { lost = true; failure(e); } }
   finally {
     if (seq === revision && !$('workspace').hidden) timer = setTimeout(poll, document.hidden ? 15000 : state?.jobs.some(j => !j.Finished) ? 1600 : 5000);
   }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+function resume() {
+  if (document.hidden || connecting) return;
+  if (!$('workspace').hidden) poll();
+  else if ($('login').hidden) connect();
+}
+document.addEventListener('visibilitychange', resume);
+window.addEventListener('online', resume);
+window.addEventListener('pageshow', event => { if (event.persisted) resume(); });
 async function picture(file) {
   const img = new Image();
   const url = URL.createObjectURL(file);

@@ -1743,7 +1743,7 @@
   <data name="ImgWeb_Connect" xml:space="preserve"><value>Подключиться</value></data>
   <data name="ImgWeb_Auth" xml:space="preserve"><value>Введите пароль из настроек Offline Chatter на компьютере</value></data>
   <data name="ImgWeb_Incorrect" xml:space="preserve"><value>Неверный пароль</value></data>
-  <data name="ImgWeb_Offline" xml:space="preserve"><value>Нет связи с ПК. Проверьте подключение и запуск веб-интерфейса.</value></data>
+  <data name="ImgWeb_Offline" xml:space="preserve"><value>Нет связи с ПК. Проверьте сеть и веб-интерфейс на компьютере.</value></data>
   <data name="ImgWeb_Empty" xml:space="preserve"><value>Заданий пока нет</value></data>
   <data name="ImgWeb_DownloadPng" xml:space="preserve"><value>Скачать PNG</value></data>
   <data name="ImgWeb_Interval" xml:space="preserve"><value>Превью каждые N шагов</value></data>
@@ -1751,7 +1751,7 @@
   <data name="ImgWeb_Seed" xml:space="preserve"><value>Случайное</value></data>
   <data name="ImgWeb_Install" xml:space="preserve"><value>Установить</value></data>
   <data name="ImgWeb_InstallHint" xml:space="preserve"><value>На iPhone в Safari выберите «Поделиться» → «На экран Домой». На Android выберите «Установить приложение» в меню браузера. Для генерации нужна связь с ПК.</value></data>
-  <data name="ImgWeb_Exit" xml:space="preserve"><value>Отключиться</value></data>
+  <data name="ImgWeb_Exit" xml:space="preserve"><value>Выйти</value></data>
   <data name="ImgWeb_Style" xml:space="preserve"><value>Стиль интерфейса</value></data>
   <data name="ImgWeb_Output" xml:space="preserve"><value>Последний результат</value></data>
   <data name="ImgWeb_Images" xml:space="preserve"><value>Как исходник</value></data>
@@ -1904,4 +1904,9 @@
   <data name="Runner_Artemis" xml:space="preserve"><value>Движок {0} не поддерживает плотную Qwen3.5. Для этой модели с mmproj выберите llama.cpp.</value></data>
   <data name="Catalog_NoSpace" xml:space="preserve"><value>Для загрузки нужно {0} и ещё 200 МиБ запаса. Доступно {1}. Выберите другую папку загрузки ниже.</value></data>
   <data name="Catalog_Vector" xml:space="preserve"><value>Вектор управления</value></data>
+  <data name="ImgWeb_WaitPort" xml:space="preserve"><value>Порт {0} пока занят. Повторяем запуск до 4 минут. Чтобы выбрать другой порт, нажмите «Остановить».</value></data>
+  <data name="ImgWeb_WaitAddress" xml:space="preserve"><value>Ждём до 4 минут, пока сетевой адрес {0} станет доступен</value></data>
+  <data name="ImgWeb_Remember" xml:space="preserve"><value>Оставаться в системе 30 дней</value></data>
+  <data name="ImgWeb_Cookies" xml:space="preserve"><value>Разрешите cookie для этого сайта и войдите снова</value></data>
+  <data name="ImgWeb_SessionError" xml:space="preserve"><value>Не удалось изменить сеанс. Проверьте сервер и повторите попытку.</value></data>
 </root>

@@ -106,6 +106,9 @@ https://{domain}:{port} {{
 public sealed class ImageWebHost : IDisposable
 {
     private readonly AuthProxy _listener;
+    private readonly bool _open;
+    private readonly string? _sessionsFile;
+    private readonly string _credentialId;
     private readonly ProcessJob _job = new(logSource: "ImageWeb");
     private readonly X509Certificate2? _certificate;
     private Process? _process;
@@ -123,8 +126,13 @@ public sealed class ImageWebHost : IDisposable
 
     public ImageWebHost(string address, int port, string thumbprint, string password, bool open,
         Func<string, HttpResponseMessage?> asset,
-        Func<string, string, byte[], CancellationToken, Task<HttpResponseMessage>> handler)
+        Func<string, string, byte[], CancellationToken, Task<HttpResponseMessage>> handler,
+        string? sessionsFile = null, string credentialId = "")
     {
+        _open = open;
+        _sessionsFile = sessionsFile;
+        _credentialId = credentialId;
+        if (!open && sessionsFile != null && string.IsNullOrEmpty(credentialId)) throw new ArgumentException(nameof(credentialId));
         if (!open && string.IsNullOrEmpty(password)) throw new ArgumentException(nameof(password));
         if (thumbprint.Length > 0)
         {
@@ -142,8 +150,41 @@ public sealed class ImageWebHost : IDisposable
 
     public void Start(CaddyPlugin? plugin, string domain, int port)
     {
-        _ready = plugin == null && _certificate == null;
+        ConfigureSessions(plugin, domain, port);
         if (_listener.Start() is { } error) throw new IOException(error);
+        StartFrontend(plugin, domain, port);
+    }
+
+    private void ConfigureSessions(CaddyPlugin? plugin, string domain, int port)
+    {
+        _ready = plugin == null && _certificate == null;
+        if (!_open)
+        {
+            var scope = _credentialId + "\n" + (plugin != null ? domain : _listener.ListenAddress);
+            var secure = !_ready;
+            _listener.Sessions = new Lazy<ImageWebSessions>(() => new ImageWebSessions(_sessionsFile, scope, port, secure));
+        }
+    }
+
+    public async Task StartAsync(CaddyPlugin? plugin, string domain, int port, Action<SocketError>? waiting, CancellationToken ct)
+    {
+        try
+        {
+            ConfigureSessions(plugin, domain, port);
+            await _listener.StartWebAsync(waiting, TimeSpan.FromMinutes(4), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            StartFrontend(plugin, domain, port);
+            ct.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private void StartFrontend(CaddyPlugin? plugin, string domain, int port)
+    {
         if (plugin == null)
         {
             Url = $"{(_certificate == null ? "http" : "https")}://{_listener.ListenAddress}:{port}/";

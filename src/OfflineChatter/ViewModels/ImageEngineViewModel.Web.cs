@@ -140,6 +140,7 @@ public sealed partial class ImageEngineViewModel
     [RelayCommand]
     private async Task StartWebAsync()
     {
+        if (_webOperation != null || _s.ShuttingDown) return;
         if (WebCaddy && (DownloadCaddyCommand.IsRunning || RemoveCaddyCommand.IsRunning))
         { WebMessage = L.Get("Plugin_Installing"); return; }
         var domain = WebDomain.Trim().ToLowerInvariant();
@@ -147,7 +148,8 @@ public sealed partial class ImageEngineViewModel
         var thumb = WebCaddy ? "" : savedThumb;
         var address = WebCaddy ? EngineSettings.Loopback : WebAddress.Address;
         var open = WebOpen;
-        var password = open ? "" : Secrets.UnprotectOrEmpty(_i.WebPasswordProtected);
+        var credential = _i.WebPasswordProtected;
+        var password = open ? "" : Secrets.UnprotectOrEmpty(credential);
         if (!int.TryParse(WebPort, out var port) || port is < 1 or > 65535)
         { WebMessage = L.Get("Api_RelayBadPort"); return; }
         if (!open && (_passwordError || string.IsNullOrWhiteSpace(password)))
@@ -159,20 +161,29 @@ public sealed partial class ImageEngineViewModel
 
         WebEditable = false;
         WebMessage = L.Get("ImgWeb_Starting");
-        using var cts = _webOperation = new CancellationTokenSource();
+        using var cts = _webOperation = CancellationTokenSource.CreateLinkedTokenSource(_s.WebLifetime);
         var ct = cts.Token;
         ImageWebHost? host = null;
+        CancellationTokenRegistration pending = default;
         try
         {
             var plugin = WebCaddy ? Caddy : null;
             var images = _main.Images;
-            await Task.Run(() =>
+            IProgress<System.Net.Sockets.SocketError> waiting = new Progress<System.Net.Sockets.SocketError>(error =>
+            {
+                if (_webOperation != cts || ct.IsCancellationRequested || WebUrl != null) return;
+                WebMessage = error == System.Net.Sockets.SocketError.AddressNotAvailable
+                    ? L.F("ImgWeb_WaitAddress", address) : L.F("ImgWeb_WaitPort", port);
+            });
+            await Task.Run(async () =>
             {
                 if (plugin != null && !File.Exists(plugin.Exe)) throw new FileNotFoundException(L.Get("ImgWeb_Download"));
                 ct.ThrowIfCancellationRequested();
                 host = new ImageWebHost(address, plugin == null ? port : EngineProcess.FreePort(),
-                    thumb, password, open, ImagesViewModel.WebAsset, images.HandleWebAsync);
-                host.Start(plugin, domain, port);
+                    thumb, password, open, ImagesViewModel.WebAsset, images.HandleWebAsync, _s.Paths.ImageWebSessionsFile, credential);
+                await host.StartAsync(plugin, domain, port, waiting.Report, ct);
+                // Shutdown may stop the dispatcher before ownership reaches AppServices.
+                pending = ct.Register(host.Dispose);
             }, ct);
             ct.ThrowIfCancellationRequested();
             _s.ImageWeb = host;
@@ -209,6 +220,7 @@ public sealed partial class ImageEngineViewModel
         catch (Exception ex) { WebMessage = ex.GetBaseException().Message; }
         finally
         {
+            pending.Dispose();
             host?.Dispose();
             _webOperation = null;
             _s.ImageWeb = null;
